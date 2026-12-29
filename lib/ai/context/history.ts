@@ -26,7 +26,7 @@ export interface BotTurnRecord {
 }
 
 const SPEECH = ['TABLE_TALK', 'HUMAN_PLAYER_MESSAGE', 'BOT_INTRO', 'BOT_ANSWER'];
-const FACTS = ['GAME_ACTION', 'BOARD', 'HAND_RESULT'];
+const FACTS = ['GAME_ACTION', 'BOARD', 'HAND_RESULT', 'PLAY_STYLE'];
 
 /** One event as this bot perceives it, or null for what it can't see or said itself. */
 export function eventLine(m: GameMessage, botName: string): string | null {

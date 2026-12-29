@@ -3,6 +3,7 @@ import { PERSONAS } from '@/config/personas';
 import { BET_FORMAT } from '@/lib/ai/bot-turn';
 import type { LegalActions } from '@/lib/engine/betting';
 import type { HandState } from '@/lib/engine/types';
+import { styleInstruction, styleOf } from '@/lib/game/play-style';
 import type { Bot, Game } from '@/models/game';
 
 /**
@@ -69,11 +70,11 @@ ${legal.actions.join(', ')}${legal.callAmount ? `; ${legal.callAmount} to call` 
     raise ? `; ${raise} to between ${legal.minRaiseTo} and ${legal.maxRaiseTo}` : ''
   }
 
-${styleLine(bot)} ${BET_FORMAT}`;
+${styleLine(bot)} ${styleInstruction(styleOf(game, bot.name))} ${BET_FORMAT}`;
 }
 
 /** The end of a turn that is only talk. 'GM' authors facts (a hand result): react, don't answer. */
-export function buildReplyTail(game: Game, cause: { author: string; text: string } | undefined, format: string): string {
+export function buildReplyTail(game: Game, bot: Bot, cause: { author: string; text: string } | undefined, format: string): string {
   const prompt = !cause
     ? 'The table has gone quiet. Say something to somebody.'
     : cause.author === 'GM'
@@ -81,6 +82,8 @@ export function buildReplyTail(game: Game, cause: { author: string; text: string
       : `${cause.author} said: "${cause.text}" Answer.`;
   return `## Your turn to talk
 ${tableState(game, game.hand?.complete ? null : game.hand)}
+
+${styleInstruction(styleOf(game, bot.name))}
 
 ${prompt} Don't give away your cards unless it serves you. ${format}`;
 }

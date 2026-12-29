@@ -1,3 +1,5 @@
+import type { PlayStyle } from '@/lib/game/play-style';
+import PlayStyleFace from './PlayStyleFace';
 import Avatar, { type AvatarProps } from './Avatar';
 
 export interface SeatPillProps {
@@ -20,6 +22,8 @@ export interface SeatPillProps {
   blind?: 'SB' | 'BB';
   /** drawn portrait for the seat avatar, once ready */
   portrait?: AvatarProps['portrait'];
+  /** how a bot is playing right now, as a small face */
+  playStyle?: PlayStyle;
 }
 
 /** A player at the table — themed seat plate. Position it absolutely from the parent. */
@@ -35,6 +39,7 @@ export default function SeatPill({
   dealer = false,
   blind,
   portrait,
+  playStyle,
 }: SeatPillProps) {
   const line = folded ? 'folded' : lastAction || stack.toLocaleString();
   return (
@@ -60,6 +65,11 @@ export default function SeatPill({
           </div>
         </div>
       </div>
+      {playStyle && (
+        <span className={`absolute -bottom-1.5 -right-1.5 ${dimmed ? 'opacity-50' : ''}`}>
+          <PlayStyleFace style={playStyle} />
+        </span>
+      )}
       {dealer && (
         <span className="r-sm absolute -right-1.5 -top-1.5 flex h-4.5 min-w-4.5 items-center justify-center bg-gold px-1 text-[9px] font-bold text-[color:var(--t-acc-ink)]">
           D

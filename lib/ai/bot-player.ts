@@ -100,7 +100,7 @@ export async function speak(
   let tail = '';
   const text = await call(game, bot, apiKeys, 'chat', (agent, model, retry) => {
     const format = speechFormat(model);
-    tail = 'intro' in what ? buildIntroTail(format) : buildReplyTail(game, what.cause, format);
+    tail = 'intro' in what ? buildIntroTail(format) : buildReplyTail(game, bot, what.cause, format);
     return askWords(agent, withRetry(buildRequest(bot, log.messages, log.turns, tail, model), retry), model);
   });
   return { text, turn: closedTurn(bot, log, tail, 'words', { action: '', amount: 0, comment: text }) };

@@ -1,4 +1,5 @@
 import type { HandState } from '@/lib/engine/types';
+import type { PlayStyleState } from '@/lib/game/play-style';
 
 export const GAME_STATES = {
   WELCOME: 'WELCOME',
@@ -105,6 +106,7 @@ export type MessageType =
   | 'HUMAN_PLAYER_MESSAGE'
   | 'HAND_RESULT'
   | 'BOARD' // engine-written: the cards a street brought
+  | 'PLAY_STYLE' // engine-written: a bot's play style moved, and why (lib/game/play-style.ts)
   | 'COMPACTION' // "X files away what the table has shown" — memory events in the feed
   | 'GM_ROUTER_SELECTION' // hidden: router reasoning
   | 'SYSTEM_ERROR';
@@ -202,6 +204,8 @@ export interface Game {
   chatQueue: ChatEvent[];
   messageCounter: number;
   handHistory: HandRecord[];
+  /** By bot name; a bot without an entry is steady. Written by the game lane only. */
+  playStyles?: Record<string, PlayStyleState>;
   gameMasterAiType: string;
   /** GM-model usage (dealer narration + Pit Boss routing), accumulated by cost tracking. */
   gameMasterTokenUsage?: TokenUsageTotals;

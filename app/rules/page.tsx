@@ -118,6 +118,11 @@ export default function RulesPage() {
             sums up the night in private notes: how you play, the bluffs they caught, what is
             open between you. They play the next hands with that in mind. Nothing they learn is ever shown to you.
           </li>
+          <li>
+            <span className="text-cream">The cards get to them.</span> The face on a seat shows how
+            a rival is playing: scared, cautious, steady, bold or reckless. Big wins and big losses
+            move it, quiet hands calm it down. Tap the seat to read why.
+          </li>
         </ul>
       </Section>
 

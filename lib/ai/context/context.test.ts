@@ -142,7 +142,7 @@ describe('memory', () => {
 describe('a reply', () => {
   it('names who is answered, and treats a result as a fact', () => {
     const game = freshTable();
-    expect(buildReplyTail(game, { author: 'Paul', text: 'Nice hat.' }, 'F')).toContain('Paul said: "Nice hat." Answer.');
-    expect(buildReplyTail(game, { author: 'GM', text: 'Mara wins 300.' }, 'F')).toContain('The hand is over: Mara wins 300.');
+    expect(buildReplyTail(game, game.bots[0], { author: 'Paul', text: 'Nice hat.' }, 'F')).toContain('Paul said: "Nice hat." Answer.');
+    expect(buildReplyTail(game, game.bots[0], { author: 'GM', text: 'Mara wins 300.' }, 'F')).toContain('The hand is over: Mara wins 300.');
   });
 });

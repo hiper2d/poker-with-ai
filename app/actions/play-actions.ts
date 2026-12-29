@@ -4,6 +4,7 @@ import { GAME_CONFIG } from '@/config/game';
 import type { ApiKeyMap } from '@/config/models';
 import { gameAction, type ActionContext } from '@/lib/actions/game-action';
 import { screenHumanInput } from '@/lib/screen/screen';
+import { styleChanges } from '@/lib/game/play-style';
 import { addMessageToGame, fetchMessages, writeMessages, type NewMessage } from '@/lib/actions/messages';
 import { decideBotAction, speak, tidyMemory, type BotLog } from '@/lib/ai/bot-player';
 import { memoryStep } from '@/lib/ai/context/memory';
@@ -874,7 +875,15 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
     .filter((s) => !winnerSet.has(s.name))
     .map((s) => `${s.name} shows (${s.cards.join(' ')})`);
   const resultText = `${lines.join('; ')}.${shows.length ? ` ${shows.join('; ')}.` : ''}${busted}`;
-  await saveGame(game, [fromGm(game, 'HAND_RESULT', resultText)]);
+  const styles = styleChanges(game, hand, result);
+  game.playStyles = {
+    ...game.playStyles,
+    ...Object.fromEntries(styles.map(({ name, style, since, reason }) => [name, { style, since, reason }])),
+  };
+  await saveGame(game, [
+    fromGm(game, 'HAND_RESULT', resultText),
+    ...styles.map((change) => fromGm(game, 'PLAY_STYLE', change.text)),
+  ]);
 
   // The result is a chat trigger of its own: the winning bot gloats, the hardest-hit bot
   // vents (a bot that just busted still gets its parting words). No Pit Boss call — who

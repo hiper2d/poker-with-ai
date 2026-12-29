@@ -1,0 +1,102 @@
+/**
+ * Play styles: how a bot is playing right now, on top of its character (docs/redesign.md).
+ * Pure. Game events move a bot one step at a time, and the reason is always written in the log.
+ *
+ * Being up or down shows in both directions: a big loss makes hot characters reckless and careful
+ * ones scared, a big win makes anybody bold. Both ends are weaknesses a player can use. They wear
+ * off, so a table can't get stuck there.
+ */
+import type { HandResult, HandState } from '@/lib/engine/types';
+import type { Bot, Game } from '@/models/game';
+
+export const PLAY_STYLES = ['scared', 'cautious', 'steady', 'bold', 'reckless'] as const;
+export type PlayStyle = (typeof PLAY_STYLES)[number];
+
+export interface PlayStyleState {
+  style: PlayStyle;
+  /** The hand after which it became this. */
+  since: number;
+  /** Why, in words the player can read. */
+  reason?: string;
+}
+
+export interface StyleChange extends PlayStyleState {
+  name: string;
+  text: string;
+}
+
+const RULES = {
+  /** A result counts as big from this share of the stack and this many big blinds. */
+  bigShare: 0.2,
+  bigBlinds: 5,
+  /** Hands until an extreme style, or a milder one, moves one step back to steady. */
+  extremeHands: 3,
+  mildHands: 6,
+};
+
+/** Characters who answer a loss with more chips. The others pull back. */
+const HOT_PERSONAS = ['maniac', 'calling-station', 'shark'];
+
+const PLAY: Record<PlayStyle, string> = {
+  scared:
+    'You are scared tonight. You see monsters everywhere: fold all but strong hands, check when you could bet, and give up when somebody leans on you.',
+  cautious: 'You are cautious right now. You want a good reason for every chip, and big bets make you think twice.',
+  steady: 'You are steady right now. You play your normal game.',
+  bold: 'You are bold right now. You feel ahead of these people: play more hands, bet bigger, and try a bluff when somebody looks weak.',
+  reckless:
+    'You are reckless right now. You want your chips back or the whole table on its knees: play far too many hands, raise when you should call, and refuse to be pushed out.',
+};
+
+export const styleOf = (game: Pick<Game, 'playStyles'>, name: string): PlayStyle =>
+  game.playStyles?.[name]?.style ?? 'steady';
+
+export const styleInstruction = (style: PlayStyle): string => PLAY[style];
+
+const step = (style: PlayStyle, by: number): PlayStyle =>
+  PLAY_STYLES[Math.min(Math.max(PLAY_STYLES.indexOf(style) + by, 0), PLAY_STYLES.length - 1)];
+
+/** What a settled hand does to the bots who are still in. At most one step for each. */
+export function styleChanges(
+  game: Pick<Game, 'playStyles' | 'seats' | 'handNumber'> & { bots: Pick<Bot, 'name' | 'personaId'>[] },
+  hand: Pick<HandState, 'players' | 'bigBlind'>,
+  result: Pick<HandResult, 'stackDeltas'>,
+): StyleChange[] {
+  const changes: StyleChange[] = [];
+  for (const bot of game.bots) {
+    if (game.seats.find((s) => s.name === bot.name)?.status !== 'active') continue;
+    const player = hand.players.find((p) => p.name === bot.name);
+    const delta = result.stackDeltas[bot.name] ?? 0;
+    const style = styleOf(game, bot.name);
+    const since = game.playStyles?.[bot.name]?.since ?? 0;
+    const big =
+      !!player &&
+      Math.abs(delta) >= hand.bigBlind * RULES.bigBlinds &&
+      Math.abs(delta) >= player.startingStack * RULES.bigShare;
+
+    let next = style;
+    let reason = '';
+    if (big && delta < 0) {
+      next = step(style, HOT_PERSONAS.includes(bot.personaId) ? 1 : -1);
+      reason = `lost ${Math.abs(delta).toLocaleString('en-US')}`;
+    } else if (big) {
+      // Winning makes nobody reckless, and it doesn't calm a reckless player either.
+      next = style === 'reckless' ? style : step(style, style === 'bold' ? 0 : 1);
+      reason = `came out ${delta.toLocaleString('en-US')} ahead`;
+    } else if (style !== 'steady') {
+      const extreme = style === 'scared' || style === 'reckless';
+      if (game.handNumber - since >= (extreme ? RULES.extremeHands : RULES.mildHands)) {
+        next = step(style, PLAY_STYLES.indexOf(style) > 2 ? -1 : 1);
+        reason = 'calmed down';
+      }
+    }
+    if (next === style) continue;
+    changes.push({
+      name: bot.name,
+      style: next,
+      since: game.handNumber,
+      reason,
+      text: `${bot.name} ${reason} and is ${next} now.`,
+    });
+  }
+  return changes;
+}

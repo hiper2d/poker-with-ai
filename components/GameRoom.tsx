@@ -19,10 +19,12 @@ import { getModelAccess } from '@/app/actions/user-actions';
 import { ensurePortraits, getGame } from '@/app/actions/game-actions';
 import ModelSelect from '@/components/ModelSelect';
 import { Avatar, Button, CapsLabel, ChatBubble, Pill, PlayingCard, SeatPill, TableFelt } from '@/components/ui';
+import PlayStyleFace from '@/components/ui/PlayStyleFace';
 import { GAME_CONFIG } from '@/config/game';
 import { findModelConfig } from '@/config/models';
 import { imagesInFlight, portraitOf, sceneUrlOf } from '@/lib/images/view';
 import type { ActionType, HandState } from '@/lib/engine/types';
+import { styleOf } from '@/lib/game/play-style';
 import { chatBudget, liveBots } from '@/lib/game/chat-router';
 import { getModelPickerOptions, type ModelPickerOption } from '@/lib/model-access';
 import type { Game, GameErrorState, Lane, GameMessage, TokenUsageTotals } from '@/models/game';
@@ -33,7 +35,7 @@ const BUBBLE_MS = 15_000;
 const TALK_TYPES = ['TABLE_TALK', 'BOT_ANSWER', 'BOT_INTRO'];
 /** Shown in the "last event" banner — the Pit Boss's picks are trace, not headline news. */
 const BANNER_TYPES = ['GAME_ACTION', 'HAND_RESULT', 'COMPACTION'];
-const EVENT_TYPES = [...BANNER_TYPES, 'BOARD', 'GM_ROUTER_SELECTION'];
+const EVENT_TYPES = [...BANNER_TYPES, 'BOARD', 'PLAY_STYLE', 'GM_ROUTER_SELECTION'];
 /** Below this the player gets told the table is running out of things to say. */
 const LOW_BUDGET_WARNING = 3;
 /** The rail shows only the tail of the log (events included when shown) — older talk has
@@ -43,6 +45,13 @@ const CHAT_FEED_LIMIT = 50;
 /** Portrait draws take ~20-40 s; poll for ~3 minutes, then give up quietly (initials stay). */
 const IMAGE_POLL_MS = 4_000;
 const IMAGE_POLL_LIMIT = 45;
+
+/** The pot on the felt. Once the hand is settled, what was won: uncalled chips have gone back. */
+function potOf(game: Game): number {
+  const settled = game.hand?.complete && game.handHistory.find((h) => h.handNumber === game.handNumber);
+  if (settled) return settled.potSize;
+  return game.hand?.players.reduce((sum, p) => sum + p.totalCommitted, 0) ?? 0;
+}
 
 function avatarColor(game: Game, name: string): string {
   const idx = game.bots.findIndex((b) => b.name === name);
@@ -987,6 +996,8 @@ function BotModelDialog({
   const bot = game.bots.find((b) => b.name === botName);
   if (!bot) return null;
   const model = findModelConfig(bot.aiType);
+  const style = game.playStyles?.[bot.name];
+  const styleReason = style?.reason;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5" onClick={onClose}>
@@ -1010,6 +1021,15 @@ function BotModelDialog({
           >
             Close
           </button>
+        </div>
+        <div className="mt-4 flex items-center gap-3 rounded-xl border border-line px-3.5 py-2.5">
+          <PlayStyleFace style={styleOf(game, bot.name)} size={28} />
+          <div>
+            <div className="text-[13px] text-cream">Playing {styleOf(game, bot.name)}</div>
+            <div className="text-[12px] text-sage">
+              {styleReason ? `${bot.name} ${styleReason} in hand #${style?.since}.` : 'Nothing has got to them yet.'}
+            </div>
+          </div>
         </div>
         <SpendRow label="Spent this game" usage={bot.tokenUsage} />
         <ModelSwitcher
@@ -1045,7 +1065,7 @@ function GameInfoDialog({
   const gmModel = findModelConfig(game.gameMasterAiType);
   const botsCost = game.bots.reduce((sum, b) => sum + (b.tokenUsage?.costUsd ?? 0), 0);
   const hand = game.hand;
-  const pot = hand?.players.reduce((sum, p) => sum + p.totalCommitted, 0) ?? 0;
+  const pot = potOf(game);
   const { smallBlind, bigBlind } =
     hand ?? GAME_CONFIG.blindLevels[game.blindLevel] ?? GAME_CONFIG.blindLevels[0];
   const legal = hand && !hand.complete ? humanLegal(hand, game.humanPlayerName) : null;
@@ -1275,7 +1295,7 @@ function MobileTable({
   const ring = RING[orientation][Math.min(6, Math.max(2, n))] ?? RING[orientation][6];
   const slotFor = (i: number) => ring[(i - humanIdx + n) % n] ?? ring[0];
   const k = Math.min(0.92, Math.max(0.52, box.tw / 620));
-  const pot = game.hand?.players.reduce((sum, p) => sum + p.totalCommitted, 0) ?? 0;
+  const pot = potOf(game);
   const potPx = Math.round(Math.min(44, Math.max(26, box.tw / 8)));
   const boardScale = Math.min(1, Math.max(0.6, (box.tw - 40) / 320));
 
@@ -1371,6 +1391,7 @@ function MobileTable({
                       avatarColor={avatarColor(game, seat.name)}
                       portrait={portraitOf(game, seat.name)}
                       isHuman={seat.isHuman}
+                      playStyle={seat.isHuman || seat.status === 'eliminated' ? undefined : styleOf(game, seat.name)}
                       lastAction={lastActionOf(seat.name)}
                       folded={player?.folded}
                       active={acting}
@@ -1785,7 +1806,7 @@ function PokerTable({
   const seats = [...game.seats].sort((a, b) => a.seatIndex - b.seatIndex);
   const n = seats.length;
   const humanIdx = seats.findIndex((s) => s.isHuman);
-  const pot = game.hand?.players.reduce((sum, p) => sum + p.totalCommitted, 0) ?? 0;
+  const pot = potOf(game);
   const [flights, setFlights] = useState<ChipFlight[]>([]);
   const flightIdRef = useRef(0);
   const prevRef = useRef<{ street: string | null; committed: Record<string, number> }>({
@@ -1955,6 +1976,7 @@ function PokerTable({
                       avatarColor={avatarColor(game, seat.name)}
                       portrait={portraitOf(game, seat.name)}
                       isHuman={seat.isHuman}
+                      playStyle={seat.isHuman || seat.status === 'eliminated' ? undefined : styleOf(game, seat.name)}
                       tag={model?.displayName}
                       lastAction={lastActionOf(seat.name)}
                       folded={player?.folded}
