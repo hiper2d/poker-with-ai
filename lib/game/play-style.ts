@@ -16,7 +16,7 @@ export interface PlayStyleState {
   style: PlayStyle;
   /** The hand after which it became this. */
   since: number;
-  /** Why, in words the player can read. */
+  /** Why: a whole sentence. The player reads it on the seat. */
   reason?: string;
 }
 
@@ -46,6 +46,21 @@ const PLAY: Record<PlayStyle, string> = {
   reckless:
     'You are reckless right now. You want your chips back or the whole table on its knees: play far too many hands, raise when you should call, and refuse to be pushed out.',
 };
+
+export const STYLE_REASON_MAX_LENGTH = 200;
+
+/** The styles that story generation picked. Anything it made up is steady. */
+export function startingStyles(
+  characters: { name: string; playStyle?: string; playStyleReason?: string }[],
+): Record<string, PlayStyleState> {
+  return Object.fromEntries(
+    characters.map((c) => {
+      const style = PLAY_STYLES.find((s) => s === c.playStyle?.trim().toLowerCase());
+      const reason = style && c.playStyleReason?.trim().slice(0, STYLE_REASON_MAX_LENGTH);
+      return [c.name, { style: style ?? 'steady', since: 0, ...(reason ? { reason } : {}) }];
+    }),
+  );
+}
 
 export const styleOf = (game: Pick<Game, 'playStyles'>, name: string): PlayStyle =>
   game.playStyles?.[name]?.style ?? 'steady';
@@ -94,7 +109,7 @@ export function styleChanges(
       name: bot.name,
       style: next,
       since: game.handNumber,
-      reason,
+      reason: `${bot.name} ${reason} in hand #${game.handNumber}.`,
       text: `${bot.name} ${reason} and is ${next} now.`,
     });
   }

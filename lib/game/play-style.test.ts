@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildBotSystemPrompt } from '@/lib/ai/prompts/bot-prompts';
-import { styleChanges, styleOf, type PlayStyle } from './play-style';
+import { startingStyles, styleChanges, styleOf, type PlayStyle } from './play-style';
 import { gameWith } from './test-fixtures';
 
 const table = (style: PlayStyle, personaId: string, since = 0, handNumber = 4) => {
@@ -45,6 +45,19 @@ describe('play styles', () => {
   it('leaves out who has left the table, and old tables are steady', () => {
     expect(after(table('steady', 'rock'), 3_000).map((c) => c.name)).toEqual(['Vex']); // Mara is out
     expect(styleOf(gameWith({}), 'Vex')).toBe('steady');
+  });
+
+  it('starts with what the story says, and with steady when that makes no sense', () => {
+    const start = startingStyles([
+      { name: 'Vex', playStyle: ' Bold', playStyleReason: 'Vex just sold his boat.' },
+      { name: 'Mara', playStyle: 'furious', playStyleReason: 'Mara is angry.' },
+      { name: 'Paul' },
+    ]);
+    expect(start).toEqual({
+      Vex: { style: 'bold', since: 0, reason: 'Vex just sold his boat.' },
+      Mara: { style: 'steady', since: 0 },
+      Paul: { style: 'steady', since: 0 },
+    });
   });
 
   it('never reaches the part of the prompt that must not change', () => {

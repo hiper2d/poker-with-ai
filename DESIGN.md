@@ -56,7 +56,7 @@ Everything is ordered by how often it changes, because providers cache an exact 
 ## Play styles
 
 `lib/game/play-style.ts` (pure). Every bot is scared, cautious, steady, bold or reckless, in
-`game.playStyles`. A settled hand moves it at most one step: a big loss makes hot personas bolder and
+`game.playStyles`. Story generation picks the first one with a reason. A settled hand moves it at most one step: a big loss makes hot personas bolder and
 careful ones more scared, a big win makes bold, and both ends wear off. The change is saved with the
 result and written in the log as `PLAY_STYLE`, so players and bots read why. The style goes in the tail of
 a bot's request, never in the system prompt. Chat doesn't move it yet (`docs/PLAN.md`).

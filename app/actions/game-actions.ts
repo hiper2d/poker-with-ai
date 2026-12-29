@@ -1,5 +1,6 @@
 'use server';
 
+import { startingStyles, STYLE_REASON_MAX_LENGTH } from '@/lib/game/play-style';
 import { auth } from '@/auth';
 import { GAME_CONFIG } from '@/config/game';
 import { createAgent } from '@/lib/ai/agent-factory';
@@ -170,6 +171,7 @@ async function openTable(input: GamePreviewInput, preview: GamePreview): Promise
   const characters = preview.characters.map((c) => ({
     ...c,
     visualDescription: (c.visualDescription ?? '').trim().slice(0, VISUAL_DESCRIPTION_MAX_LENGTH),
+    playStyleReason: (c.playStyleReason ?? '').trim().slice(0, STYLE_REASON_MAX_LENGTH),
   }));
   const [cast, style] = await Promise.all([
     screenCast({ scene: preview.scene, characters, userEmail: email, apiKeys, tier }),
@@ -214,6 +216,7 @@ async function openTable(input: GamePreviewInput, preview: GamePreview): Promise
     humanPlayerName: input.humanPlayerName,
     seats,
     bots,
+    playStyles: startingStyles(characters),
     buttonSeat: Math.floor(Math.random() * seats.length),
     blindLevel: 0,
     handNumber: 0,

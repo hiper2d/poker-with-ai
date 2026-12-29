@@ -996,8 +996,6 @@ function BotModelDialog({
   const bot = game.bots.find((b) => b.name === botName);
   if (!bot) return null;
   const model = findModelConfig(bot.aiType);
-  const style = game.playStyles?.[bot.name];
-  const styleReason = style?.reason;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5" onClick={onClose}>
@@ -1027,7 +1025,7 @@ function BotModelDialog({
           <div>
             <div className="text-[13px] text-cream">Playing {styleOf(game, bot.name)}</div>
             <div className="text-[12px] text-sage">
-              {styleReason ? `${bot.name} ${styleReason} in hand #${style?.since}.` : 'Nothing has got to them yet.'}
+              {game.playStyles?.[bot.name]?.reason ?? 'Nothing has got to them yet.'}
             </div>
           </div>
         </div>

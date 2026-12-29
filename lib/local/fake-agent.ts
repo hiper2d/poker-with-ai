@@ -3,6 +3,7 @@
  * asks for: it plays its cards roughly like a loose beginner and says canned lines. Good enough
  * to see the flow, the pace and the money; useless for judging how well the characters talk.
  */
+import { PLAY_STYLES } from '@/lib/game/play-style';
 import type { AbstractAgent, TokenUsage } from '@hiper2d/ai-agents';
 import { PERSONAS } from '@/config/personas';
 import { StoryGenSchema } from '@/lib/ai/prompts/story-gen';
@@ -75,6 +76,8 @@ function fakeStory(prompt: string) {
       story: `You are ${names[i] ?? 'a guest'}. You came for the money and stayed for the company. You never explain a fold.`,
       personaId: PERSONAS[i % PERSONAS.length].id,
       visualDescription: 'A tired face, a good coat, one silver ring.',
+      playStyle: PLAY_STYLES[(i + 1) % PLAY_STYLES.length],
+      playStyleReason: `${names[i] ?? 'This guest'} had a long day before sitting down.`,
     })),
   };
 }

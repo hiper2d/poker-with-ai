@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PERSONAS } from '@/config/personas';
+import { PLAY_STYLES } from '@/lib/game/play-style';
 
 export const StoryGenSchema = z.object({
   scene: z
@@ -14,6 +15,10 @@ export const StoryGenSchema = z.object({
       visualDescription: z
         .string()
         .describe('1-2 sentences, appearance only: face, hair, build, clothing, a signature item'),
+      playStyle: z.string().describe('How they play as the night begins: scared, cautious, steady, bold or reckless'),
+      playStyleReason: z
+        .string()
+        .describe('Why, in one short sentence in the third person that the whole table may read'),
     }),
   ),
 });
@@ -33,6 +38,7 @@ ${personaList}
 - Names must be unique, short, and never equal to the human player's name.
 - Write stories in the second person ("You are...") — they are private briefings for each character.
 - Give every character a visualDescription: what a portrait painter needs and nothing else — face, hair, build, clothing, one signature item. No name, no backstory, no poker persona. Keep everyone clothed and adult.
+- Give every character a playStyle for the start of the night (${PLAY_STYLES.join(', ')}) and a playStyleReason that follows from their story, like "Vex just sold his boat to be here." Mix them: at most half the table is steady. The human player reads the reason, so keep secrets out of it.
 - The visualDescription must be an ORIGINAL look in the spirit of the setting. For a character from a film, a TV show or a game, never describe the actor who played them or their famous screen costume and trademark features — image models refuse to draw a real person's likeness.`;
 }
 

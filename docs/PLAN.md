@@ -19,8 +19,7 @@ What gets built, in which order. The design and Alex's reasons are in `docs/rede
 
 - [x] Five play styles, moved by big pots, wearing off (`lib/game/play-style.ts`)
 - [x] A face on each seat, the reason in the events and in the seat dialog, the style in the bot's turn
-- [ ] Story generation picks the first style with a reason the player can read. The reason passes through the
-      preview form, so it has to go through the content screen with the rest of the cast.
+- [x] Story generation picks the first style with a reason the player can read. It is screened with the cast.
 - [ ] What the human says can move a style, judged at once, at most one step per bot and hand. `playStyles` is
       written by the game lane only: the chat lane needs its own small transaction, like `updateBot`.
 - [ ] What bots say, judged once at the end of a hand
@@ -35,7 +34,6 @@ What gets built, in which order. The design and Alex's reasons are in `docs/rede
 What was dull or unclear when I played it (with stand-in models, so this says nothing about how well they talk):
 
 - [ ] After you fold you only watch. Let the hand finish quickly, or give you something to do.
-- [ ] Bets are not on the felt, only as text on the seats and in the events.
 - [ ] Speech bubbles lie over the pot and the seats on a phone.
 - [ ] At a showdown you read the cards in the log. The table should show who beat whom with what.
 - [ ] The events list is noisy: every check is a line, the big moments look like the small ones.
@@ -83,4 +81,6 @@ What was dull or unclear when I played it (with stand-in models, so this says no
 - [ ] Limits: set `pokerFreeDailySpendUSD` to something small and play into it. Banner, chat, new table, profile.
 - [ ] A table saved before these changes: does it go on?
 - [ ] One table in two tabs: every action once
+- [ ] A new table on each game master model: five different characters, not all of them starting the same way, and the
+      reasons read well when you tap a seat
 - [ ] Do the play styles show? A reckless bot should raise far more than a scared one.
