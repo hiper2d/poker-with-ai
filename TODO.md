@@ -1,7 +1,7 @@
 # Poker with AI — development roadmap
 
 Status: playable end-to-end (sit-n-go vs bots, betting, chat, six UI themes).
-What follows is ordered roughly by value.
+The order of work is in `docs/PLAN.md` since 2026-12-29. This is the older, longer list.
 
 ## 1. Game intelligence
 
@@ -9,13 +9,8 @@ What follows is ordered roughly by value.
       tournament standings + recent `handHistory` records (last 2 with full action
       lines); `bot.summaries` ride in the system prompt as "your memory"; chat below the
       bot's `chatWatermark` is excluded (it lives in the summaries).
-- [x] **Compaction system** (done): `COMPACT_CHAT` every `compactionIntervalHands`
-      hands (skipped when <`chatCompactionMinTokens` of new talk, forced off-interval
-      past `chatCompactionTokenThreshold`), `COMPACT_CONTEXT` when summaries outgrow
-      `contextCompactionTokenThreshold`. Runs as game-queue events in the COMPACTION
-      state between hands; COMPACTION messages show in the events feed; scheduling
-      logic is pure (`lib/game/compaction.ts`) and tested. Summaries are stripped from
-      the client payload (private reads).
+- [x] **Notes** (rebuilt 2026-12-29): a bot takes notes when its own context gets long, as a step in front of
+      its next call. No stage between hands any more. See "Bot context model" in `DESIGN.md`.
 - [x] **Chat router — the Pit Boss** (done): LLM picks who speaks next, on the GM model,
       with quiet-bot pressure (activity derived from the message log, no stored counter)
       and a `GM_ROUTER_SELECTION` trace message in the events feed. Four triggers: human
@@ -82,8 +77,9 @@ What follows is ordered roughly by value.
 
 - [ ] Dead blinds / button rule after eliminations (TODO in `startHand`; currently naive
       rotation).
-- [ ] More engine tests: multi-way side pots at showdown, short all-in reopen edge cases,
-      heads-up transition when the table shrinks to 2.
+- [x] All-ins (2026-12-29): reopening after a short all-in, side pots, uncalled chips, boards dealt from the
+      blinds, 2000 random hands that keep every chip.
+- [ ] Engine test: heads-up transition when the table shrinks to 2.
 - [ ] Sanity: cap raise slider / coercion against table stakes (already clamped — add tests).
 
 ## 4. UX polish
@@ -137,9 +133,6 @@ What follows is ordered roughly by value.
       per-origin!), OG/Twitter card metadata + `public/og.png`.
 - [ ] **SEO**: `llms.txt` for AI search, `robots.txt` + `sitemap.xml`, per-page
       metadata/canonicals for the public pages (rules, models).
-- [ ] Parallel or background chat compaction: the between-hands COMPACTION steps run
-      sequentially and can hold the next deal for ~a minute on a slow model; the next
-      hand doesn't actually need the summaries — only future prompts do.
 
 ## Reference
 
