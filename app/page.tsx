@@ -264,6 +264,7 @@ export default async function Home() {
               <li>Nothing to bring or configure</li>
               <li>Price-banded model subset with per-game caps</li>
               <li>Up to {FREE_TIER_LIMITS.GAMES_PER_CALENDAR_DAY} games a day</li>
+              <li>${FREE_TIER_LIMITS.DAILY_SPEND_USD} of AI a day, ${FREE_TIER_LIMITS.MONTHLY_SPEND_USD} a month, while the shared daily pool lasts</li>
             </ul>
           </Panel>
           <Panel variant="glow" className="flex flex-col gap-3 border-gold p-5">

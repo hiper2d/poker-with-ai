@@ -26,7 +26,8 @@ const TIERS: TierInfo[] = [
     feats: [
       'Nothing to bring or configure',
       'Price-banded model subset',
-      'Per-model caps: unlimited, 3, or 1 bot per game',
+      'Per-model caps: some models once per game',
+      `$${FREE_TIER_LIMITS.DAILY_SPEND_USD} of AI a day, $${FREE_TIER_LIMITS.MONTHLY_SPEND_USD} a month, from a pool all free players share`,
       `Up to ${FREE_TIER_LIMITS.GAMES_PER_CALENDAR_DAY} games per calendar day`,
     ],
   },

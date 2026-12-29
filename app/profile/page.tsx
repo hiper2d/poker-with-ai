@@ -68,11 +68,15 @@ export default async function ProfilePage({
             value={`$${profile.monthlySpendUsd.toFixed(2)}`}
             note={profile.tier === 'paid' ? 'billed to balance' : 'platform pays'}
           />
-          <StatTile
-            label="Catalog"
-            value={profile.tier === 'paid' ? 'Full' : 'Banded'}
-            note={profile.tier === 'paid' ? 'every model' : 'per-model caps'}
-          />
+          {profile.tier === 'paid' ? (
+            <StatTile label="Catalog" value="Full" note="every model" />
+          ) : (
+            <StatTile
+              label="Free play today"
+              value={`${Math.ceil(profile.freeDayUsed * 100)}% used`}
+              note="resets 00:00 UTC"
+            />
+          )}
         </div>
         {profile.tier === 'paid' && <BalanceTopUp />}
         <ProfileTierCards initialTier={profile.tier} />

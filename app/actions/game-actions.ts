@@ -9,6 +9,9 @@ import {
   StoryGenSchema,
 } from '@/lib/ai/prompts/story-gen';
 import { addMessageToGame } from '@/lib/actions/messages';
+import { assertCanSpend } from '@/lib/spend-guard';
+import { PlayerError } from '@/lib/player-error';
+import { logger } from '@/lib/logging/logger';
 import { shuffle } from '@/lib/engine/deck';
 import { COLLECTIONS, db, stripUndefined } from '@/lib/firebase/server';
 import { sanitizeGame } from '@/lib/game/sanitize';
@@ -41,17 +44,19 @@ async function requireEmail(): Promise<string> {
  * Tier gates before any tokens are spent (werewolf's game-creation gates):
  * - paid: a positive balance — every model call after this bills against it.
  * - free: at most FREE_TIER_LIMITS.GAMES_PER_CALENDAR_DAY games since 00:00 UTC.
+ * - both: room in the spending limits (lib/spend-guard.ts).
  */
 async function assertTierAllowsNewGame(email: string, tier: UserTier): Promise<void> {
   if (tier === USER_TIERS.PAID) {
     const balance = await getUserBalance(email);
     if (balance <= 0) {
-      throw new Error(
+      throw new PlayerError(
         'Insufficient balance. Please add funds on your profile page before starting a game.',
       );
     }
     return;
   }
+  await assertCanSpend(email);
   const startOfTodayUTC = new Date();
   startOfTodayUTC.setUTCHours(0, 0, 0, 0);
   const snapshot = await db.collection(COLLECTIONS.games).where('createdBy', '==', email).get();
@@ -59,13 +64,34 @@ async function assertTierAllowsNewGame(email: string, tier: UserTier): Promise<v
     (d) => (d.data().createdAt ?? 0) >= startOfTodayUTC.getTime(),
   ).length;
   if (today >= FREE_TIER_LIMITS.GAMES_PER_CALENDAR_DAY) {
-    throw new Error(
+    throw new PlayerError(
       `Free tier limit reached: you can create up to ${FREE_TIER_LIMITS.GAMES_PER_CALENDAR_DAY} games per day. Please try again tomorrow or add funds on your profile page.`,
     );
   }
 }
 
-export async function previewGame(input: GamePreviewInput): Promise<GamePreview> {
+/** What the form gets back. A thrown message never reaches the player in production, this does. */
+export type Answer<T> = { ok: true; value: T } | { ok: false; message: string };
+
+async function answer<T>(action: string, fallback: string, run: () => Promise<T>): Promise<Answer<T>> {
+  try {
+    return { ok: true, value: await run() };
+  } catch (error) {
+    if (error instanceof PlayerError) return { ok: false, message: error.message };
+    logger.error('action failed', { action, error: String(error) });
+    return { ok: false, message: fallback };
+  }
+}
+
+export async function previewGame(input: GamePreviewInput): Promise<Answer<GamePreview>> {
+  return answer(
+    'previewGame',
+    'The game master did not come back with a story. Deal again, or pick another model for it.',
+    () => dealPreview(input),
+  );
+}
+
+async function dealPreview(input: GamePreviewInput): Promise<GamePreview> {
   const email = await requireEmail();
   validateInput(input);
   const { tier, apiKeys } = await getTierAndKeys(email);
@@ -90,7 +116,7 @@ export async function previewGame(input: GamePreviewInput): Promise<GamePreview>
     apiKeys,
     tier,
   });
-  if (screen.blocked) throw new Error(screen.message);
+  if (screen.blocked) throw new PlayerError(screen.message ?? 'This text can\'t be sent to the AI players. Please rephrase it.');
   const artStyleNotice = artStyle && screen.imageUnsafe ? ART_STYLE_SET_ASIDE_MESSAGE : undefined;
 
   const gm = createAgent('GM', buildStoryGenSystemPrompt(), input.gmModelId, apiKeys, { userId: email });
@@ -111,7 +137,7 @@ export async function previewGame(input: GamePreviewInput): Promise<GamePreview>
     return true;
   });
   if (rivals.length < botCount) {
-    throw new Error(
+    throw new PlayerError(
       `The story generator dealt only ${rivals.length} of ${botCount} rival characters (it named you as one, or repeated a name). Deal again.`,
     );
   }
@@ -123,7 +149,11 @@ export async function previewGame(input: GamePreviewInput): Promise<GamePreview>
   return { scene: story.scene, characters, ...(artStyleNotice ? { artStyleNotice } : {}) };
 }
 
-export async function createGame(input: GamePreviewInput, preview: GamePreview): Promise<string> {
+export async function createGame(input: GamePreviewInput, preview: GamePreview): Promise<Answer<string>> {
+  return answer('createGame', 'The table could not be opened. Try again in a moment.', () => openTable(input, preview));
+}
+
+async function openTable(input: GamePreviewInput, preview: GamePreview): Promise<string> {
   const email = await requireEmail();
   validateInput(input);
   const { tier, apiKeys } = await getTierAndKeys(email);
@@ -145,7 +175,7 @@ export async function createGame(input: GamePreviewInput, preview: GamePreview):
     screenCast({ scene: preview.scene, characters, userEmail: email, apiKeys, tier }),
     screenArtStyle({ theme: input.theme, artStyle: sanitizeArtStyle(input.artStyle), userEmail: email, apiKeys, tier }),
   ]);
-  if (cast.blocked) throw new Error(cast.message);
+  if (cast.blocked) throw new PlayerError(cast.message ?? 'This cast can\'t be sent to the AI players. Please rephrase it.');
   if (cast.imageUnsafe) characters.forEach((c) => (c.visualDescription = ''));
   const artStyle = style.unsafe ? undefined : sanitizeArtStyle(input.artStyle);
 
@@ -269,9 +299,9 @@ export async function getGameMessages(gameId: string): Promise<GameMessage[]> {
 }
 
 function validateInput(input: GamePreviewInput): void {
-  if (!input.theme.trim()) throw new Error('Theme is required');
-  if (!input.humanPlayerName.trim()) throw new Error('Player name is required');
+  if (!input.theme.trim()) throw new PlayerError('Theme is required');
+  if (!input.humanPlayerName.trim()) throw new PlayerError('Player name is required');
   if (input.playerCount < GAME_CONFIG.minPlayers || input.playerCount > GAME_CONFIG.maxPlayers)
-    throw new Error(`Player count must be ${GAME_CONFIG.minPlayers}-${GAME_CONFIG.maxPlayers}`);
-  if (input.botModelIds.length === 0) throw new Error('Select at least one bot model');
+    throw new PlayerError(`Player count must be ${GAME_CONFIG.minPlayers}-${GAME_CONFIG.maxPlayers}`);
+  if (input.botModelIds.length === 0) throw new PlayerError('Select at least one bot model');
 }

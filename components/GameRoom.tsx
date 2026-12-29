@@ -771,6 +771,7 @@ function FailureBanner({
   }, [picking, options]);
 
   const model = failure?.model ? findModelConfig(failure.model) : undefined;
+  const limit = failure?.limit;
 
   const run = async (attempt: () => Promise<void>) => {
     setBusy(true);
@@ -803,7 +804,13 @@ function FailureBanner({
           </div>
           <div className="mt-1 text-[12px] leading-snug text-sage">
             {model ? `${model.displayName} didn't come back with a usable answer. ` : ''}
-            {retryable ? (
+            {limit ? (
+              limit.resetsAt ? (
+                `Your table is saved. Play goes on from ${new Date(limit.resetsAt).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}, your time.`
+              ) : (
+                <Link href="/profile" className="text-gold underline">Go to your profile</Link>
+              )
+            ) : retryable ? (
               <>
                 {stopped} Retry with the same model, or spend one call on another — that
                 won&apos;t change{failure?.actor ? ` ${failure.actor}'s` : ' anyone’s'} model for
@@ -813,7 +820,7 @@ function FailureBanner({
               'Nobody was picked to speak, so there is nothing to retry. Say something else, or nudge the table, to try again.'
             )}
           </div>
-          {failure?.details && (
+          {failure?.details && !limit && (
             <div className="mt-1 truncate text-[11px] text-sage opacity-60" title={failure.details}>
               {failure.details}
             </div>
@@ -821,7 +828,7 @@ function FailureBanner({
         </div>
         {retryable && (
           <div className="flex flex-none items-center gap-2">
-            <Pill onClick={() => void run(() => onRetry(lane))}>Retry</Pill>
+            <Pill onClick={() => void run(() => onRetry(lane))}>{limit ? 'Play on' : 'Retry'}</Pill>
             {failure?.actor && (
               <Pill selected={picking} onClick={() => setPicking((p) => !p)}>
                 Retry with another model

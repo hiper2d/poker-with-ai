@@ -45,7 +45,7 @@ export async function decideBotAction(
 
   const model = effectiveModel(game, bot.name, bot.aiType, 'game');
   const [decision, , usage] = await aiCall(bot.name, model, () => {
-    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id });
+    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id, userId: game.createdBy });
     return agent.askWithZodSchema(BettingDecisionSchema, [
       {
         role: 'user',
@@ -72,7 +72,7 @@ export async function decideBotAction(
 export async function botIntro(game: Game, bot: Bot, apiKeys: ApiKeyMap): Promise<string> {
   const model = effectiveModel(game, bot.name, bot.aiType, 'chat');
   const [text, , usage] = await aiCall(bot.name, model, () => {
-    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id });
+    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id, userId: game.createdBy });
     return agent.askText([
       { role: 'user', content: buildIntroPrompt() + retryNote(game.chatRetry, bot.name) },
     ]);
@@ -93,7 +93,7 @@ export async function botChatReply(
   const freshChat = recentChat.filter((m) => messageCounterOf(m) > bot.chatWatermark);
   const model = effectiveModel(game, bot.name, bot.aiType, 'chat');
   const [text, , usage] = await aiCall(bot.name, model, () => {
-    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id });
+    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id, userId: game.createdBy });
     return agent.askText([
       {
         role: 'user',
@@ -135,7 +135,7 @@ export async function compactBotChat(
   const pending = unsummarizedChat(messages, bot.chatWatermark);
   const model = effectiveModel(game, bot.name, bot.aiType, 'game');
   const [compaction, , usage] = await aiCall(bot.name, model, () => {
-    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id });
+    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id, userId: game.createdBy });
     return agent.askWithZodSchema(CompactionSchema, [
       {
         role: 'user',
@@ -156,7 +156,7 @@ export async function compactBotContext(
 ): Promise<string> {
   const model = effectiveModel(game, bot.name, bot.aiType, 'game');
   const [compaction, , usage] = await aiCall(bot.name, model, () => {
-    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id });
+    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id, userId: game.createdBy });
     return agent.askWithZodSchema(CompactionSchema, [
       {
         role: 'user',

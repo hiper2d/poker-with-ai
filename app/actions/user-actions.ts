@@ -3,6 +3,8 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { auth } from '@/auth';
 import { COLLECTIONS, db } from '@/lib/firebase/server';
+import { getSpendLimits } from '@/lib/spend-guard';
+import { freeSpentToday } from '@/lib/spend-limits';
 import { formatPeriod, getSpendForPeriod } from '@/lib/spending';
 import { USER_TIERS, coerceTier, type PokerUser, type UserProfile, type UserTier } from '@/models/user';
 
@@ -35,12 +37,14 @@ export async function getUserProfile(): Promise<UserProfile> {
   const email = await requireEmail();
   const snapshot = await db.collection(COLLECTIONS.users).doc(email).get();
   const user = snapshot.data() as Partial<PokerUser> | undefined;
+  const { dailyUsd } = await getSpendLimits();
   return {
     email,
     name: user?.name ?? null,
     tier: coerceTier(user?.tier),
     balance: Number(user?.balance) || 0,
     monthlySpendUsd: getSpendForPeriod(user?.spendings, formatPeriod(Date.now())),
+    freeDayUsed: dailyUsd > 0 ? Math.min(1, freeSpentToday(user, Date.now()) / dailyUsd) : 1,
   };
 }
 

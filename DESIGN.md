@@ -87,6 +87,15 @@ wins). The engine is format-agnostic; cash games can slot in later.
   `firebase deploy --only firestore:indexes` from either repo deletes the other's
   composite indexes — keep one canonical indexes file.
 - **Auth**: NextAuth v5, GitHub + Google; session email is the user key.
+- **Spending limits**: `lib/spend-limits.ts` holds the rules (a free player's day and month, the
+  day's pool of all free play, a paid player's balance), `lib/spend-guard.ts` checks them.
+  `lib/ai/agent-factory.ts` installs the guard as the library's before-ask hook, so every text
+  call passes it; pictures and the chat ask it themselves. `lib/cost-tracking.ts` writes the
+  ledgers (`poker_users.dailySpend`, `poker_ledgers/freePlay`) in the same transaction as the
+  charge. A reached limit stops the lane like a failed call, with `limit` set on the error.
+- **Local play**: `POKER_LOCAL=1 npm run dev` plays the whole game without keys, database or
+  sign-in (`lib/local/`); it cannot switch on in production. `POKER_LOCAL_COST` (dollars per
+  call) and `POKER_LOCAL_DELAY` (ms) tune the stand-in models. `scripts/play-local.mjs` plays it.
 - **AI layer**: `@hiper2d/ai-agents` (shared with werewolf) — `AbstractAgent` with
   askText / askWithZodSchema, per-vendor agents, thinking, lenient JSON parsing, the model
   catalog and per-call `costUSD`. The app layers policy on top in `config/models.ts`

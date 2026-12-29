@@ -47,8 +47,12 @@ export const COLLECTIONS = {
   users: 'poker_users',
   requestStats: 'poker_requestStats',
   stripeEvents: 'poker_stripeEvents',
+  /** Running totals; FREE_POOL_DOC is what all free players spent today (lib/spend-limits.ts). */
+  ledgers: 'poker_ledgers',
   screenCalls: 'poker_screenCalls',
   /** Subcollection of a game: portraits, scenes and the kept sheet (lib/images/portraits.ts). */
   images: 'poker_images',
   config: 'config',
 } as const;
+
+export const FREE_POOL_DOC = 'freePlay';

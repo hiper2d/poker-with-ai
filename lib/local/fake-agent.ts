@@ -85,10 +85,11 @@ export class FakeAgent {
   gameId?: string;
   userId?: string;
 
-  constructor(readonly name: string) {}
+  constructor(readonly name: string, private beforeAsk: () => Promise<void>) {}
 
   /** `POKER_LOCAL_COST` (dollars per call) reaches the spending limits quickly; `POKER_LOCAL_DELAY` is the thinking time in ms. */
   private async usage(): Promise<TokenUsage> {
+    await this.beforeAsk();
     const durationMs = Number(process.env.POKER_LOCAL_DELAY ?? 600);
     await new Promise((done) => setTimeout(done, durationMs));
     return { inputTokens: 2000, outputTokens: 150, totalTokens: 2150, costUSD: Number(process.env.POKER_LOCAL_COST ?? 0.002), durationMs };
@@ -115,6 +116,6 @@ export class FakeAgent {
   }
 }
 
-export function createFakeAgent(name: string): AbstractAgent {
-  return new FakeAgent(name) as unknown as AbstractAgent;
+export function createFakeAgent(name: string, beforeAsk: () => Promise<void>): AbstractAgent {
+  return new FakeAgent(name, beforeAsk) as unknown as AbstractAgent;
 }

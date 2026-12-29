@@ -7,6 +7,7 @@
  * All money is 6dp: 2dp rounding silently swallowed werewolf's sub-cent charges (single
  * cheap bot calls), making paid usage effectively free.
  */
+import { applySpend, type SpendLedger } from '@hiper2d/ai-agents';
 import type { UserMonthlySpending, UserTier } from '@/models/user';
 
 /** Format a UTC timestamp into the `YYYY-MM` period key used for monthly spending. */
@@ -56,6 +57,15 @@ export function applySpending(
 
   updated.sort((a, b) => b.period.localeCompare(a.period));
   return updated;
+}
+
+/** Pure reducer: add free-tier spend to a day's ledger. A ledger of an earlier day starts over. */
+export function addFreeDailySpend(
+  ledger: Partial<SpendLedger> | undefined | null,
+  amountUSD: number,
+  timestamp: number,
+): SpendLedger {
+  return applySpend(ledger, { window: 'day', amountUSD, bucket: 'free', timestamp });
 }
 
 /** Total spend recorded for `period` (YYYY-MM), or 0 if none. */

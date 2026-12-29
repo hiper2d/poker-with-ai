@@ -15,7 +15,7 @@ for (const [keyName, envVar] of Object.entries(ENV_KEY_FALLBACKS)) {
 }
 
 async function main() {
-  const gm = createAgent('GM', buildStoryGenSystemPrompt(), modelId, apiKeys);
+  const gm = createAgent('GM', buildStoryGenSystemPrompt(), modelId, apiKeys, { userId: 'script@local.test' });
   configureStoryAgent(gm);
   const [story, , usage] = await gm.askWithZodSchema(StoryGenSchema, [
     { role: 'user', content: buildStoryGenUserPrompt('Dune', 'Paul', 2) },

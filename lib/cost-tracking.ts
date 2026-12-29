@@ -9,8 +9,9 @@
  *   upgrade-to-paid bills even games created on the free tier.
  * - Paid tier pays model cost + markup; an insufficient balance throws BEFORE any
  *   write, so we never record a cost we didn't charge.
- * - Free tier is never charged; the platform's cost still lands in the monthly
- *   spending history and the stat doc.
+ * - Free tier is never charged; the platform's cost lands in the player's day and month
+ *   and in the pool all free players share, which is what lib/spend-guard.ts checks
+ *   before the next call.
  *
  * Callers pass the in-memory Game so its usage totals can be synced with what the
  * transaction committed — play-actions saves the whole game doc afterwards, and a stale
@@ -24,8 +25,9 @@ import { API_KEY_CONSTANTS, type TokenUsage } from '@hiper2d/ai-agents';
 import { DEFAULT_IMAGE_MODEL } from '@hiper2d/ai-agents/images';
 import { PAID_TIER_MARKUP } from '@/config/pricing';
 import { findModelConfig, resolveModelId } from '@/config/models';
-import { COLLECTIONS, db } from '@/lib/firebase/server';
-import { applySpending, formatPeriod } from '@/lib/spending';
+import { COLLECTIONS, db, FREE_POOL_DOC } from '@/lib/firebase/server';
+import { PlayerError } from '@/lib/player-error';
+import { addFreeDailySpend, applySpending, formatPeriod } from '@/lib/spending';
 import type { Bot, Game, TokenUsageTotals } from '@/models/game';
 import { USER_TIERS, coerceTier, type UserTier } from '@/models/user';
 import { deductBalance, updateUserMonthlySpending } from '@/lib/user-balance';
@@ -103,23 +105,24 @@ async function commitUsageAtomically(
   const userRef = db.collection(COLLECTIONS.users).doc(game.createdBy);
   // Pre-allocated so the write can join the transaction (refs can't be created inside).
   const statRef = db.collection(COLLECTIONS.requestStats).doc();
+  const poolRef = db.collection(COLLECTIONS.ledgers).doc(FREE_POOL_DOC);
 
   let committedUpdate: Record<string, unknown> | null = null;
   await db.runTransaction(async (transaction) => {
     committedUpdate = null;
     // ---- all reads first (Firestore requires reads before writes) ----
     const gameSnap = await transaction.get(gameRef);
-    if (!gameSnap.exists) return;
-    const fresh = gameSnap.data() as Game;
-
-    const gameUpdate = buildGameUpdate(fresh);
-    if (!gameUpdate) return;
+    const gameUpdate = gameSnap.exists ? buildGameUpdate(gameSnap.data() as Game) : null;
 
     const userSnap = await transaction.get(userRef);
+    const poolSnap = await transaction.get(poolRef);
     const userData = userSnap.data() ?? {};
     // Bills by the user's tier NOW, not the game's creation tier; a stray legacy tier
     // string (the retired 'api') bills as free so its spend lands in a bucket.
     const billedTier = coerceTier(userData.tier);
+    // The table was deleted while the model was thinking. The call still cost money, so it
+    // counts against free play; a paid player isn't charged for a table that is gone.
+    if (!gameUpdate && billedTier === USER_TIERS.PAID) return;
 
     let recordedAmount = costUsd;
     const userUpdate: Record<string, unknown> = {};
@@ -127,12 +130,15 @@ async function commitUsageAtomically(
       const chargedAmount = to6dp(costUsd * (1 + PAID_TIER_MARKUP));
       const balance = Number(userData.balance) || 0;
       if (balance < chargedAmount) {
-        throw new Error('Insufficient balance. Please add funds on your profile page to continue playing.');
+        throw new PlayerError('Insufficient balance. Please add funds on your profile page to continue playing.');
       }
       userUpdate.balance = to6dp(balance - chargedAmount);
       recordedAmount = chargedAmount;
     }
     userUpdate.spendings = applySpending(userData.spendings, formatPeriod(timestamp), recordedAmount, billedTier);
+    if (billedTier === USER_TIERS.FREE) {
+      userUpdate.dailySpend = addFreeDailySpend(userData.dailySpend, costUsd, timestamp);
+    }
 
     // ---- writes ----
     if (userSnap.exists) {
@@ -140,7 +146,10 @@ async function commitUsageAtomically(
     } else {
       transaction.set(userRef, userUpdate, { merge: true });
     }
-    transaction.update(gameRef, gameUpdate);
+    if (billedTier === USER_TIERS.FREE) {
+      transaction.set(poolRef, { dailySpend: addFreeDailySpend(poolSnap.data()?.dailySpend, costUsd, timestamp) });
+    }
+    if (gameUpdate) transaction.update(gameRef, gameUpdate);
     transaction.set(
       statRef,
       buildRequestStatDoc(
@@ -274,7 +283,7 @@ export async function chargeUsageOutsideGame(email: string, tier: UserTier, cost
     const chargedAmount = to6dp(costUsd * (1 + PAID_TIER_MARKUP));
     const success = await deductBalance(email, chargedAmount);
     if (!success) {
-      throw new Error('Insufficient balance. Please add funds on your profile page before starting a game.');
+      throw new PlayerError('Insufficient balance. Please add funds on your profile page before starting a game.');
     }
     // Record the billed amount (cost + markup), not the raw model cost, so paid
     // spending history matches what was actually charged.

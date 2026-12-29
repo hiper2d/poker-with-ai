@@ -36,6 +36,8 @@ import { GAME_STATES, PIT_BOSS, RECIPIENT_ALL } from '@/models/game';
 import { ERROR_FIELD, laneBlocked, laneError, RETRY_FIELD } from '@/lib/game/retry';
 import { getApiKeysForUser, getTierAndKeys } from '@/lib/api-keys';
 import { validateModelUsageForTier } from '@/lib/model-access';
+import { assertCanSpend } from '@/lib/spend-guard';
+import { SpendLimitError } from '@/lib/spend-limits';
 
 export interface PlayResult {
   game: Game;
@@ -356,6 +358,19 @@ export const sendChatMessage = gameAction(
     }
     // Saying something else is how the player recovers from a failed routing call, so this
     // clears a non-retryable error rather than refusing to run.
+    // Out of play for today: say so and leave the text in the box, before anything is spent on it.
+    try {
+      await assertCanSpend(game.createdBy);
+    } catch (error) {
+      if (!(error instanceof SpendLimitError)) throw error;
+      return {
+        messages: await fetchMessages(game.id),
+        queue: actorsOf(game.chatQueue),
+        progressed: false,
+        chatError: laneError(game, 'chat'),
+        rejected: { reason: 'limit', message: error.message },
+      };
+    }
     const apiKeys = await getApiKeysForUser(game.createdBy);
     // Before the message is saved or reaches any provider (lib/screen/screen.ts).
     const screen = await screenHumanInput({ source: 'chat', text: trimmed, userEmail: ctx.userEmail, apiKeys, game });
@@ -664,6 +679,10 @@ function aiFailure(
   failedAction: string,
   retryable: boolean,
 ): Omit<GameErrorState, 'timestamp'> {
+  if (error.cause instanceof SpendLimitError) {
+    const { message, scope, resetsAt } = error.cause;
+    return { message, details: `spend limit: ${scope}`, failedAction, retryable, limit: resetsAt ? { resetsAt } : {} };
+  }
   const who = error.actor === PIT_BOSS ? 'The Pit Boss' : error.actor;
   return {
     message: `${who} couldn't respond — the model call failed.`,

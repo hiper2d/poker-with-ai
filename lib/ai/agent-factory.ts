@@ -1,19 +1,23 @@
-import { AgentFactory, setLlmLogger, type AbstractAgent } from '@hiper2d/ai-agents';
+import { AgentFactory, setBeforeAskHook, setLlmLogger, type AbstractAgent } from '@hiper2d/ai-agents';
 import { ENV_KEY_FALLBACKS, getModelConfig, type ApiKeyMap, type ApiKeyName } from '@/config/models';
 import { createFakeAgent } from '@/lib/local/fake-agent';
 import { isLocalPlay } from '@/lib/local/mode';
 import { llmLogger } from '@/lib/logging/llm-logger';
+import { assertCanSpend } from '@/lib/spend-guard';
 
 // Route the library's agent-activity logging through the app's logging pipeline.
 // Module-load side effect: every agent-creation path goes through this factory, so the
 // logger is always wired before the first agent logs.
 setLlmLogger(llmLogger);
 
+// The spending limits stand in front of every ask of every agent, whoever makes it.
+setBeforeAskHook((agent) => assertCanSpend(agent.userId));
+
 export interface AgentContext {
+  /** Who the call is billed to. The spending limits are checked for this player. */
+  userId: string;
   /** Stamped on the agent so the library's request/response logs carry the game. */
   gameId?: string;
-  /** The paying user, for the same logs. */
-  userId?: string;
 }
 
 /**
@@ -27,10 +31,10 @@ export function createAgent(
   systemPrompt: string,
   modelId: string,
   apiKeys: ApiKeyMap,
-  context: AgentContext = {},
+  context: AgentContext,
 ): AbstractAgent {
   const config = getModelConfig(modelId);
-  if (isLocalPlay()) return createFakeAgent(botName);
+  if (isLocalPlay()) return createFakeAgent(botName, () => assertCanSpend(context.userId));
   if (!apiKeys[config.apiKeyName]) {
     const envVar = ENV_KEY_FALLBACKS[config.apiKeyName as ApiKeyName];
     throw new Error(`Missing ${config.apiKeyName} for model ${config.id} (env ${envVar})`);

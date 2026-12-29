@@ -36,6 +36,7 @@ import { recordImageUsage } from '@/lib/cost-tracking';
 import { COLLECTIONS, db } from '@/lib/firebase/server';
 import { expiryDate } from '@/lib/game/ttl';
 import { sanitizeArtStyle } from '@/lib/images/art-style';
+import { assertCanSpend } from '@/lib/spend-guard';
 import { logger } from '@/lib/logging/logger';
 import type { Game, ImageRefusal, PortraitEntry } from '@/models/game';
 
@@ -236,6 +237,7 @@ export async function runPortraitGeneration(gameId: string): Promise<void> {
   const ledger: Ledger = { spentUSD: 0 };
   const started = Date.now();
   try {
+    await assertCanSpend(game.createdBy);
     const apiKeys = await getApiKeysForUser(game.createdBy);
     if (!apiKeys[API_KEY_CONSTANTS.GOOGLE]) throw new Error('No Google API key for image generation');
 

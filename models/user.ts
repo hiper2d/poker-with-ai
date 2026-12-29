@@ -1,3 +1,5 @@
+import type { SpendLedger } from '@hiper2d/ai-agents';
+
 /**
  * Two tiers, werewolf's scheme exactly:
  * - free: platform keys, price-banded model subset, per-game bot caps, daily game limit.
@@ -33,6 +35,8 @@ export interface PokerUser {
   /** USD prepaid balance — the paid tier bills model cost + markup against it. */
   balance?: number;
   spendings?: UserMonthlySpending[];
+  /** Today's free-tier spend (UTC); a new day overwrites it. See lib/spend-limits.ts. */
+  dailySpend?: SpendLedger;
   stripeCustomerId?: string;
   createdAt: number;
 }
@@ -45,4 +49,6 @@ export interface UserProfile {
   balance: number;
   /** What this month's play cost so far (billed amount for paid, platform cost for free). */
   monthlySpendUsd: number;
+  /** Share of today's free allowance that is used, 0 to 1. Free tier only. */
+  freeDayUsed: number;
 }

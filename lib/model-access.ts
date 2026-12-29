@@ -9,6 +9,7 @@
  */
 import { findModelConfig, resolveModelId, SUPPORTED_MODELS } from '@/config/models';
 import { getFreeTierPolicy } from '@/config/tiers';
+import { PlayerError } from '@/lib/player-error';
 import type { UserTier } from '@/models/user';
 
 export const FREE_TIER_UNLIMITED = Number.POSITIVE_INFINITY;
@@ -16,7 +17,7 @@ export const FREE_TIER_UNLIMITED = Number.POSITIVE_INFINITY;
 /** Accepts retired persisted ids too (see resolveModelId) — game docs may still hold them. */
 function requireModel(modelId: string) {
   const config = findModelConfig(modelId);
-  if (!config) throw new Error(`Unsupported AI model: ${modelId}.`);
+  if (!config) throw new PlayerError(`Unsupported AI model: ${modelId}.`);
   return config;
 }
 
@@ -85,7 +86,7 @@ export function dealModels(
   tier: UserTier,
   gmModelId?: string,
 ): string[] {
-  if (modelIds.length === 0) throw new Error('Select at least one bot model');
+  if (modelIds.length === 0) throw new PlayerError('Select at least one bot model');
   const deck = [...new Set(modelIds)].sort(() => Math.random() - 0.5);
 
   if (tier !== 'free') {
@@ -102,7 +103,7 @@ export function dealModels(
   while (dealt.length < botCount) {
     const next = deck.find((id) => (remaining.get(id) ?? 0) > 0);
     if (!next) {
-      throw new Error(
+      throw new PlayerError(
         `Selected models can cover only ${dealt.length} of ${botCount} bots on the free tier. Add more models.`,
       );
     }
@@ -137,11 +138,11 @@ export function validateModelUsageForTier(
   ]) {
     const limit = getPerGameModelLimit(id, tier);
     if (limit === 0)
-      throw new Error(`${requireModel(id).displayName} is not available on the free tier ${context}.`);
+      throw new PlayerError(`${requireModel(id).displayName} is not available on the free tier ${context}.`);
     const used = (usage.get(id) ?? 0) + 1;
     if (used > limit) {
       const times = limit === 1 ? 'once' : `${limit} times`;
-      throw new Error(
+      throw new PlayerError(
         `${requireModel(id).displayName} can only be used ${times} per game on the free tier.`,
       );
     }

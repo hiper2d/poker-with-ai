@@ -19,6 +19,11 @@ import { getModelPricing } from './pricing';
 /** Hard free-tier caps beyond the per-model bands (werewolf's FREE_TIER_LIMITS). */
 export const FREE_TIER_LIMITS = {
   GAMES_PER_CALENDAR_DAY: 5,
+  /** Dollars of AI one free player gets per UTC day and month, at our cost. Only Alex changes these. */
+  DAILY_SPEND_USD: 3,
+  MONTHLY_SPEND_USD: 12,
+  /** All free play of poker together, per UTC day. Poker's own pool, not shared with other games. */
+  POOL_DAILY_SPEND_USD: 5,
 } as const;
 
 export const FREE_TIER_OUTPUT_PRICE_BANDS = {

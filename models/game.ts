@@ -162,6 +162,8 @@ export interface GameErrorState {
    * the banner offers no Retry.
    */
   retryable: boolean;
+  /** Set when a spending limit stopped the lane, not a broken call: no other model helps. */
+  limit?: { resetsAt?: number };
   timestamp: number;
 }
 

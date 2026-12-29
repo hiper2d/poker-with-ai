@@ -39,7 +39,7 @@ model with speed/cost tags; the game master gets its own pick.
 ![Host a table](docs/screenshots/host-table.png)
 
 Two account tiers (werewolf-style): **Free** plays on shared platform keys with
-price-banded per-model caps and a daily game limit, **Paid** unlocks the full catalog and
+price-banded per-model caps, a daily game limit and a daily allowance of AI, **Paid** unlocks the full catalog and
 bills model cost + 30% against a prepaid balance (Stripe top-ups coming soon).
 
 ![Profile and tiers](docs/screenshots/profile-tiers.png)
@@ -76,7 +76,10 @@ cp .env.example .env   # fill in auth, Firebase, and whichever provider keys you
 npm run dev            # http://localhost:3000
 ```
 
-You need a Firebase project (Firestore) and at least one OAuth app (GitHub or Google) for
+To try it without any keys, database or sign-in, run `POKER_LOCAL=1 npm run dev`: an in-memory
+database and stand-ins for the models (they play cards, but their talk is canned).
+
+For the real thing you need a Firebase project (Firestore) and at least one OAuth app (GitHub or Google) for
 sign-in. Provider API keys live in the shared `config/freeTierApiKeys` Firestore doc, with
 `.env` fallbacks for development.
 

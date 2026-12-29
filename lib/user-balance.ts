@@ -4,8 +4,8 @@
  * as server actions from the client (werewolf exposes them as actions; that's a hole
  * we don't copy). Server actions and the Stripe webhook import from here.
  */
-import { COLLECTIONS, db } from '@/lib/firebase/server';
-import { applySpending, formatPeriod } from '@/lib/spending';
+import { COLLECTIONS, db, FREE_POOL_DOC } from '@/lib/firebase/server';
+import { addFreeDailySpend, applySpending, formatPeriod } from '@/lib/spending';
 import { USER_TIERS, type UserTier } from '@/models/user';
 
 const to6dp = (n: number): number => parseFloat((Number(n) || 0).toFixed(6));
@@ -96,7 +96,7 @@ export async function creditBalanceOnce(
   return credited;
 }
 
-/** Record spend in the user's monthly history (no balance change). */
+/** Record spend in the user's history (no balance change) and, on the free tier, in the day's ledgers. */
 export async function updateUserMonthlySpending(
   email: string,
   amountUsd: number,
@@ -107,13 +107,21 @@ export async function updateUserMonthlySpending(
   if (!(amount > 0)) return;
   const period = formatPeriod(timestamp);
   const userRef = db.collection(COLLECTIONS.users).doc(email);
+  const poolRef = db.collection(COLLECTIONS.ledgers).doc(FREE_POOL_DOC);
   await db.runTransaction(async (transaction) => {
     const userSnap = await transaction.get(userRef);
-    const spendings = applySpending(userSnap.data()?.spendings, period, amount, tier);
+    const poolSnap = await transaction.get(poolRef);
+    const update: Record<string, unknown> = {
+      spendings: applySpending(userSnap.data()?.spendings, period, amount, tier),
+    };
+    if (tier === USER_TIERS.FREE) {
+      update.dailySpend = addFreeDailySpend(userSnap.data()?.dailySpend, amount, timestamp);
+      transaction.set(poolRef, { dailySpend: addFreeDailySpend(poolSnap.data()?.dailySpend, amount, timestamp) });
+    }
     if (userSnap.exists) {
-      transaction.update(userRef, { spendings });
+      transaction.update(userRef, update);
     } else {
-      transaction.set(userRef, { spendings }, { merge: true });
+      transaction.set(userRef, update, { merge: true });
     }
   });
 }

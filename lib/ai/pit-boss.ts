@@ -50,7 +50,7 @@ export async function routeChat(
   const model = effectiveModel(game, PIT_BOSS, game.gameMasterAiType, lane);
 
   const [routing, , usage] = await aiCall(PIT_BOSS, model, () => {
-    const agent = createAgent(PIT_BOSS, buildPitBossSystemPrompt(game, activity), model, apiKeys, { gameId: game.id });
+    const agent = createAgent(PIT_BOSS, buildPitBossSystemPrompt(game, activity), model, apiKeys, { gameId: game.id, userId: game.createdBy });
     return agent.askWithZodSchema(ChatRoutingSchema, [
       {
         role: 'user',

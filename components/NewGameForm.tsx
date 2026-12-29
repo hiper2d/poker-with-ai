@@ -80,13 +80,16 @@ export default function NewGameForm() {
     startTransition(async () => {
       setError(null);
       try {
-        const dealt = await previewGame(input);
+        const answer = await previewGame(input);
+        if (!answer.ok) return setError(answer.message);
+        const dealt = answer.value;
         setPreview(dealt);
         // The screen judged the style undrawable: clear it so what the player sees is what is used.
         setArtStyleNotice(dealt.artStyleNotice ?? null);
         if (dealt.artStyleNotice) setArtStyle('');
       } catch (e) {
-        setError(String(e instanceof Error ? e.message : e));
+        console.error(e);
+        setError('Something went wrong on our side. Try again in a moment.');
       }
     });
 
@@ -95,10 +98,12 @@ export default function NewGameForm() {
       if (!preview) return;
       setError(null);
       try {
-        const id = await createGame(input, preview);
-        router.push(`/games/${id}`);
+        const answer = await createGame(input, preview);
+        if (!answer.ok) return setError(answer.message);
+        router.push(`/games/${answer.value}`);
       } catch (e) {
-        setError(String(e instanceof Error ? e.message : e));
+        console.error(e);
+        setError('Something went wrong on our side. Try again in a moment.');
       }
     });
 
