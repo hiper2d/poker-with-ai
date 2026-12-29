@@ -1,194 +1,126 @@
+/**
+ * A bot's calls. Every one of them is the same request with another end (lib/ai/context), so
+ * the provider can reuse what it already read. The caller saves the returned turn: the next
+ * request replays it.
+ */
+import type { AIMessage, TokenUsage } from '@hiper2d/ai-agents';
+import { GAME_CONFIG } from '@/config/game';
 import type { ApiKeyMap } from '@/config/models';
 import { createAgent } from '@/lib/ai/agent-factory';
+import { askMove, askWords, resolveMove, speechFormat, type BotTurnAnswer } from '@/lib/ai/bot-turn';
+import { buildRequest, lastCounter, type BotTurnRecord } from '@/lib/ai/context/history';
+import { buildNote, squashed, type MemoryStep } from '@/lib/ai/context/memory';
 import { aiCall } from '@/lib/ai/errors';
 import {
   buildBotSystemPrompt,
-  buildChatCompactionPrompt,
-  buildChatReplyPrompt,
-  buildContextCompactionPrompt,
-  buildDecisionPrompt,
-  buildIntroPrompt,
-  buildReminderPostfix,
+  buildCompactTail,
+  buildIntroTail,
+  buildMoveTail,
+  buildReplyTail,
+  buildSquashTail,
 } from '@/lib/ai/prompts/bot-prompts';
-import type { LegalActions } from '@/lib/engine/betting';
+import { recordBotUsage } from '@/lib/cost-tracking';
 import { legalActions } from '@/lib/engine/betting';
 import type { BettingAction } from '@/lib/engine/types';
-import { recordBotUsage } from '@/lib/cost-tracking';
-import { messageCounterOf, unsummarizedChat } from '@/lib/game/compaction';
-import { effectiveModel, retryNote } from '@/lib/game/retry';
-import { logger } from '@/lib/logging/logger';
-import type { Bot, Game, GameMessage } from '@/models/game';
-import { speechOf } from './speech';
-import { BettingDecisionSchema, CompactionSchema, type BettingDecision } from './types';
+import { effectiveModel, laneRetry, retryNote } from '@/lib/game/retry';
+import type { Bot, Game, GameMessage, Lane } from '@/models/game';
 
-export interface BotTurn {
-  action: BettingAction;
-  reasoning: string;
-  tableTalk?: string;
-  costUsd?: number;
-  durationMs: number;
+/** What a call is made from: the whole message log and the bot's closed turns. */
+export interface BotLog {
+  messages: GameMessage[];
+  turns: BotTurnRecord[];
 }
 
-/** One betting decision by a bot: structured LLM call + coercion into a legal action. */
-export async function decideBotAction(
+async function call<T>(
   game: Game,
   bot: Bot,
-  recentChat: GameMessage[],
   apiKeys: ApiKeyMap,
-): Promise<BotTurn> {
+  lane: Lane,
+  run: (agent: ReturnType<typeof createAgent>, model: string, retry: string) => Promise<{ answer: T; usage: TokenUsage | undefined }>,
+): Promise<T> {
+  const model = effectiveModel(game, bot.name, bot.aiType, lane);
+  const { answer, usage } = await aiCall(bot.name, model, () =>
+    run(
+      createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id, userId: game.createdBy }),
+      model,
+      retryNote(laneRetry(game, lane), bot.name),
+    ),
+  );
+  await recordBotUsage(game, bot.name, model, usage);
+  return answer;
+}
+
+/** The retry note is sent once and never stored: it is about this attempt only. */
+function withRetry(request: AIMessage[], retry: string): AIMessage[] {
+  if (!retry) return request;
+  const last = request[request.length - 1];
+  return [...request.slice(0, -1), { ...last, content: last.content + retry }];
+}
+
+function closedTurn(bot: Bot, log: BotLog, tail: string, kind: BotTurnRecord['kind'], answer: BotTurnAnswer): BotTurnRecord {
+  return { bot: bot.name, upTo: lastCounter(log.messages), tail, kind, answer, at: Date.now() };
+}
+
+export interface BotMove {
+  action: BettingAction;
+  tableTalk?: string;
+  turn: BotTurnRecord;
+}
+
+export async function decideBotAction(game: Game, bot: Bot, log: BotLog, apiKeys: ApiKeyMap): Promise<BotMove> {
   const hand = game.hand;
   if (!hand || hand.toAct !== bot.name) throw new Error(`Not ${bot.name}'s turn`);
   const legal = legalActions(hand);
-
-  // Chat before the bot's watermark lives on in its summaries — don't feed it twice.
-  const freshChat = recentChat.filter((m) => messageCounterOf(m) > bot.chatWatermark);
-
-  const model = effectiveModel(game, bot.name, bot.aiType, 'game');
-  const [decision, , usage] = await aiCall(bot.name, model, () => {
-    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id, userId: game.createdBy });
-    return agent.askWithZodSchema(BettingDecisionSchema, [
-      {
-        role: 'user',
-        content:
-          buildDecisionPrompt(game, hand, bot.name, legal, freshChat) +
-          buildReminderPostfix(bot) +
-          retryNote(game.gameRetry, bot.name),
-      },
-    ]);
-  });
-  await recordBotUsage(game, bot.name, model, usage);
-
-  const action = coerce(decision, bot.name, legal);
+  const tail = buildMoveTail(game, hand, bot, legal);
+  const answer = await call(game, bot, apiKeys, 'game', (agent, model, retry) =>
+    askMove(agent, withRetry(buildRequest(bot, log.messages, log.turns, tail, model), retry), legal),
+  );
+  const move = resolveMove(answer, legal)!; // askMove rejects an answer without a move
   return {
-    action,
-    reasoning: decision.reasoning,
-    tableTalk: decision.tableTalk?.trim() || undefined,
-    costUsd: usage?.costUSD,
-    durationMs: usage?.durationMs ?? 0,
+    action: { player: bot.name, ...move },
+    tableTalk: answer.comment || undefined,
+    // As it was played, so the bot's memory agrees with the table.
+    turn: closedTurn(bot, log, tail, 'move', { action: move.type, amount: move.amount ?? 0, comment: answer.comment }),
   };
 }
 
-/** In-character one-liner when the game opens. */
-export async function botIntro(game: Game, bot: Bot, apiKeys: ApiKeyMap): Promise<string> {
-  const model = effectiveModel(game, bot.name, bot.aiType, 'chat');
-  const [text, , usage] = await aiCall(bot.name, model, () => {
-    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id, userId: game.createdBy });
-    return agent.askText([
-      { role: 'user', content: buildIntroPrompt() + retryNote(game.chatRetry, bot.name) },
-    ]);
-  });
-  await recordBotUsage(game, bot.name, model, usage);
-  return speechOf(text);
+export interface BotWords {
+  text: string;
+  turn: BotTurnRecord;
 }
 
-/** Free-chat reply (router/mention driven) — independent of the game loop. */
-export async function botChatReply(
+/** An introduction, or a reply to somebody or to the end of a hand. */
+export async function speak(
   game: Game,
   bot: Bot,
-  recentChat: GameMessage[],
+  log: BotLog,
   apiKeys: ApiKeyMap,
-  cause?: { author: string; text: string },
-): Promise<string> {
-  // Compacted-away chat lives in the summaries riding in the system prompt.
-  const freshChat = recentChat.filter((m) => messageCounterOf(m) > bot.chatWatermark);
-  const model = effectiveModel(game, bot.name, bot.aiType, 'chat');
-  const [text, , usage] = await aiCall(bot.name, model, () => {
-    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id, userId: game.createdBy });
-    return agent.askText([
-      {
-        role: 'user',
-        content:
-          buildChatReplyPrompt(freshChat, cause) +
-          buildReminderPostfix(bot) +
-          retryNote(game.chatRetry, bot.name),
-      },
-    ]);
+  what: { intro: true } | { cause?: { author: string; text: string } },
+): Promise<BotWords> {
+  let tail = '';
+  const text = await call(game, bot, apiKeys, 'chat', (agent, model, retry) => {
+    const format = speechFormat(model);
+    tail = 'intro' in what ? buildIntroTail(format) : buildReplyTail(game, what.cause, format);
+    return askWords(agent, withRetry(buildRequest(bot, log.messages, log.turns, tail, model), retry), model);
   });
-  await recordBotUsage(game, bot.name, model, usage);
-  return speechOf(text);
+  return { text, turn: closedTurn(bot, log, tail, 'words', { action: '', amount: 0, comment: text }) };
 }
 
-export interface ChatCompactionResult {
-  /** Formatted summary entry to append to bot.summaries. */
-  entry: string;
-  /** New chatWatermark: the highest message counter absorbed. */
-  watermark: number;
-}
+/** The bot's memory after a step: what replaces `summaries` and `chatWatermark`. */
+export type BotMemory = Pick<Bot, 'summaries' | 'chatWatermark'>;
 
-function formatCompaction(
-  handNumber: number,
-  content: { summary: string; playerReads: { name: string; read: string }[] },
-): string {
-  const reads = content.playerReads.length
-    ? `\nReads:\n${content.playerReads.map((r) => `- ${r.name}: ${r.read}`).join('\n')}`
-    : '';
-  return `[through hand #${handNumber}] ${content.summary}${reads}`;
-}
-
-/** COMPACT_CHAT: summarize un-summarized chat into a memory entry + advance watermark. */
-export async function compactBotChat(
-  game: Game,
-  bot: Bot,
-  messages: GameMessage[],
-  apiKeys: ApiKeyMap,
-): Promise<ChatCompactionResult> {
-  const pending = unsummarizedChat(messages, bot.chatWatermark);
-  const model = effectiveModel(game, bot.name, bot.aiType, 'game');
-  const [compaction, , usage] = await aiCall(bot.name, model, () => {
-    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id, userId: game.createdBy });
-    return agent.askWithZodSchema(CompactionSchema, [
-      {
-        role: 'user',
-        content: buildChatCompactionPrompt(game, bot, pending) + retryNote(game.gameRetry, bot.name),
-      },
-    ]);
-  });
-  await recordBotUsage(game, bot.name, model, usage);
-  const watermark = pending.reduce((max, m) => Math.max(max, messageCounterOf(m)), bot.chatWatermark);
-  return { entry: formatCompaction(game.handNumber, compaction), watermark };
-}
-
-/** COMPACT_CONTEXT: collapse S1..Sn into a single entry when they outgrow the budget. */
-export async function compactBotContext(
-  game: Game,
-  bot: Bot,
-  apiKeys: ApiKeyMap,
-): Promise<string> {
-  const model = effectiveModel(game, bot.name, bot.aiType, 'game');
-  const [compaction, , usage] = await aiCall(bot.name, model, () => {
-    const agent = createAgent(bot.name, buildBotSystemPrompt(game, bot), model, apiKeys, { gameId: game.id, userId: game.createdBy });
-    return agent.askWithZodSchema(CompactionSchema, [
-      {
-        role: 'user',
-        content: buildContextCompactionPrompt(bot) + retryNote(game.gameRetry, bot.name),
-      },
-    ]);
-  });
-  await recordBotUsage(game, bot.name, model, usage);
-  return formatCompaction(game.handNumber, compaction);
-}
-
-/** Never let a hallucinated action break the hand — degrade toward the safest legal move. */
-function coerce(decision: BettingDecision, botName: string, legal: LegalActions): BettingAction {
-  let { action, amount } = decision;
-
-  if ((action === 'bet' || action === 'raise') && !legal.actions.includes(action)) {
-    // requested aggression isn't available — try the other aggressive label, else call/check
-    const alt = action === 'bet' ? 'raise' : 'bet';
-    action = legal.actions.includes(alt) ? alt : legal.actions.includes('call') ? 'call' : 'check';
+export async function tidyMemory(game: Game, bot: Bot, log: BotLog, apiKeys: ApiKeyMap, step: MemoryStep, lane: Lane): Promise<BotMemory> {
+  if (step === 'squash') {
+    const old = bot.summaries.slice(0, bot.summaries.length - GAME_CONFIG.memory.notesKept);
+    const merged = await call(game, bot, apiKeys, lane, (agent, model, retry) =>
+      askWords(agent, [{ role: 'user', content: buildSquashTail(old, speechFormat(model)) + retry }], model),
+    );
+    return { summaries: squashed(bot.summaries, merged), chatWatermark: bot.chatWatermark };
   }
-  if (action === 'check' && !legal.actions.includes('check')) action = 'call';
-  if (action === 'call' && !legal.actions.includes('call')) action = 'check';
-  if (!legal.actions.includes(action)) action = 'fold';
-
-  if (action === 'bet' || action === 'raise') {
-    amount = Math.min(Math.max(amount ?? legal.minRaiseTo, legal.minRaiseTo), legal.maxRaiseTo);
-  } else {
-    amount = undefined;
-  }
-
-  if (action !== decision.action) {
-    logger.warn('coerced bot action', { bot: botName, requested: decision.action, applied: action });
-  }
-  return { player: botName, type: action, amount };
+  // Whatever arrives while the bot writes stays in its live block.
+  const cut = lastCounter(log.messages);
+  const words = await call(game, bot, apiKeys, lane, (agent, model, retry) =>
+    askWords(agent, withRetry(buildRequest(bot, log.messages, log.turns, buildCompactTail(speechFormat(model)), model), retry), model),
+  );
+  return { summaries: [...bot.summaries, buildNote(game, bot, log.messages, cut, words)], chatWatermark: cut };
 }

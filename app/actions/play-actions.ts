@@ -5,14 +5,9 @@ import type { ApiKeyMap } from '@/config/models';
 import { gameAction, type ActionContext } from '@/lib/actions/game-action';
 import { screenHumanInput } from '@/lib/screen/screen';
 import { addMessageToGame, fetchMessages } from '@/lib/actions/messages';
-import {
-  botChatReply,
-  botIntro,
-  compactBotChat,
-  compactBotContext,
-  decideBotAction,
-} from '@/lib/ai/bot-player';
-import { buildCompactionEvents, estimateTokens } from '@/lib/game/compaction';
+import { decideBotAction, speak, tidyMemory, type BotLog } from '@/lib/ai/bot-player';
+import { memoryStep } from '@/lib/ai/context/memory';
+import { fetchTurns, saveTurn, updateBot } from '@/lib/game/bot-memory';
 import { chatBudget, liveBots, shouldRouteReaction } from '@/lib/game/chat-router';
 import { routeChat } from '@/lib/ai/pit-boss';
 import { isAiCallError, isResponseFormatFailure, type AiCallError } from '@/lib/ai/errors';
@@ -23,6 +18,7 @@ import type { ActionType, BettingAction } from '@/lib/engine/types';
 import { COLLECTIONS, db, stripUndefined } from '@/lib/firebase/server';
 import { sanitizeGame } from '@/lib/game/sanitize';
 import type {
+  Bot,
   ChatEvent,
   Game,
   GameErrorState,
@@ -99,7 +95,11 @@ export const advanceGame = gameAction(
         }
         const apiKeys = await getApiKeysForUser(game.createdBy);
         const messages = await fetchMessages(game.id);
-        const turn = await decideBotAction(game, bot, chatVisible(messages), apiKeys);
+        const log: BotLog = { messages, turns: await fetchTurns(game.id, bot) };
+        if (await tidiedMemory(game, bot, log, apiKeys, 'game')) break;
+        const turn = await decideBotAction(game, bot, log, apiKeys);
+        await saveTurn(game.id, turn.turn);
+        const dealt = hand.board.length;
         applyAction(hand, turn.action);
         await addMessageToGame(game.id, {
           recipientName: RECIPIENT_ALL,
@@ -108,6 +108,8 @@ export const advanceGame = gameAction(
           messageType: 'GAME_ACTION',
           handNumber: game.handNumber,
         });
+        // Said while acting, so it comes before the next street's cards.
+        if (!turn.tableTalk) await announceBoard(game, dealt);
         if (turn.tableTalk) {
           await addMessageToGame(game.id, {
             recipientName: RECIPIENT_ALL,
@@ -116,6 +118,7 @@ export const advanceGame = gameAction(
             messageType: 'TABLE_TALK',
             handNumber: game.handNumber,
           });
+          await announceBoard(game, dealt);
           // The bet is decided and announced; persist it before the optional routing below
           // so a Pit Boss failure can't roll back an action the table already saw.
           await saveGame(game);
@@ -153,8 +156,7 @@ export const advanceGame = gameAction(
       }
 
       case GAME_STATES.HAND_RESULTS: {
-        const messages = await fetchMessages(game.id);
-        if (nextState(game, messages) === GAME_STATES.GAME_OVER) {
+        if (nextState(game) === GAME_STATES.GAME_OVER) {
           // A decided game doesn't wait on a button.
           game.status = GAME_STATES.GAME_OVER;
           const champion = game.seats.find((s) => s.status === 'active');
@@ -174,44 +176,8 @@ export const advanceGame = gameAction(
       }
 
       case GAME_STATES.COMPACTION: {
-        const event = game.gameQueue[0];
-        if (!event) {
-          await startNextHand(game);
-          break;
-        }
-        const rest = game.gameQueue.slice(1);
-        const bot = game.bots.find((b) => b.name === event.actor);
-        if (bot) {
-          const apiKeys = await getApiKeysForUser(game.createdBy);
-          if (event.kind === 'COMPACT_CHAT') {
-            const messages = await fetchMessages(game.id);
-            const result = await compactBotChat(game, bot, messages, apiKeys);
-            bot.summaries = [...bot.summaries, result.entry];
-            bot.chatWatermark = result.watermark;
-            // If the notes themselves outgrew the budget, collapse them next.
-            if (estimateTokens(bot.summaries.join('\n')) > GAME_CONFIG.contextCompactionTokenThreshold) {
-              rest.push({ actor: bot.name, kind: 'COMPACT_CONTEXT' });
-            }
-            await addMessageToGame(game.id, {
-              recipientName: RECIPIENT_ALL,
-              authorName: 'GM',
-              msg: `${bot.name} files away what the table has shown.`,
-              messageType: 'COMPACTION',
-              handNumber: game.handNumber,
-            });
-          } else if (event.kind === 'COMPACT_CONTEXT') {
-            bot.summaries = [await compactBotContext(game, bot, apiKeys)];
-            await addMessageToGame(game.id, {
-              recipientName: RECIPIENT_ALL,
-              authorName: 'GM',
-              msg: `${bot.name} distills their reads down to the essentials.`,
-              messageType: 'COMPACTION',
-              handNumber: game.handNumber,
-            });
-          }
-        }
-        game.gameQueue = rest;
-        if (nextState(game) === GAME_STATES.BETTING) await startNextHand(game);
+        game.gameQueue = [];
+        await startNextHand(game);
         break;
       }
 
@@ -290,8 +256,14 @@ export const advanceChat = gameAction(
   if (bot) {
     const apiKeys = await getApiKeysForUser(game.createdBy);
     try {
+      const log: BotLog = { messages: await fetchMessages(game.id), turns: await fetchTurns(game.id, bot) };
+      if (await tidiedMemory(game, bot, log, apiKeys, 'chat')) {
+        // The speaker stays at the head of the queue and talks on the next step.
+        return { messages: await fetchMessages(game.id), queue: actorsOf(game.chatQueue), progressed: true, chatError: null };
+      }
       if (event.kind === 'WELCOME_INTRO') {
-        const intro = await botIntro(game, bot, apiKeys);
+        const { text: intro, turn } = await speak(game, bot, log, apiKeys, { intro: true });
+        await saveTurn(game.id, turn);
         // Empty = the reply held nothing speakable (a leaked JSON decision); skip silently.
         if (intro) {
           await addMessageToGame(game.id, {
@@ -303,8 +275,8 @@ export const advanceChat = gameAction(
           });
         }
       } else {
-        const messages = await fetchMessages(game.id);
-        const reply = await botChatReply(game, bot, chatVisible(messages), apiKeys, event.cause);
+        const { text: reply, turn } = await speak(game, bot, log, apiKeys, { cause: event.cause });
+        await saveTurn(game.id, turn);
         if (reply) {
           await addMessageToGame(game.id, {
             recipientName: RECIPIENT_ALL,
@@ -529,6 +501,7 @@ export const humanAction = gameAction(
     if (hand.toAct !== game.humanPlayerName) throw new Error('Not your turn');
 
     const action: BettingAction = { player: game.humanPlayerName, type, amount };
+    const dealt = hand.board.length;
     applyAction(hand, action);
     await addMessageToGame(game.id, {
       recipientName: RECIPIENT_ALL,
@@ -537,6 +510,7 @@ export const humanAction = gameAction(
       messageType: 'GAME_ACTION',
       handNumber: game.handNumber,
     });
+    await announceBoard(game, dealt);
     await saveGame(game);
     return {
       game: sanitizeGame(game),
@@ -548,7 +522,7 @@ export const humanAction = gameAction(
 );
 
 /**
- * The player's "Deal next hand" click: leave HAND_RESULTS for compaction or the next deal.
+ * The player's "Deal next hand" click: leave HAND_RESULTS for the next deal.
  * The GAME_OVER exit never waits for this — the pump takes it on its own.
  */
 export const nextHand = gameAction(
@@ -556,18 +530,11 @@ export const nextHand = gameAction(
   { expectState: [GAME_STATES.HAND_RESULTS] },
   async (ctx: ActionContext): Promise<PlayResult> => {
     const game = ctx.game;
-    const messages = await fetchMessages(game.id);
-    const next = nextState(game, messages);
-    if (next === GAME_STATES.COMPACTION) {
-      // Between hands is when bots tidy their memory.
-      game.gameQueue = buildCompactionEvents(game, messages);
-      game.status = GAME_STATES.COMPACTION;
-      await saveGame(game);
-    } else if (next === GAME_STATES.BETTING) {
+    if (nextState(game) === GAME_STATES.BETTING) {
       await startNextHand(game);
       await saveGame(game);
     }
-    // next === GAME_OVER: leave the game untouched — the pump ends it on its next tick.
+    // Otherwise it is over: leave the game untouched — the pump ends it on its next tick.
     return {
       game: sanitizeGame(game),
       messages: await fetchMessages(game.id),
@@ -641,9 +608,7 @@ export const changeBotModel = gameAction(
       game.bots.map((b) => (b.name === botName ? modelId : b.aiType)),
     );
 
-    const bots = game.bots.map((b) => (b.name === botName ? { ...b, aiType: modelId } : b));
-    await db.collection(COLLECTIONS.games).doc(game.id).update({ bots });
-    game.bots = bots;
+    game.bots = (await updateBot(game.id, botName, () => ({ aiType: modelId }))) ?? game.bots;
     ctx.logger.info('bot model changed', { botName, modelId });
     return sanitizeGame(game);
   },
@@ -784,6 +749,43 @@ async function dequeueChat(gameId: string): Promise<ChatEvent[]> {
   });
 }
 
+/**
+ * Let the bot tidy its memory if it has to. That is a model call of its own, so it takes the
+ * whole step, and the call the step was for runs on the next one.
+ */
+async function tidiedMemory(game: Game, bot: Bot, log: BotLog, apiKeys: ApiKeyMap, lane: Lane): Promise<boolean> {
+  const step = memoryStep(bot, log.messages, log.turns);
+  if (!step) return false;
+  const memory = await tidyMemory(game, bot, log, apiKeys, step, lane);
+  await addMessageToGame(game.id, {
+    recipientName: RECIPIENT_ALL,
+    authorName: 'GM',
+    msg: `${bot.name} takes a moment to think back.`,
+    messageType: 'COMPACTION',
+    handNumber: game.handNumber,
+  });
+  // The other lane may have done it meanwhile; then its notes stand and these are dropped.
+  await updateBot(game.id, bot.name, (now) =>
+    now.chatWatermark === bot.chatWatermark && now.summaries.length === bot.summaries.length ? memory : null,
+  );
+  return true;
+}
+
+/** Put the cards that came since `dealt` on the record: bots and players read them in the log. */
+async function announceBoard(game: Game, dealt: number): Promise<void> {
+  const board = game.hand?.board ?? [];
+  if (board.length === dealt) return;
+  const streets: [string, string[]][] = [['Flop', board.slice(0, 3)], ['Turn', board.slice(3, 4)], ['River', board.slice(4, 5)]];
+  const first = dealt === 0 ? 0 : dealt - 2;
+  await addMessageToGame(game.id, {
+    recipientName: RECIPIENT_ALL,
+    authorName: 'GM',
+    msg: streets.slice(first).filter(([, cards]) => cards.length).map(([name, cards]) => `${name}: ${cards.join(' ')}.`).join(' '),
+    messageType: 'BOARD',
+    handNumber: game.handNumber,
+  });
+}
+
 async function startNextHand(game: Game): Promise<void> {
   game.handNumber += 1;
   game.blindLevel = blindLevelForHand(game.handNumber);
@@ -920,6 +922,8 @@ function chatVisible(messages: GameMessage[]): GameMessage[] {
  */
 async function saveGame(game: Game): Promise<void> {
   const {
+    // Notes, models and costs of a bot are written one bot at a time (lib/game/bot-memory.ts).
+    bots: _bots,
     chatQueue: _chatQueue,
     messageCounter: _messageCounter,
     gameError: _gameError,

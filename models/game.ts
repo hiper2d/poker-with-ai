@@ -6,6 +6,7 @@ export const GAME_STATES = {
   BETTING: 'BETTING',
   SHOWDOWN: 'SHOWDOWN',
   HAND_RESULTS: 'HAND_RESULTS',
+  /** Retired: tables saved in it before bots compacted on demand deal their next hand. */
   COMPACTION: 'COMPACTION',
   GAME_OVER: 'GAME_OVER',
 } as const;
@@ -14,10 +15,7 @@ export type GameState = (typeof GAME_STATES)[keyof typeof GAME_STATES];
 
 // ---- Queues: entries carry their meaning; never bare names ----
 
-export type GameEventKind =
-  | 'DECIDE_ACTION' // bot (or human) must act in the betting round
-  | 'COMPACT_CHAT' // bot summarizes raw chat into a new summary entry
-  | 'COMPACT_CONTEXT'; // bot collapses summaries S1..Sn into one
+export type GameEventKind = 'DECIDE_ACTION'; // bot (or human) must act in the betting round
 
 export interface GameEvent {
   actor: string; // player name; engine-only steps have no queue entry
@@ -61,8 +59,8 @@ export interface Bot {
   /** 1-2 sentences of appearance only — the portrait prompt for this character. */
   visualDescription?: string;
   voice?: string;
-  summaries: string[]; // S1..Sn, appended by compaction
-  chatWatermark: number; // messageCounter bound; chat before it is compacted away
+  summaries: string[]; // notes, one per compacted block (lib/ai/context/memory.ts)
+  chatWatermark: number; // messageCounter bound; everything up to it is in the notes
   tokenUsage?: TokenUsageTotals;
 }
 
@@ -106,6 +104,7 @@ export type MessageType =
   | 'GAME_ACTION' // engine-written action line ("Vex raises to 600")
   | 'HUMAN_PLAYER_MESSAGE'
   | 'HAND_RESULT'
+  | 'BOARD' // engine-written: the cards a street brought
   | 'COMPACTION' // "X files away what the table has shown" — memory events in the feed
   | 'GM_ROUTER_SELECTION' // hidden: router reasoning
   | 'SYSTEM_ERROR';

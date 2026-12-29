@@ -1,21 +1,17 @@
-import { buildCompactionEvents } from '@/lib/game/compaction';
-import type { Game, GameMessage, GameState } from '@/models/game';
+import type { Game, GameState } from '@/models/game';
 import { GAME_STATES } from '@/models/game';
 
 /**
  * State transitions as pure data — the single source of truth the game pump
- * (app/actions/play-actions.ts) consults at every transition point. Transition
- * conditions may read the message log (compaction needs it), never IO.
+ * (app/actions/play-actions.ts) consults at every transition point.
  *
  * The live machine:
  *   WELCOME → BETTING                 (intros run on the chat queue; deal immediately)
  *   BETTING → BETTING                 (one action per pump call until the hand completes)
  *   BETTING → HAND_RESULTS            (hand complete → settle)
  *   HAND_RESULTS → GAME_OVER          (fewer than 2 seats alive)
- *   HAND_RESULTS → COMPACTION         (bots have memory work queued between hands)
  *   HAND_RESULTS → BETTING            (deal the next hand)
- *   COMPACTION → COMPACTION           (one COMPACT_* event per pump call)
- *   COMPACTION → BETTING              (queue drained → deal)
+ *   COMPACTION → BETTING              (retired; only tables saved in it before)
  *   GAME_OVER → GAME_OVER             (terminal)
  *
  * HAND_SETUP and SHOWDOWN exist in the GameState type but the pump never parks a game
@@ -23,7 +19,7 @@ import { GAME_STATES } from '@/models/game';
  * as pass-through aliases so every GameState has a defined successor.
  */
 export interface StateNode {
-  next: GameState | ((game: Game, messages: GameMessage[]) => GameState);
+  next: GameState | ((game: Game) => GameState);
 }
 
 export const STATE_GRAPH: Record<GameState, StateNode> = {
@@ -34,22 +30,15 @@ export const STATE_GRAPH: Record<GameState, StateNode> = {
   },
   [GAME_STATES.SHOWDOWN]: { next: GAME_STATES.HAND_RESULTS }, // alias — never parked in
   [GAME_STATES.HAND_RESULTS]: {
-    next: (game, messages) =>
-      gameOver(game)
-        ? GAME_STATES.GAME_OVER
-        : buildCompactionEvents(game, messages).length > 0
-          ? GAME_STATES.COMPACTION
-          : GAME_STATES.BETTING,
+    next: (game) => (gameOver(game) ? GAME_STATES.GAME_OVER : GAME_STATES.BETTING),
   },
-  [GAME_STATES.COMPACTION]: {
-    next: (game) => (game.gameQueue.length > 0 ? GAME_STATES.COMPACTION : GAME_STATES.BETTING),
-  },
+  [GAME_STATES.COMPACTION]: { next: GAME_STATES.BETTING },
   [GAME_STATES.GAME_OVER]: { next: GAME_STATES.GAME_OVER },
 };
 
-export function nextState(game: Game, messages: GameMessage[] = []): GameState {
+export function nextState(game: Game): GameState {
   const node = STATE_GRAPH[game.status];
-  return typeof node.next === 'function' ? node.next(game, messages) : node.next;
+  return typeof node.next === 'function' ? node.next(game) : node.next;
 }
 
 export function gameOver(game: Game): boolean {

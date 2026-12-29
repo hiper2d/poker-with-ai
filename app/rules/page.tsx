@@ -114,9 +114,9 @@ export default function RulesPage() {
             you never see; only their actions and table talk reach the table.
           </li>
           <li>
-            <span className="text-cream">They keep book on you.</span> Every few hands each rival
-            files the recent table talk into private notes — style, tells, bluffs they caught —
-            and plays future hands against those reads. Nothing they learn is ever shown to you.
+            <span className="text-cream">They keep book on you.</span> From time to time each rival
+            sums up the night in private notes: how you play, the bluffs they caught, what is
+            open between you. They play the next hands with that in mind. Nothing they learn is ever shown to you.
           </li>
         </ul>
       </Section>

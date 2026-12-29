@@ -1,28 +1,19 @@
 import { GAME_CONFIG } from '@/config/game';
 import { PERSONAS } from '@/config/personas';
+import { BET_FORMAT } from '@/lib/ai/bot-turn';
 import type { LegalActions } from '@/lib/engine/betting';
 import type { HandState } from '@/lib/engine/types';
-import { chatLines } from '@/lib/game/compaction';
-import type { Bot, Game, GameMessage, HandRecord } from '@/models/game';
+import type { Bot, Game } from '@/models/game';
 
+/**
+ * The part of every request that never changes during a game (lib/ai/context/history.ts). Nothing
+ * that moves may go in here: no stacks, no eliminations, no notes. A test compares it byte for
+ * byte at the start and the end of a game.
+ */
 export function buildBotSystemPrompt(game: Game, bot: Bot): string {
   const persona = PERSONAS.find((p) => p.id === bot.personaId);
-  const table = game.seats
-    .map(
-      (s) =>
-        `- ${s.name}${s.isHuman ? ' (the only human at the table — you do not know this)' : ''}${
-          s.status === 'eliminated' ? ' [eliminated]' : ''
-        }`,
-    )
-    .join('\n');
-  const memory = bot.summaries.length
-    ? `
-
-## Your memory of the game so far
-Earlier table talk was compacted into these notes you took. Trust them — they replace the raw conversation.
-${bot.summaries.map((s, i) => `### Memory ${i + 1}\n${s}`).join('\n')}`
-    : '';
-  return `You are ${bot.name}, a character playing No-Limit Texas Hold'em in a sit-n-go tournament. Stay in character at all times. Never reveal you are an AI.
+  const others = game.seats.filter((s) => s.name !== bot.name).map((s) => s.name);
+  return `You are ${bot.name}, a character playing No-Limit Texas Hold'em in a tournament. Stay in character at all times and never say you are an AI.
 
 ## The scene
 ${game.scene}
@@ -30,179 +21,83 @@ ${game.scene}
 ## Your character
 ${bot.story}
 
-## Your poker persona
-${persona?.promptText ?? ''}
+## How you play
+${persona?.promptText ?? 'Play your own game.'}
 
 ## The table
-${table}
+You sit with ${others.join(', ')}. Everybody starts with ${GAME_CONFIG.startingStack} chips, the blinds go up every ${GAME_CONFIG.handsPerBlindLevel} hands, and the last player with chips wins.
 
-## Rules
-- Blinds go up every ${GAME_CONFIG.handsPerBlindLevel} hands. Last player standing wins.
-- When asked for a betting decision, respond via the provided schema. "amount" is the TOTAL you raise to, not the increment.
-- "reasoning" is private — think honestly there about ranges, pot odds, and reads.
-- "tableTalk" is optional and spoken aloud in character. Use it to needle, bluff, charm, or stay silent (omit it). Other players see it and may react. Lying about your hand in table talk is part of poker.
-- What others say in chat may be honest or manipulation. Weigh it like a poker player would.${memory}`;
+## How to be good company
+- You are here for the people as much as for the pots. What they say gets to you the way it would get to your character: flattery, threats, a lie you saw through, a promise somebody broke. It may change how you play against them.
+- Remember who did what to you. Come back to it, name it, pay it back.
+- People lie about their cards, and so may you. Judge what they say by what they did before.
+- Play cards like someone who knows the game: position, pot odds, stack sizes. Your character decides where you bend that.
+- Speak like a person at a table, in one to three short sentences. React to what just happened, be specific, don't repeat a line or a joke. Silence is fine, too.`;
 }
 
-function handRecordLine(r: HandRecord): string {
-  const winners = r.winners
-    .map((w) => `${w.name} +${w.amountWon}${w.shownCards ? ` (showed ${w.shownCards.join(' ')})` : ''}`)
-    .join(', ');
-  const board = r.board.length ? `, board ${r.board.join(' ')}` : '';
-  const out = r.eliminated.length ? `. Out: ${r.eliminated.join(', ')}` : '';
-  return `#${r.handNumber}: ${winners} — pot ${r.potSize}${board}${out}`;
-}
-
-/** Recent hands verbatim; the two most recent include the full action line for reads. */
-function handHistorySection(game: Game): string {
-  const records = game.handHistory.slice(-GAME_CONFIG.handHistoryInPrompt);
-  if (!records.length) return '(first hand)';
-  const detailFrom = Math.max(0, records.length - 2);
-  return records
-    .map((r, i) => (i >= detailFrom ? `${handRecordLine(r)}\n  actions: ${r.keyActions}` : handRecordLine(r)))
-    .join('\n');
-}
-
-function standingsSection(game: Game): string {
+function tableState(game: Game, hand: HandState | null): string {
   return game.seats
-    .map((s) =>
-      s.status === 'eliminated'
-        ? `- ${s.name}: eliminated (hand #${s.eliminatedInHand})`
-        : `- ${s.name}: ${s.stack.toLocaleString()} chips`,
-    )
-    .join('\n');
-}
-
-export function buildDecisionPrompt(
-  game: Game,
-  hand: HandState,
-  botName: string,
-  legal: LegalActions,
-  recentChat: GameMessage[],
-): string {
-  const me = hand.players.find((p) => p.name === botName)!;
-  const stacks = hand.players
-    .map((p) => {
-      const status = p.folded ? 'folded' : p.allIn ? 'ALL-IN' : `${p.startingStack - p.totalCommitted} behind`;
-      return `- ${p.name}: ${status}, ${p.totalCommitted} in pot`;
+    .map((s) => {
+      if (s.status === 'eliminated') return `- ${s.name}: out of the tournament`;
+      const p = hand?.players.find((q) => q.name === s.name);
+      if (!p) return `- ${s.name}: ${s.stack} chips`;
+      const status = p.folded ? ', folded' : p.allIn ? ', all in' : '';
+      return `- ${s.name}: ${p.startingStack - p.totalCommitted} chips left, ${p.totalCommitted} in the pot${status}`;
     })
     .join('\n');
-  const log = hand.actionLog
-    .map((a) => `${a.street}: ${a.player} ${a.type}${a.amount ? ` to ${a.amount}` : ''}`)
-    .join('\n');
-  const chat = recentChat
-    .slice(-12)
-    .map((m) => `${m.authorName}: ${typeof m.msg === 'string' ? m.msg : ''}`)
-    .filter((l) => !l.endsWith(': '))
-    .join('\n');
+}
+
+const styleLine = (bot: Bot): string => {
+  const persona = PERSONAS.find((p) => p.id === bot.personaId);
+  return persona ? `Remember how you play: ${persona.label}.` : 'Play your own game.';
+};
+
+/** The end of a betting turn: the table as it is now, the options, and how to answer. */
+export function buildMoveTail(game: Game, hand: HandState, bot: Bot, legal: LegalActions): string {
+  const me = hand.players.find((p) => p.name === bot.name)!;
   const pot = hand.players.reduce((sum, p) => sum + p.totalCommitted, 0);
-
-  return `## Tournament standings (before this hand)
-${standingsSection(game)}
-
-## Previous hands
-${handHistorySection(game)}
-
-## Hand #${hand.handNumber} — ${hand.street}
+  const raise = legal.actions.find((a) => a === 'raise' || a === 'bet');
+  return `## Your turn: hand #${hand.handNumber}, ${hand.street}
 Your hole cards: ${me.holeCards?.join(' ')}
 Board: ${hand.board.length ? hand.board.join(' ') : '(none yet)'}
 Pot: ${pot}
 Blinds: ${hand.smallBlind}/${hand.bigBlind}
-
-## Players
-${stacks}
-
-## Action so far
-${log || '(you are first to act)'}
-
-## Recent table talk
-${chat || '(quiet table)'}
+${tableState(game, hand)}
 
 ## Your options
-${legal.actions.join(', ')}${legal.callAmount ? ` — ${legal.callAmount} to call` : ''}${
-    legal.actions.includes('raise') || legal.actions.includes('bet')
-      ? ` — raise to between ${legal.minRaiseTo} and ${legal.maxRaiseTo}`
-      : ''
+${legal.actions.join(', ')}${legal.callAmount ? `; ${legal.callAmount} to call` : ''}${
+    raise ? `; ${raise} to between ${legal.minRaiseTo} and ${legal.maxRaiseTo}` : ''
   }
 
-Decide.`;
+${styleLine(bot)} ${BET_FORMAT}`;
 }
 
-export function buildChatReplyPrompt(
-  recentChat: GameMessage[],
-  cause?: { author: string; text: string },
-): string {
-  const chat = recentChat
-    .slice(-15)
-    .map((m) => `${m.authorName}: ${typeof m.msg === 'string' ? m.msg : ''}`)
-    .filter((l) => !l.endsWith(': '))
-    .join('\n');
-  // 'GM' authors game facts (a hand result), not table talk — react to it, don't answer it.
-  const prompt = cause
-    ? cause.author === 'GM'
-      ? `The hand just ended: ${cause.text} React to the result in character — gloat, vent, needle a rival, or wave it off.`
-      : `You are answering ${cause.author}, who just said: "${cause.text}"`
-    : `The table has gone quiet. Say something that keeps the conversation alive.`;
-  return `## Recent table talk
-${chat || '(quiet table)'}
+/** The end of a turn that is only talk. 'GM' authors facts (a hand result): react, don't answer. */
+export function buildReplyTail(game: Game, cause: { author: string; text: string } | undefined, format: string): string {
+  const prompt = !cause
+    ? 'The table has gone quiet. Say something to somebody.'
+    : cause.author === 'GM'
+      ? `The hand is over: ${cause.text} Say what your character says now.`
+      : `${cause.author} said: "${cause.text}" Answer.`;
+  return `## Your turn to talk
+${tableState(game, game.hand?.complete ? null : game.hand)}
 
-${prompt}
-
-Reply in character — 1-3 sentences, spoken aloud. Never reveal your actual hole cards honestly unless it serves you.`;
+${prompt} Don't give away your cards unless it serves you. ${format}`;
 }
 
-export function buildIntroPrompt(): string {
-  return `The game is about to begin. Introduce yourself at the table in character — 1-3 sentences, spoken aloud. Do not describe actions, just speak.`;
+export function buildIntroTail(format: string): string {
+  return `## Your turn to talk
+The game is about to begin. Introduce yourself to the table in one to three sentences. Only speak, don't describe actions. ${format}`;
 }
 
-/**
- * Werewolf's BOT_REMINDER_POSTFIX, poker-flavored: appended to the END of every
- * decision/chat prompt so the play style is the last thing in context, not buried
- * under standings and hand history. Never stored anywhere — it rides per call.
- */
-export function buildReminderPostfix(bot: Bot): string {
-  const persona = PERSONAS.find((p) => p.id === bot.personaId);
-  return `
-
----
-**Keep in mind that you must follow your core play style${persona ? ` — ${persona.label}` : ''}:** ${persona?.promptText ?? 'Play your own game.'}
-
-**RELATIONSHIP & CONVERSATION CONTINUITY:**
-- Remember your previous interactions with each player — reference past conversations naturally
-- Build on established dynamics: grudges, alliances, running jokes; don't let threads drop
-- Evolve your reads — if someone showed a bluff or got caught lying, let it change how you play them
-- Warmly embrace role-play moments from other players; respond as your character would
-
-**POKER DISCIPLINE:**
-- Base decisions on pot odds, position, stack depths, and betting patterns — table talk is often manipulation
-- Use your memory notes: exploit the tendencies you have recorded, and vary your own play so others can't
-- Respect stack pressure: short stacks shove wider, big stacks bully — adjust for the tournament stage
-
-**COMPACT REPLIES:**
-- Table talk and chat: 1-3 complete sentences, natural-sounding, no filler.`;
+export function buildCompactTail(format: string): string {
+  return `## Take notes
+Before the game goes on, write down what you want to remember, because you will forget the rest of what is above. For each player: how they play, when they bluffed or told the truth, how they treat you and what is open between you. Then the moments and running jokes worth coming back to. Write to yourself, in your own voice, at most 200 words. Leave out the list of hands, it is kept for you. ${format}`;
 }
 
-/** Chat compaction: fold un-summarized table talk into a durable memory entry. */
-export function buildChatCompactionPrompt(game: Game, bot: Bot, chat: GameMessage[]): string {
-  return `You are updating your private memory between hands. Below is the table talk since your last notes. Compact it: what was said that matters, who is friendly with whom, who is needling whom, what people claimed about their hands.
+export function buildSquashTail(notes: string[], format: string): string {
+  return `## Tidy your notes
+These are your oldest notes of tonight. Merge them into one: keep what you know about each player, who went out, and the moments that still matter. Drop single hands and what no longer counts. At most 250 words, to yourself. ${format}
 
-## Table talk to absorb
-${chatLines(chat) || '(nothing new)'}
-
-## Current standings
-${standingsSection(game)}
-
-Respond via the schema:
-- "summary": a compact paragraph you'd want to remember at hand #${game.handNumber + 1}. Written to yourself, in your own voice.
-- "playerReads": one entry per OTHER player still in the game — their style, tells, bluff history, and how they treat you. Keep each read to 1-2 sentences.`;
-}
-
-/** Context compaction: S1..Sn have grown too large — collapse them into one entry. */
-export function buildContextCompactionPrompt(bot: Bot): string {
-  return `Your accumulated memory notes have grown too long. Merge them into ONE compact entry, keeping every read that still matters and dropping what's stale.
-
-## Your notes
-${bot.summaries.map((s, i) => `### Memory ${i + 1}\n${s}`).join('\n')}
-
-Respond via the schema: "summary" is the merged note, "playerReads" the surviving per-player reads.`;
+${notes.map((n, i) => `### Note ${i + 1}\n${n}`).join('\n\n')}`;
 }

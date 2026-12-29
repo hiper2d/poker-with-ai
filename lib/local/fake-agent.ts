@@ -6,7 +6,8 @@
 import type { AbstractAgent, TokenUsage } from '@hiper2d/ai-agents';
 import { PERSONAS } from '@/config/personas';
 import { StoryGenSchema } from '@/lib/ai/prompts/story-gen';
-import { BettingDecisionSchema, ChatRoutingSchema, CompactionSchema, type BettingDecision } from '@/lib/ai/types';
+import { BotTurnSchema, type BotTurnAnswer } from '@/lib/ai/bot-turn';
+import { ChatRoutingSchema } from '@/lib/ai/types';
 
 interface Message {
   role: string;
@@ -38,21 +39,19 @@ export function handAppeal(hole: string[], board: string[]): number {
   return Math.min(1, base * (board.length ? 0.6 : 1) + hits * 0.3 + (flush ? 0.5 : 0));
 }
 
-/** Reads the turn's options out of the decision prompt (buildDecisionPrompt) and picks one. */
-export function fakeDecision(prompt: string, random: () => number = Math.random): BettingDecision {
+/** Reads the turn's options out of the turn (buildMoveTail) and picks one. */
+export function fakeDecision(prompt: string, random: () => number = Math.random): BotTurnAnswer {
   const cards = (label: string) => prompt.match(new RegExp(`${label}: (.*)`))?.[1].match(/[2-9TJQKA][shdc]/g) ?? [];
   const options = prompt.split('## Your options\n')[1]?.split('\n')[0] ?? '';
-  const can = (action: string) => new RegExp(`(^|, )${action}\\b`).test(options.split(' — ')[0]);
+  const can = (action: string) => new RegExp(`(^|, )${action}\\b`).test(options.split(';')[0]);
   const toCall = Number(options.match(/(\d+) to call/)?.[1] ?? 0);
   const [min, max] = (options.match(/between (\d+) and (\d+)/) ?? []).slice(1).map(Number);
   const pot = Number(prompt.match(/Pot: (\d+)/)?.[1] ?? 0);
 
   const mood = handAppeal(cards('Your hole cards'), cards('Board')) + (random() - 0.5) * 0.4;
   const price = toCall / (pot + toCall || 1);
-  const tableTalk = random() < 0.3 ? pick(LINES, random) : null;
-  const act = (action: BettingDecision['action'], amount: number | null = null): BettingDecision => ({
-    action, amount, reasoning: `local stand-in, appeal ${mood.toFixed(2)}`, tableTalk,
-  });
+  const comment = random() < 0.3 ? pick(LINES, random) : '';
+  const act = (action: string, amount = 0): BotTurnAnswer => ({ action, amount, comment });
 
   if (mood > 0.75 && min && (can('raise') || can('bet'))) {
     const size = Math.min(max, Math.max(min, Math.round((toCall + pot * (0.4 + random() * 0.5)) / 50) * 50));
@@ -105,9 +104,10 @@ export class FakeAgent {
   }
 
   private answer(schema: unknown, prompt: string): unknown {
-    if (schema === BettingDecisionSchema) return fakeDecision(prompt);
+    if (schema === BotTurnSchema) {
+      return prompt.includes('## Your options') ? fakeDecision(prompt) : { action: '', amount: 0, comment: pick(LINES, Math.random) };
+    }
     if (schema === StoryGenSchema) return fakeStory(prompt);
-    if (schema === CompactionSchema) return { summary: 'They talk more than they play.', playerReads: [] };
     if (schema === ChatRoutingSchema) {
       const names = prompt.match(/## Candidates\n(.*)/)?.[1].split(', ') ?? [];
       return { reasoning: 'local stand-in', speakers: prompt.includes('at most') ? [] : [pick(names, Math.random)] };

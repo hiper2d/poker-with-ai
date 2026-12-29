@@ -16,16 +16,14 @@ export const GAME_CONFIG = {
     { smallBlind: 1_000, bigBlind: 2_000 },
   ],
 
-  /** Chat compaction runs every X hands (when a bot has enough un-summarized chat). */
-  compactionIntervalHands: 4,
-  /** Un-summarized chat above this estimate forces chat compaction even off-interval. */
-  chatCompactionTokenThreshold: 6_000,
-  /** On-interval compaction is skipped below this — nothing worth summarizing. */
-  chatCompactionMinTokens: 200,
-  /** How many recent hand records the decision prompt includes verbatim. */
-  handHistoryInPrompt: 8,
-  /** system prompt + summaries above this triggers context compaction (summarize summaries). */
-  contextCompactionTokenThreshold: 12_000,
+  /** What a bot carries in its head (lib/ai/context/memory.ts). */
+  memory: {
+    /** Its live block (events, its own turns) is compacted into a note above this many tokens. */
+    liveTokens: 6_000,
+    /** At this many notes the older ones are merged into one, and `notesKept` stay as they are. */
+    notesMax: 7,
+    notesKept: 3,
+  },
 
   /** The Pit Boss picks this many bots to reply to a human message or a nudge. */
   chatRouterMinBots: 1,

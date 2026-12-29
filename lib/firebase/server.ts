@@ -52,6 +52,8 @@ export const COLLECTIONS = {
   screenCalls: 'poker_screenCalls',
   /** Subcollection of a game: portraits, scenes and the kept sheet (lib/images/portraits.ts). */
   images: 'poker_images',
+  /** Subcollection of a game: each bot's closed turns, hole cards included. Never sent to a client. */
+  turns: 'poker_turns',
   config: 'config',
 } as const;
 

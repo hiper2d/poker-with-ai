@@ -33,7 +33,7 @@ const BUBBLE_MS = 15_000;
 const TALK_TYPES = ['TABLE_TALK', 'BOT_ANSWER', 'BOT_INTRO'];
 /** Shown in the "last event" banner — the Pit Boss's picks are trace, not headline news. */
 const BANNER_TYPES = ['GAME_ACTION', 'HAND_RESULT', 'COMPACTION'];
-const EVENT_TYPES = [...BANNER_TYPES, 'GM_ROUTER_SELECTION'];
+const EVENT_TYPES = [...BANNER_TYPES, 'BOARD', 'GM_ROUTER_SELECTION'];
 /** Below this the player gets told the table is running out of things to say. */
 const LOW_BUDGET_WARNING = 3;
 /** The rail shows only the tail of the log (events included when shown) — older talk has
@@ -618,15 +618,9 @@ export default function GameRoom({
             <span className="min-w-0 truncate text-[11px] uppercase tracking-[0.2em] text-gold-pale">
               {game.hand && !game.hand.complete && game.hand.toAct
                 ? `${game.hand.toAct} is thinking…`
-                : game.status === 'COMPACTION' && game.gameQueue[0]
-                  ? `${game.gameQueue[0].actor} is ${
-                      game.gameQueue[0].kind === 'COMPACT_CONTEXT'
-                        ? 'distilling their notes…'
-                        : 'memorizing the table talk…'
-                    }`
-                  : game.status === 'HAND_RESULTS'
-                    ? 'hand complete'
-                    : 'dealing…'}
+                : game.status === 'HAND_RESULTS'
+                  ? 'hand complete'
+                  : 'dealing…'}
             </span>
           )}
           <Pill
@@ -1485,9 +1479,7 @@ function MobileTopBar({
   const street =
     game.status === 'BETTING' && game.hand && !game.hand.complete
       ? game.hand.street
-      : game.status === 'COMPACTION' && game.gameQueue[0]
-        ? 'memorizing…'
-        : game.status.replaceAll('_', ' ').toLowerCase();
+      : game.status.replaceAll('_', ' ').toLowerCase();
   return (
     <div className="flex flex-none items-center gap-2 border-b border-line px-3 pb-2 pt-[max(8px,env(safe-area-inset-top))]">
       <button

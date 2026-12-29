@@ -54,7 +54,7 @@ bills model cost + 30% against a prepaid balance (Stripe top-ups coming soon).
   safely: bet→raise→call→check→fold, amounts clamped).
 - **State machine as data** (`config/state-graph.ts`) — the pump consults a declarative
   transition graph; one step per call so the UI renders between steps.
-- **Two queues** — game events (decisions, memory compaction) and chat events (intros,
+- **Two queues** — game events (decisions) and chat events (intros,
   replies) pump independently and never write each other's fields.
 - **Shared agent layer** — model calls go through
   [`@hiper2d/ai-agents`](https://github.com/hiper2d/ai-agents): one `AbstractAgent` over
@@ -62,9 +62,9 @@ bills model cost + 30% against a prepaid balance (Stripe top-ups coming soon).
   cost accounting. `lib/ai/` keeps only what is poker's: the prompts, the output schemas,
   a thin factory (deprecated-id resolution, key checks, logging) and the pit boss / bot
   player call sites.
-- **Bot memory** — layered context: static system prompt (persona + scene + reads),
-  compacted summaries, precise recent hands and chat. Summaries are recursive: when notes
-  outgrow their token budget, bots summarize the summaries.
+- **Bot memory** — a system prompt that never changes, the bot's own notes, then everything
+  it saw and said since. Each request begins with the one before it, so providers can cache it.
+  When the live part outgrows its budget, the bot sums it up in a note.
 
 More in [DESIGN.md](DESIGN.md). Development roadmap in [TODO.md](TODO.md).
 

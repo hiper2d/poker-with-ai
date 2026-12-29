@@ -29,36 +29,39 @@ the flow; LLMs only decide actions and chat.
 
 ## Bot context model
 
-Each bot's LLM context is a strict layered structure:
+Everything is ordered by how often it changes, because providers cache an exact prefix
+(`lib/ai/context/history.ts`; the plan is in `docs/redesign.md`, sections 3 and 4):
 
 ```
-[ static system prompt: persona, story, table rules ]   never changes
-[ precise game records: hand history, eliminations ]    engine-written, never summarized
-[ summaries: S1, S2, ... Sn ]                           appended by compaction
-[ raw chat since the bot's chat watermark ]
-[ current hand: hole cards, board, action log, stacks ] always verbatim
+[ system prompt: scene, character, persona, rules ]   never changes during a game
+[ the bot's notes, one per compacted block ]          append-only, until the oldest are merged
+[ events since its last turn + that turn's tail ]     user message, stored as it was sent
+[ its answer ]                                        assistant message
+  ... one pair per closed turn ...
+[ events since then + this turn's tail ]              the tail: stacks, cards, options, format
 ```
 
-Two compaction processes, same machinery, both scheduled as events in the **main** queue
-(so the UI shows "X is compacting memory…"), and only ever between hands:
-
-- **Chat compaction** — every `compactionIntervalHands` hands: the bot summarizes raw chat into
-  one entry (narrative summary + analysis/reads of every player at the table), appends S(n+1),
-  and advances its chat watermark (a message-counter bound; nothing is deleted from Firestore).
-- **Context compaction** — when `tokens(system + summaries)` crosses a threshold: summarize
-  S1..Sn into a single S′. Same summarize call, different input. Recursive by construction.
+- **Closed turns** are stored in `poker_games/{id}/poker_turns`, so every request starts with the
+  whole request before it, byte for byte (pinned by `context.test.ts`). They hold hole cards: no
+  client-facing code may read that subcollection.
+- **Compaction** (`lib/ai/context/memory.ts`) goes by size and is a step of its own in front of
+  the bot's next call, in whichever lane makes it. The model writes what it wants to remember of
+  the people; code adds the hands, and the hand in progress if the cut lands inside one. At seven
+  notes the oldest four become one.
+- A bot is written with `updateBot` (`lib/game/bot-memory.ts`), one bot in one transaction.
+  `saveGame` never writes `bots`: both lanes work on them at the same time.
 
 ## Turn shape
 
-When the engine says it's a bot's turn, one structured call returns:
+Every call of a bot (bet, reply, introduction, notes) answers with one schema
+(`lib/ai/bot-turn.ts`), whose file comment says why it must stay that way:
 
 ```
-{ action: fold | check | call | bet | raise, amount?, reasoning, tableTalk? }
+{ action, amount, comment }      "" and 0 when the turn doesn't use a field
 ```
 
-`tableTalk` is an optional table comment that lands in chat as a normal message (it bypasses
-the chat queue — it is part of the action result). Chat is visible in every bot's context, so
-needling and bluff-talk can genuinely influence decisions.
+`comment` on a betting turn is table talk and lands in the chat as a normal message. Code turns
+`action` into a legal move or asks again; it never folds a bot that could check.
 
 ## State machine
 
@@ -69,7 +72,7 @@ the next certain event plus scheduled ones.
 
 ```
 WELCOME → HAND_SETUP → BETTING(preflop→flop→turn→river) → SHOWDOWN → HAND_RESULTS
-   → [COMPACTION] → HAND_SETUP … → GAME_OVER
+   → HAND_SETUP … → GAME_OVER
 ```
 
 Format: No-Limit Hold'em sit-n-go (equal stacks, rising blinds, eliminations, last standing

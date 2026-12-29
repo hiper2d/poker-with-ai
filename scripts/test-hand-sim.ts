@@ -56,7 +56,7 @@ async function main() {
   let steps = 0;
   while (!hand.complete && steps++ < 30) {
     const bot = game.bots.find((b) => b.name === hand.toAct)!;
-    const turn = await decideBotAction(game, bot, [], apiKeys);
+    const turn = await decideBotAction(game, bot, { messages: [], turns: [] }, apiKeys);
     applyAction(hand, turn.action);
     console.log(
       `[${hand.street}] ${bot.name} (${bot.aiType}): ${turn.action.type}${turn.action.amount ? ' to ' + turn.action.amount : ''}` +

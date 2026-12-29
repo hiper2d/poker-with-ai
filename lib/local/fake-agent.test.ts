@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buildDecisionPrompt } from '@/lib/ai/prompts/bot-prompts';
-import { BettingDecisionSchema } from '@/lib/ai/types';
+import { BotTurnSchema, resolveMove } from '@/lib/ai/bot-turn';
+import { buildMoveTail } from '@/lib/ai/prompts/bot-prompts';
 import { applyAction, legalActions, settleHand, startHand } from '@/lib/engine/betting';
 import { gameWith } from '@/lib/game/test-fixtures';
 import type { Seat } from '@/models/game';
 import { fakeDecision, handAppeal } from './fake-agent';
 
 describe('fakeDecision', () => {
-  it('answers the real decision prompt with a legal action, hand after hand', () => {
+  it('answers the real betting turn with a legal action, hand after hand', () => {
     const seats: Seat[] = ['Paul', 'Vex', 'Mara'].map((name, i) => ({ seatIndex: i, name, isHuman: i === 0, stack: 10_000, status: 'active' }));
     const game = gameWith({ seats });
     const used = new Set<string>();
@@ -15,10 +15,10 @@ describe('fakeDecision', () => {
       const hand = startHand(seats, n % 3, n, 50, 100);
       for (let turn = 0; !hand.complete && turn < 200; turn++) {
         const legal = legalActions(hand);
-        const decision = BettingDecisionSchema.parse(fakeDecision(buildDecisionPrompt(game, hand, hand.toAct!, legal, [])));
+        const decision = BotTurnSchema.parse(fakeDecision(buildMoveTail(game, hand, { ...game.bots[0], name: hand.toAct! }, legal)));
         expect(legal.actions).toContain(decision.action);
         used.add(decision.action);
-        applyAction(hand, { player: hand.toAct!, type: decision.action, amount: decision.amount ?? undefined });
+        applyAction(hand, { player: hand.toAct!, ...resolveMove(decision, legal)! });
       }
       expect(hand.complete).toBe(true);
       const total = Object.values(settleHand(hand).stackDeltas).reduce((a, b) => a + b, 0);
