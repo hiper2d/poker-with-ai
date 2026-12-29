@@ -20,6 +20,7 @@
  */
 import { API_KEY_CONSTANTS } from '@hiper2d/ai-agents';
 import {
+  DEFAULT_IMAGE_MODEL,
   circleFocus,
   drawPortraitSheet,
   focusToBackground,
@@ -29,6 +30,7 @@ import {
   type PortraitCell,
   type PortraitSlice,
 } from '@hiper2d/ai-agents/images';
+import type { ApiKeyMap } from '@/config/models';
 import { getApiKeysForUser } from '@/lib/api-keys';
 import { recordImageUsage } from '@/lib/cost-tracking';
 import { COLLECTIONS, db } from '@/lib/firebase/server';
@@ -123,13 +125,13 @@ interface Ledger {
   spentUSD: number;
 }
 
-async function draw(apiKey: string, game: Game, ledger: Ledger): Promise<Drawn> {
+async function draw(apiKeys: ApiKeyMap, game: Game, ledger: Ledger): Promise<Drawn> {
   // sharp is native; a dynamic import keeps it out of every bundle that never draws.
   const sharp = (await import('sharp')).default;
   const artStyle = sanitizeArtStyle(game.artStyle);
 
   // The scene never blocks the portraits: a failed scene is logged and the table has none.
-  const scene = generateImage(apiKey, buildScenePrompt(game), '3:2', { imageSize: '1K', thinkingLevel: THINKING_LEVEL })
+  const scene = generateImage(DEFAULT_IMAGE_MODEL, apiKeys, buildScenePrompt(game), '3:2', { imageSize: '1K', google: { thinkingLevel: THINKING_LEVEL } })
     .then(async (image) => {
       ledger.spentUSD += image.costUSD;
       return sharp(image.buffer).resize({ width: 1024 }).jpeg({ quality: 80 }).toBuffer();
@@ -142,7 +144,8 @@ async function draw(apiKey: string, game: Game, ledger: Ledger): Promise<Drawn> 
 
   const drawSheet = (generic: boolean) =>
     drawPortraitSheet(
-      apiKey,
+      DEFAULT_IMAGE_MODEL,
+      apiKeys,
       sharp,
       {
         cells: buildCells(game, { generic }),
@@ -151,7 +154,7 @@ async function draw(apiKey: string, game: Game, ledger: Ledger): Promise<Drawn> 
         ...(artStyle ? { artStyle } : {}),
       },
       {
-        image: { thinkingLevel: THINKING_LEVEL },
+        image: { google: { thinkingLevel: THINKING_LEVEL } },
         onMismatch: (m) => log.warn(`PORTRAIT_GRID_MISMATCH: ${m.message}`, { gameId: game.id, ...m.detail }),
       },
     );
@@ -233,10 +236,10 @@ export async function runPortraitGeneration(gameId: string): Promise<void> {
   const ledger: Ledger = { spentUSD: 0 };
   const started = Date.now();
   try {
-    const apiKey = (await getApiKeysForUser(game.createdBy))[API_KEY_CONSTANTS.GOOGLE];
-    if (!apiKey) throw new Error('No Google API key for image generation');
+    const apiKeys = await getApiKeysForUser(game.createdBy);
+    if (!apiKeys[API_KEY_CONSTANTS.GOOGLE]) throw new Error('No Google API key for image generation');
 
-    const drawn = await draw(apiKey, game, ledger);
+    const drawn = await draw(apiKeys, game, ledger);
     await store(gameId, drawn, expireAt);
     await ref.update({
       'images.status': 'ready',

@@ -87,18 +87,22 @@ export const SUPPORTED_MODELS: ModelConfig[] = Object.entries(SupportedAiModels)
  */
 const DEPRECATED_MODEL_MAP: Record<string, string> = {
   claude: LLM_CONSTANTS.CLAUDE_SONNET,
-  gemini: LLM_CONSTANTS.GEMINI_PRO,
+  gemini: LLM_CONSTANTS.GEMINI_NEON,
   deepseek: LLM_CONSTANTS.DEEPSEEK_PRO,
   qwen: LLM_CONSTANTS.QWEN_MAX,
   // Fugu Ultra was dropped upstream in ai-agents 0.19.1 (65-78s turns); Fugu Max is the only
-  // Fugu left. Mistral Medium 3.5 was dropped in 0.21.0; Small is the library's suggested map.
+  // Fugu left.
   fugu: LLM_CONSTANTS.FUGU_MAX,
   'fugu-ultra': LLM_CONSTANTS.FUGU_MAX,
-  'mistral-medium': LLM_CONSTANTS.MISTRAL_SMALL,
-  // Magistral was dropped in 0.6.0 and never mapped here, so bots still seated on it could not
-  // take a turn. Small, not Large: it has no per-game cap on the free tier, and old tables
-  // seat more than one Magistral bot.
-  'mistral-magistral': LLM_CONSTANTS.MISTRAL_SMALL,
+  // Mistral 5 replaced every older Mistral in 0.50.0 (werewolf's mapping). Both are in the
+  // unlimited free band, so old tables that seat several of them stay valid.
+  'mistral-magistral': LLM_CONSTANTS.MISTRAL_NANO,
+  'mistral-medium': LLM_CONSTANTS.MISTRAL_NANO,
+  'mistral-small': LLM_CONSTANTS.MISTRAL_NANO,
+  'mistral-large': LLM_CONSTANTS.MISTRAL_FLASH,
+  // Of the big Gemini models only Neon is left since 0.43.0. Neither of these was ever free.
+  'gemini-argon': LLM_CONSTANTS.GEMINI_NEON,
+  'gemini-pro': LLM_CONSTANTS.GEMINI_NEON,
   // Qwen3.7 Plus was retired upstream 2026-08-30; the Flash entry is the cheap Qwen tier
   // that replaces it.
   'qwen-plus': LLM_CONSTANTS.QWEN_FLASH,

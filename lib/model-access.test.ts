@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { resolveModelId, SUPPORTED_MODELS } from '@/config/models';
 import { getFreeTierPolicy } from '@/config/tiers';
 import {
   dealModels,
@@ -10,10 +11,27 @@ import {
   validateModelUsageForTier,
 } from './model-access';
 
+const FREE_MODELS = [
+  'claude-haiku',
+  'deepseek-flash',
+  'deepseek-pro',
+  'fugu-max',
+  'gemini-lite',
+  'glm-flash',
+  'gpt',
+  'gpt-mini',
+  'grok',
+  'minimax',
+  'mistral-flash',
+  'mistral-nano',
+  'muse-spark',
+  'qwen-flash',
+];
+
 describe('free-tier price banding', () => {
   it('gives cheap models unlimited free-tier bots', () => {
-    // deepseek-flash: $0.66 × 2.5 = $1.65; gpt-mini/gemini-lite/mistral-small on sticker
-    for (const id of ['deepseek-flash', 'gpt-mini', 'gemini-lite', 'mistral-small', 'qwen-flash']) {
+    // deepseek-flash: $0.60 × 2.5 = $1.50; gpt-mini and the Mistral 5 models on sticker
+    for (const id of ['deepseek-flash', 'gpt-mini', 'mistral-flash', 'mistral-nano', 'qwen-flash']) {
       expect(getFreeTierPolicy(id)).toEqual({ available: true, maxBotsPerGame: -1 });
     }
   });
@@ -25,6 +43,8 @@ describe('free-tier price banding', () => {
     expect(getFreeTierPolicy('grok')).toEqual({ available: true, maxBotsPerGame: 1 });
     // gemini-flash: $7.50 since the slot moved to Gemini 4 Hydrogen (ai-agents 0.35.0) → not available
     expect(getFreeTierPolicy('gemini-flash')).toEqual({ available: false, maxBotsPerGame: 0 });
+    // gemini-lite: $2.50 since ai-agents 0.56.0 (it was $1.50, unlimited) → single-bot band
+    expect(getFreeTierPolicy('gemini-lite')).toEqual({ available: true, maxBotsPerGame: 1 });
     // gpt: $5 (GPT-6.1 Terra) → single-bot band
     expect(getFreeTierPolicy('gpt')).toEqual({ available: true, maxBotsPerGame: 1 });
     // claude-sonnet: $10 × 2.5 = $25 → not available
@@ -35,6 +55,18 @@ describe('free-tier price banding', () => {
 
   it('applies the kimi hand-set override despite its in-band sticker price', () => {
     expect(getFreeTierPolicy('kimi')).toEqual({ available: false, maxBotsPerGame: 0 });
+  });
+});
+
+describe('models waiting for a yes', () => {
+  it('keeps unmeasured newcomers off the free tier although their price would fit', () => {
+    expect(getFreeTierPolicy('kimi-flash').available).toBe(false);
+    expect(getFreeTierPolicy('minimax-flagship').available).toBe(false);
+  });
+
+  // A dependency update must not widen the free tier by itself: a new id here needs Alex's yes.
+  it('offers exactly the free models Alex agreed to', () => {
+    expect(getCandidateModelIdsForTier('free').sort()).toEqual(FREE_MODELS);
   });
 });
 
@@ -114,11 +146,22 @@ describe('dealModels', () => {
 });
 
 describe('retired persisted ids', () => {
+  it('all point at a model the catalog still has', () => {
+    const live = new Set(SUPPORTED_MODELS.map((m) => m.id));
+    for (const old of ['claude', 'gemini', 'deepseek', 'qwen', 'fugu', 'fugu-ultra', 'qwen-plus', 'mistral-magistral', 'mistral-medium', 'mistral-small', 'mistral-large', 'gemini-argon', 'gemini-pro']) {
+      expect(live.has(resolveModelId(old)), old).toBe(true);
+    }
+  });
+
   it('resolve to their catalog ids everywhere a persisted id is read', () => {
     // 'claude' (pre-library id) is Claude 5 Sonnet: off the free tier, unlimited on paid.
     expect(getPerGameModelLimit('claude', 'free')).toBe(0);
     expect(getPerGameModelLimit('claude', 'paid')).toBe(FREE_TIER_UNLIMITED);
     expect(getFreeTierPolicy('deepseek')).toEqual(getFreeTierPolicy('deepseek-pro'));
+    // Mistral 5 and Gemini 4 Neon took over the retired seats in ai-agents 0.43 and 0.50.
+    expect(resolveModelId('mistral-small')).toBe('mistral-nano');
+    expect(resolveModelId('mistral-large')).toBe('mistral-flash');
+    expect(resolveModelId('gemini-pro')).toBe('gemini-neon');
     // An old and a new spelling of the same model share one free-tier cap.
     expect(() => validateModelUsageForTier('free', 'deepseek', ['deepseek-pro'])).toThrow(/once/);
   });
