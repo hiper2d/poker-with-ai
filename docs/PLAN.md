@@ -73,6 +73,7 @@ What was dull or unclear when I played it (with stand-in models, so this says no
 
 ## For Simona to try with real models
 
+- [ ] A production build with the real environment. Without keys it compiles and then stops at the missing `FIREBASE_*`.
 - [ ] On every free model: an intro, a betting turn, a reply, and taking notes (lower `memory` in `config/game.ts` to get there
       quickly). One answer schema for all of them now, without a `reasoning` field.
 - [ ] The share of input read from the cache after ten hands. It should grow with the game.
