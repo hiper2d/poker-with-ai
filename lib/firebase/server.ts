@@ -1,5 +1,7 @@
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { localDb } from '@/lib/local/memory-db';
+import { isLocalPlay } from '@/lib/local/mode';
 
 /**
  * Firebase Admin SDK — server-side only. Firestore is never read from the browser;
@@ -20,7 +22,7 @@ function initAdmin() {
   });
 }
 
-export const db = getFirestore(initAdmin());
+export const db = isLocalPlay() ? localDb() : getFirestore(initAdmin());
 try {
   // optional fields (action.amount, tableTalk) are legitimately undefined
   db.settings({ ignoreUndefinedProperties: true });

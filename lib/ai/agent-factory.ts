@@ -1,5 +1,7 @@
 import { AgentFactory, setLlmLogger, type AbstractAgent } from '@hiper2d/ai-agents';
 import { ENV_KEY_FALLBACKS, getModelConfig, type ApiKeyMap, type ApiKeyName } from '@/config/models';
+import { createFakeAgent } from '@/lib/local/fake-agent';
+import { isLocalPlay } from '@/lib/local/mode';
 import { llmLogger } from '@/lib/logging/llm-logger';
 
 // Route the library's agent-activity logging through the app's logging pipeline.
@@ -28,6 +30,7 @@ export function createAgent(
   context: AgentContext = {},
 ): AbstractAgent {
   const config = getModelConfig(modelId);
+  if (isLocalPlay()) return createFakeAgent(botName);
   if (!apiKeys[config.apiKeyName]) {
     const envVar = ENV_KEY_FALLBACKS[config.apiKeyName as ApiKeyName];
     throw new Error(`Missing ${config.apiKeyName} for model ${config.id} (env ${envVar})`);
