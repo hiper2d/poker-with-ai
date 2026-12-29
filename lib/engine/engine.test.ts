@@ -174,3 +174,97 @@ describe('evaluate', () => {
     expect(winners).toEqual(['A']);
   });
 });
+
+describe('all-ins', () => {
+  const act = (hand: HandState, type: 'fold' | 'check' | 'call' | 'bet' | 'raise', amount?: number) =>
+    applyAction(hand, { player: hand.toAct!, type, ...(amount ? { amount } : {}) });
+  const total = (deltas: Record<string, number>) => Object.values(deltas).reduce((a, b) => a + b, 0);
+
+  it('somebody who has acted may not raise again after an all-in for less', () => {
+    // Button Alice. Bob SB, Cara BB, Dan first. Bob has 450 in all.
+    const hand = startHand(mkSeats([10_000, 450, 10_000, 10_000]), 0, 1, 50, 100);
+    act(hand, 'raise', 300); // Dan
+    act(hand, 'call'); // Alice
+    act(hand, 'raise', 450); // Bob, all-in: 150 more, a full raise is 200
+    expect(hand.toAct).toBe('Cara');
+    expect(legalActions(hand).actions).toContain('raise'); // she has not acted yet
+    act(hand, 'call');
+    expect(hand.toAct).toBe('Dan');
+    expect(legalActions(hand).actions).toEqual(['fold', 'call']);
+    expect(() => act(hand, 'raise', 2_000)).toThrow(/Illegal/);
+  });
+
+  it('two all-ins for less that add up to a full raise open the betting again', () => {
+    const hand = startHand(mkSeats([10_000, 400, 520, 10_000]), 0, 1, 50, 100);
+    act(hand, 'raise', 300); // Dan
+    act(hand, 'call'); // Alice
+    act(hand, 'raise', 400); // Bob, all-in
+    act(hand, 'raise', 520); // Cara, all-in: 220 over Dan's 300
+    expect(hand.toAct).toBe('Dan');
+    expect(legalActions(hand).actions).toContain('raise');
+  });
+
+  it('deals the whole board when the blinds put everybody all-in', () => {
+    const hand = startHand(mkSeats([40, 90]), 0, 1, 50, 100);
+    expect(hand.complete).toBe(true);
+    expect(hand.board).toHaveLength(5);
+    expect(total(settleHand(hand).stackDeltas)).toBe(0);
+  });
+
+  it('does not ask the big blind when the only other player is all-in for less', () => {
+    const hand = startHand(mkSeats([40, 5_000]), 0, 1, 50, 100);
+    expect(hand.complete).toBe(true);
+    expect(hand.board).toHaveLength(5);
+    const { stackDeltas } = settleHand(hand);
+    expect(total(stackDeltas)).toBe(0);
+    expect(Math.abs(stackDeltas.Bob)).toBeLessThanOrEqual(40);
+  });
+
+  it('uncalled chips come back without making the loser a winner', () => {
+    const hand = startHand(mkSeats([1_000, 5_000]), 0, 1, 50, 100);
+    act(hand, 'call'); // Alice
+    act(hand, 'raise', 5_000); // Bob
+    act(hand, 'call'); // Alice, all-in for 1000
+    hand.board = ['2c', '7d', '9h', 'Js', '3c'];
+    hand.players.find((p) => p.name === 'Alice')!.holeCards = ['Ah', 'Ad'];
+    hand.players.find((p) => p.name === 'Bob')!.holeCards = ['Kh', 'Qd'];
+    const result = settleHand(hand);
+    expect(result.winners.map((w) => [w.name, w.amountWon])).toEqual([['Alice', 2_000]]);
+    expect(result.stackDeltas).toEqual({ Alice: 1_000, Bob: -1_000 });
+  });
+
+  it('pays the main pot and the side pot to different players', () => {
+    const hand = startHand(mkSeats([1_000, 500, 1_000]), 0, 1, 50, 100);
+    act(hand, 'raise', 1_000); // Alice
+    act(hand, 'call'); // Bob, all-in for 500
+    act(hand, 'call'); // Cara
+    hand.board = ['2c', '7d', '9h', 'Js', '3c'];
+    const give = (name: string, cards: HandState['players'][0]['holeCards']) => {
+      hand.players.find((p) => p.name === name)!.holeCards = cards;
+    };
+    give('Bob', ['Ah', 'Ad']);
+    give('Cara', ['Kh', 'Kd']);
+    give('Alice', ['Qh', 'Td']);
+    const result = settleHand(hand);
+    expect(result.stackDeltas).toEqual({ Alice: -1_000, Bob: 1_000, Cara: 0 });
+  });
+
+  it('never loses or makes a chip, whatever the players do', () => {
+    for (let game = 0; game < 2_000; game++) {
+      const n = 2 + Math.floor(Math.random() * 3);
+      const stacks = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 1_500));
+      const hand = startHand(mkSeats(stacks), game % n, 1, 50, 100);
+      for (let step = 0; !hand.complete; step++) {
+        expect(step).toBeLessThan(200);
+        const { actions, minRaiseTo, maxRaiseTo } = legalActions(hand);
+        const type = actions[Math.floor(Math.random() * actions.length)];
+        act(hand, type, minRaiseTo + Math.floor(Math.random() * (maxRaiseTo - minRaiseTo + 1)));
+      }
+      const { stackDeltas, winners } = settleHand(hand);
+      expect(total(stackDeltas)).toBe(0);
+      expect(winners.length).toBeGreaterThan(0);
+      for (const p of hand.players) expect(p.startingStack + stackDeltas[p.name]).toBeGreaterThanOrEqual(0);
+      if (livePlayers(hand).length > 1) expect(hand.board).toHaveLength(5);
+    }
+  });
+});

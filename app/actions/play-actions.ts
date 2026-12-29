@@ -814,7 +814,7 @@ async function startNextHand(game: Game): Promise<void> {
   game.buttonSeat = nextActiveButton(game.seats, game.buttonSeat);
   game.hand = startHand(game.seats, game.buttonSeat, game.handNumber, smallBlind, bigBlind);
   game.status = GAME_STATES.BETTING;
-  await saveGame(game, [fromGm(game, 'GAME_ACTION', `Hand #${game.handNumber} — blinds ${smallBlind}/${bigBlind}.`)]);
+  await saveGame(game, [fromGm(game, 'GAME_ACTION', `Hand #${game.handNumber}: blinds ${smallBlind}/${bigBlind}.`), ...boardMessage(game, 0)]);
 }
 
 /** Pay out the pot, record the hand, and queue the winner's/loser's table reactions.
@@ -846,7 +846,7 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
       amountWon: w.amountWon,
       shownCards: w.shownCards ? [...w.shownCards] : undefined,
     })),
-    potSize: hand.players.reduce((sum, p) => sum + p.totalCommitted, 0),
+    potSize: result.winners.reduce((sum, w) => sum + w.amountWon, 0),
     board: [...hand.board],
     keyActions: hand.actionLog
       .map((a) => `${a.player} ${a.type}${a.amount ? ` ${a.amount}` : ''} (${a.street})`)

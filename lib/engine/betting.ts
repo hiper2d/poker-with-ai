@@ -78,7 +78,7 @@ export function startHand(
   hand.currentBet = bigBlind;
   const firstIdx = headsUp ? 1 : 2 % players.length;
   hand.toAct = nextEligibleFrom(hand, firstIdx);
-  if (hand.toAct === null) finishBetting(hand); // everyone forced all-in by blinds
+  if (hand.toAct === null) endStreet(hand); // the blinds put everyone all-in: run the board out
   return hand;
 }
 
@@ -89,7 +89,10 @@ export function legalActions(hand: HandState): LegalActions {
   const actions: ActionType[] = ['fold'];
   actions.push(callAmount === 0 ? 'check' : 'call');
   const maxRaiseTo = p.streetCommitted + stack;
-  const canRaise = maxRaiseTo > hand.currentBet && !hand.players.every((q) => q === p || q.folded || q.allIn);
+  // Someone who has acted may raise again only when the bets since then add up to a full
+  // raise. An all-in for less asks them to call the difference, nothing more.
+  const reopened = !hand.acted.includes(p.name) || hand.currentBet - p.streetCommitted >= hand.minRaise;
+  const canRaise = reopened && maxRaiseTo > hand.currentBet && !isAlone(hand, p);
   if (canRaise) actions.push(hand.currentBet === 0 ? 'bet' : 'raise');
   return {
     actions,
@@ -159,7 +162,13 @@ export function livePlayers(hand: HandState): PlayerHandState[] {
 /** Settle a completed hand: winners per pot, stack deltas, shown cards. */
 export function settleHand(hand: HandState): HandResult {
   if (!hand.complete) throw new Error('Hand not complete');
-  const pots = buildPots(hand.players);
+  // What nobody called goes back first. It is not won, so it makes nobody a winner.
+  const uncalled = uncalledBet(hand.players);
+  const pots = buildPots(
+    hand.players.map((p) =>
+      p.name === uncalled?.name ? { ...p, totalCommitted: p.totalCommitted - uncalled.amount } : p,
+    ),
+  );
   const live = livePlayers(hand);
   const showdown = live.length > 1;
   const winnings: Record<string, number> = {};
@@ -201,7 +210,10 @@ export function settleHand(hand: HandState): HandResult {
         shownCards: showdown ? (live.find((p) => p.name === name)?.holeCards ?? undefined) : undefined,
       })),
     stackDeltas: Object.fromEntries(
-      hand.players.map((p) => [p.name, (winnings[p.name] ?? 0) - p.totalCommitted]),
+      hand.players.map((p) => [
+        p.name,
+        (winnings[p.name] ?? 0) + (p.name === uncalled?.name ? uncalled.amount : 0) - p.totalCommitted,
+      ]),
     ),
   };
 }
@@ -231,12 +243,26 @@ function mustGet(hand: HandState, name: string | null): PlayerHandState {
   return p;
 }
 
+/** Everybody else has folded or is all-in: nobody is left to bet against. */
+function isAlone(hand: HandState, p: PlayerHandState): boolean {
+  return hand.players.every((q) => q === p || q.folded || q.allIn);
+}
+
+/** The part of the highest commitment that no other player matched. */
+function uncalledBet(players: PlayerHandState[]): { name: string; amount: number } | null {
+  const [top, second] = [...players].sort((a, b) => b.totalCommitted - a.totalCommitted);
+  const amount = top.totalCommitted - (second?.totalCommitted ?? 0);
+  return amount > 0 ? { name: top.name, amount } : null;
+}
+
 /** Next player from index (wrapping) who still owes action; null when the street is closed. */
 function nextEligibleFrom(hand: HandState, startIdx: number): string | null {
   const n = hand.players.length;
   for (let i = 0; i < n; i++) {
     const p = hand.players[(startIdx + i) % n];
     if (p.folded || p.allIn) continue;
+    // Alone against all-ins, and nobody has put in more: there is nothing to decide.
+    if (isAlone(hand, p) && livePlayers(hand).every((q) => q.streetCommitted <= p.streetCommitted)) continue;
     if (p.streetCommitted < hand.currentBet) return p.name;
     if (!hand.acted.includes(p.name)) return p.name;
   }
