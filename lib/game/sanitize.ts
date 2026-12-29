@@ -10,6 +10,7 @@ import type { Game } from '@/models/game';
 export function sanitizeGame(game: Game): Game {
   const safe: Game = {
     ...withoutExpiry(game),
+    leases: undefined,
     bots: game.bots.map((b) => ({ ...b, summaries: [] })),
   };
   if (!game.hand) return safe;

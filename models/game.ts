@@ -219,6 +219,8 @@ export interface Game {
   /** Per-lane retry state. A set error stops that lane's pump until the player retries. */
   gameError?: GameErrorState | null;
   chatError?: GameErrorState | null;
+  /** Who is calling which bot's model right now (lib/game/lease.ts). */
+  leases?: Record<string, { token: string; until: number } | null>;
   gameRetry?: RetryPlan | null;
   chatRetry?: RetryPlan | null;
   createdAt: number;

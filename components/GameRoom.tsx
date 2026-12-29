@@ -1795,7 +1795,10 @@ function PokerTable({
 
   const seatPos = (i: number) => {
     const angle = ((i - humanIdx) / n) * 2 * Math.PI;
-    return { left: 50 + 49 * Math.sin(angle), top: 50 + 50 * Math.cos(angle) };
+    // Rounded: the browser shortens long decimals, and React then sees another style than
+    // the server wrote.
+    const round = (value: number) => Math.round(value * 100) / 100;
+    return { left: round(50 + 49 * Math.sin(angle)), top: round(50 + 50 * Math.cos(angle)) };
   };
   // chip stack sits between the seat and the pot
   const stackPos = (i: number) => {

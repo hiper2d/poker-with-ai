@@ -4,17 +4,18 @@ import { GAME_CONFIG } from '@/config/game';
 import type { ApiKeyMap } from '@/config/models';
 import { gameAction, type ActionContext } from '@/lib/actions/game-action';
 import { screenHumanInput } from '@/lib/screen/screen';
-import { addMessageToGame, fetchMessages } from '@/lib/actions/messages';
+import { addMessageToGame, fetchMessages, writeMessages, type NewMessage } from '@/lib/actions/messages';
 import { decideBotAction, speak, tidyMemory, type BotLog } from '@/lib/ai/bot-player';
 import { memoryStep } from '@/lib/ai/context/memory';
 import { fetchTurns, saveTurn, updateBot } from '@/lib/game/bot-memory';
+import { WAITING, withLease } from '@/lib/game/lease';
 import { chatBudget, liveBots, shouldRouteReaction } from '@/lib/game/chat-router';
 import { routeChat } from '@/lib/ai/pit-boss';
 import { isAiCallError, isResponseFormatFailure, type AiCallError } from '@/lib/ai/errors';
 import { blindLevelForHand, nextActiveButton } from '@/lib/game/flow';
 import { nextState } from '@/config/state-graph';
 import { applyAction, settleHand, startHand } from '@/lib/engine/betting';
-import type { ActionType, BettingAction } from '@/lib/engine/types';
+import type { ActionType, BettingAction, HandState } from '@/lib/engine/types';
 import { COLLECTIONS, db, stripUndefined } from '@/lib/firebase/server';
 import { sanitizeGame } from '@/lib/game/sanitize';
 import type {
@@ -60,6 +61,7 @@ export const advanceGame = gameAction(
 
   // A stopped lane stays stopped until the player clears the error: the pump calling again
   // (a stray tick, a second tab, a remount) must not re-fire a failed model call.
+  readAt.set(game, stepOf(game));
   if (laneBlocked(game, 'game')) {
     return {
       game: sanitizeGame(game),
@@ -68,7 +70,6 @@ export const advanceGame = gameAction(
       gameError: laneError(game, 'game'),
     };
   }
-  await consumeRetryPlan(game, 'game');
 
   try {
     switch (game.status) {
@@ -93,66 +94,18 @@ export const advanceGame = gameAction(
           progressed = false; // human's turn — the UI takes over
           break;
         }
-        const apiKeys = await getApiKeysForUser(game.createdBy);
-        const messages = await fetchMessages(game.id);
-        const log: BotLog = { messages, turns: await fetchTurns(game.id, bot) };
-        if (await tidiedMemory(game, bot, log, apiKeys, 'game')) break;
-        const turn = await decideBotAction(game, bot, log, apiKeys);
-        await saveTurn(game.id, turn.turn);
-        const dealt = hand.board.length;
-        applyAction(hand, turn.action);
-        await addMessageToGame(game.id, {
-          recipientName: RECIPIENT_ALL,
-          authorName: bot.name,
-          msg: actionText(bot.name, turn.action),
-          messageType: 'GAME_ACTION',
-          handNumber: game.handNumber,
-        });
-        // Said while acting, so it comes before the next street's cards.
-        if (!turn.tableTalk) await announceBoard(game, dealt);
-        if (turn.tableTalk) {
-          await addMessageToGame(game.id, {
-            recipientName: RECIPIENT_ALL,
-            authorName: bot.name,
-            msg: turn.tableTalk,
-            messageType: 'TABLE_TALK',
-            handNumber: game.handNumber,
-          });
-          await announceBoard(game, dealt);
-          // The bet is decided and announced; persist it before the optional routing below
-          // so a Pit Boss failure can't roll back an action the table already saw.
-          await saveGame(game);
-          // A bot needling the table is a chat trigger of its own: ask the Pit Boss whether
-          // anyone answers. Usually nobody does — see shouldRouteReaction for the gates.
-          const budget = chatBudget(game, messages);
-          if (shouldRouteReaction(game, budget)) {
-            const talk: GameMessage = {
-              recipientName: RECIPIENT_ALL,
-              authorName: bot.name,
-              msg: turn.tableTalk,
-              messageType: 'TABLE_TALK',
-              handNumber: game.handNumber,
-              timestamp: Date.now(),
-            };
-            const before = game.chatQueue.length;
-            const cause: RoutingCause = {
-              kind: 'reaction',
-              author: bot.name,
-              text: turn.tableTalk,
-            };
-            game.chatQueue = await routeAndQueue(
-              game,
-              [...chatVisible(messages), talk],
-              apiKeys,
-              cause,
-              { min: 0, max: Math.min(GAME_CONFIG.chatRouterMaxReactors, budget.remaining) },
-              'reaction',
-            );
-            // Only signal the client when someone actually picked up the thread.
-            if (game.chatQueue.length > before) chatQueued = game.chatQueue.length;
-          }
-        }
-        break;
+        const queued = await withLease(
+          game,
+          bot,
+          // Another tab may have played this turn since the game was read.
+          (fresh) =>
+            fresh.handNumber === game.handNumber &&
+            fresh.hand?.toAct === bot.name &&
+            fresh.hand.actionLog.length === hand.actionLog.length,
+          (check) => playBotTurn(game, hand, bot, check),
+        );
+        if (queued === WAITING) return waitingResult(game);
+        return { game: sanitizeGame(game), messages: await fetchMessages(game.id), progressed: true, chatQueued: queued, gameError: null };
       }
 
       case GAME_STATES.HAND_RESULTS: {
@@ -160,13 +113,7 @@ export const advanceGame = gameAction(
           // A decided game doesn't wait on a button.
           game.status = GAME_STATES.GAME_OVER;
           const champion = game.seats.find((s) => s.status === 'active');
-          await addMessageToGame(game.id, {
-            recipientName: RECIPIENT_ALL,
-            authorName: 'GM',
-            msg: `${champion?.name ?? 'Nobody'} takes it all. The table goes quiet.`,
-            messageType: 'GAME_STORY',
-            handNumber: game.handNumber,
-          });
+          await saveGame(game, [fromGm(game, 'GAME_STORY', `${champion?.name ?? 'Nobody'} takes it all. The table goes quiet.`)]);
         } else {
           // The pot is paid out; the table lingers so the player can read the result and
           // hear the reactions. `nextHand` (the "Deal next hand" button) moves the game on.
@@ -186,6 +133,7 @@ export const advanceGame = gameAction(
     }
 
   } catch (error) {
+    if (error instanceof StaleStepError) return waitingResult(game);
     // A failed model call is the player's decision to make, not ours to paper over: record
     // it, stop the pump, and let them retry (optionally on another model). The game is NOT
     // saved here — nothing the failed step touched gets persisted half-done.
@@ -199,7 +147,6 @@ export const advanceGame = gameAction(
     };
   }
 
-  await saveGame(game);
   return {
     game: sanitizeGame(game),
     messages: await fetchMessages(game.id),
@@ -250,43 +197,24 @@ export const advanceChat = gameAction(
       chatError: null,
     };
   }
-  await consumeRetryPlan(game, 'chat');
-
   const bot = game.bots.find((b) => b.name === event.actor);
   if (bot) {
-    const apiKeys = await getApiKeysForUser(game.createdBy);
     try {
-      const log: BotLog = { messages: await fetchMessages(game.id), turns: await fetchTurns(game.id, bot) };
-      if (await tidiedMemory(game, bot, log, apiKeys, 'chat')) {
-        // The speaker stays at the head of the queue and talks on the next step.
-        return { messages: await fetchMessages(game.id), queue: actorsOf(game.chatQueue), progressed: true, chatError: null };
+      const spoke = await withLease(
+        game,
+        bot,
+        (fresh) => JSON.stringify(fresh.chatQueue[0]) === JSON.stringify(event),
+        async (check) => {
+          const done = await playChatTurn(game, bot, event, check);
+          // Taken off the queue while the lease is held, so a second tab can't replay it.
+          return done ? dequeueChat(game.id) : game.chatQueue;
+        },
+      );
+      if (spoke !== WAITING) {
+        return { messages: await fetchMessages(game.id), queue: actorsOf(spoke), progressed: true, chatError: null };
       }
-      if (event.kind === 'WELCOME_INTRO') {
-        const { text: intro, turn } = await speak(game, bot, log, apiKeys, { intro: true });
-        await saveTurn(game.id, turn);
-        // Empty = the reply held nothing speakable (a leaked JSON decision); skip silently.
-        if (intro) {
-          await addMessageToGame(game.id, {
-            recipientName: RECIPIENT_ALL,
-            authorName: bot.name,
-            msg: intro,
-            messageType: 'BOT_INTRO',
-            handNumber: 0,
-          });
-        }
-      } else {
-        const { text: reply, turn } = await speak(game, bot, log, apiKeys, { cause: event.cause });
-        await saveTurn(game.id, turn);
-        if (reply) {
-          await addMessageToGame(game.id, {
-            recipientName: RECIPIENT_ALL,
-            authorName: bot.name,
-            msg: reply,
-            messageType: 'BOT_ANSWER',
-            handNumber: game.handNumber,
-          });
-        }
-      }
+      const fresh = (await db.collection(COLLECTIONS.games).doc(game.id).get()).data() as Game;
+      return { messages: await fetchMessages(game.id), queue: actorsOf(fresh.chatQueue), progressed: true, chatError: laneError(fresh, 'chat') };
     } catch (error) {
       if (!isAiCallError(error)) throw error;
       // The event stays at the head of the queue, so a retry replays this same speaker.
@@ -502,16 +430,9 @@ export const humanAction = gameAction(
 
     const action: BettingAction = { player: game.humanPlayerName, type, amount };
     const dealt = hand.board.length;
+    readAt.set(game, stepOf(game));
     applyAction(hand, action);
-    await addMessageToGame(game.id, {
-      recipientName: RECIPIENT_ALL,
-      authorName: game.humanPlayerName,
-      msg: actionText(game.humanPlayerName, action),
-      messageType: 'GAME_ACTION',
-      handNumber: game.handNumber,
-    });
-    await announceBoard(game, dealt);
-    await saveGame(game);
+    await saveGame(game, [actionMessage(game, action), ...boardMessage(game, dealt)]);
     return {
       game: sanitizeGame(game),
       messages: await fetchMessages(game.id),
@@ -530,10 +451,8 @@ export const nextHand = gameAction(
   { expectState: [GAME_STATES.HAND_RESULTS] },
   async (ctx: ActionContext): Promise<PlayResult> => {
     const game = ctx.game;
-    if (nextState(game) === GAME_STATES.BETTING) {
-      await startNextHand(game);
-      await saveGame(game);
-    }
+    readAt.set(game, stepOf(game));
+    if (nextState(game) === GAME_STATES.BETTING) await startNextHand(game);
     // Otherwise it is over: leave the game untouched — the pump ends it on its next tick.
     return {
       game: sanitizeGame(game),
@@ -637,6 +556,16 @@ export const changeGmModel = gameAction(
 );
 
 // ---- internals ----
+
+/** This request's copy of the game is older than the table: what it worked out is dropped. */
+class StaleStepError extends Error {}
+
+/** Where the game stands. Every step of the game pump changes it. */
+const stepOf = (game: Game): string =>
+  [game.status, game.handNumber, game.hand?.actionLog.length ?? '-', game.hand?.complete ?? '-'].join('|');
+
+/** The step each loaded game was at, for the check in saveGame. */
+const readAt = new WeakMap<Game, string>();
 
 /** Turn a failed model call into the state that drives the banner and the retry prompt. */
 function aiFailure(
@@ -749,14 +678,99 @@ async function dequeueChat(gameId: string): Promise<ChatEvent[]> {
   });
 }
 
+/** One queued speaker. False when it only tidied its memory and still has to speak. */
+async function playChatTurn(game: Game, bot: Bot, event: ChatEvent, check: () => Promise<void>): Promise<boolean> {
+  await consumeRetryPlan(game, 'chat');
+  const apiKeys = await getApiKeysForUser(game.createdBy);
+  const log: BotLog = { messages: await fetchMessages(game.id), turns: await fetchTurns(game.id, bot) };
+  if (await tidiedMemory(game, bot, log, apiKeys, 'chat', check)) return false;
+
+  const intro = event.kind === 'WELCOME_INTRO';
+  const { text, turn } = await speak(game, bot, log, apiKeys, intro ? { intro } : { cause: event.cause });
+  await check();
+  await saveTurn(game.id, turn);
+  // Empty = the reply held nothing speakable (a leaked JSON decision); skip silently.
+  if (text) {
+    await addMessageToGame(game.id, {
+      recipientName: RECIPIENT_ALL,
+      authorName: bot.name,
+      msg: text,
+      messageType: intro ? 'BOT_INTRO' : 'BOT_ANSWER',
+      handNumber: intro ? 0 : game.handNumber,
+    });
+  }
+  return true;
+}
+
+/** One bot's turn in the betting. Returns the chat queue's length when its words drew replies. */
+async function playBotTurn(game: Game, hand: HandState, bot: Bot, check: () => Promise<void>): Promise<number | undefined> {
+  await consumeRetryPlan(game, 'game');
+  const apiKeys = await getApiKeysForUser(game.createdBy);
+  const messages = await fetchMessages(game.id);
+  const log: BotLog = { messages, turns: await fetchTurns(game.id, bot) };
+  if (await tidiedMemory(game, bot, log, apiKeys, 'game', check)) return undefined;
+  const turn = await decideBotAction(game, bot, log, apiKeys);
+  await check();
+  const dealt = hand.board.length;
+  applyAction(hand, turn.action);
+  await saveGame(game, [
+    actionMessage(game, turn.action),
+    // Said while acting, so it comes before the next street's cards.
+    ...(turn.tableTalk
+      ? [{ recipientName: RECIPIENT_ALL, authorName: bot.name, msg: turn.tableTalk, messageType: 'TABLE_TALK' as const, handNumber: game.handNumber }]
+      : []),
+    ...boardMessage(game, dealt),
+  ]);
+  await saveTurn(game.id, turn.turn);
+  if (turn.tableTalk) {
+    // A bot needling the table is a chat trigger of its own: ask the Pit Boss whether
+    // anyone answers. Usually nobody does — see shouldRouteReaction for the gates.
+    const budget = chatBudget(game, messages);
+    if (shouldRouteReaction(game, budget)) {
+      const talk: GameMessage = {
+        recipientName: RECIPIENT_ALL,
+        authorName: bot.name,
+        msg: turn.tableTalk,
+        messageType: 'TABLE_TALK',
+        handNumber: game.handNumber,
+        timestamp: Date.now(),
+      };
+      const before = game.chatQueue.length;
+      const cause: RoutingCause = {
+        kind: 'reaction',
+        author: bot.name,
+        text: turn.tableTalk,
+      };
+      game.chatQueue = await routeAndQueue(
+        game,
+        [...chatVisible(messages), talk],
+        apiKeys,
+        cause,
+        { min: 0, max: Math.min(GAME_CONFIG.chatRouterMaxReactors, budget.remaining) },
+        'reaction',
+      );
+      // Only signal the client when someone actually picked up the thread.
+      if (game.chatQueue.length > before) return game.chatQueue.length;
+    }
+  }
+  return undefined;
+}
+
+/** Somebody else is calling this bot, or just did: the client asks again and gets the news. */
+async function waitingResult(game: Game): Promise<PlayResult> {
+  const fresh = (await db.collection(COLLECTIONS.games).doc(game.id).get()).data() as Game;
+  return { game: sanitizeGame(fresh), messages: await fetchMessages(game.id), progressed: true, gameError: laneError(fresh, 'game') };
+}
+
 /**
  * Let the bot tidy its memory if it has to. That is a model call of its own, so it takes the
  * whole step, and the call the step was for runs on the next one.
  */
-async function tidiedMemory(game: Game, bot: Bot, log: BotLog, apiKeys: ApiKeyMap, lane: Lane): Promise<boolean> {
+async function tidiedMemory(game: Game, bot: Bot, log: BotLog, apiKeys: ApiKeyMap, lane: Lane, check: () => Promise<void>): Promise<boolean> {
   const step = memoryStep(bot, log.messages, log.turns);
   if (!step) return false;
   const memory = await tidyMemory(game, bot, log, apiKeys, step, lane);
+  await check();
   await addMessageToGame(game.id, {
     recipientName: RECIPIENT_ALL,
     authorName: 'GM',
@@ -764,26 +778,33 @@ async function tidiedMemory(game: Game, bot: Bot, log: BotLog, apiKeys: ApiKeyMa
     messageType: 'COMPACTION',
     handNumber: game.handNumber,
   });
-  // The other lane may have done it meanwhile; then its notes stand and these are dropped.
-  await updateBot(game.id, bot.name, (now) =>
-    now.chatWatermark === bot.chatWatermark && now.summaries.length === bot.summaries.length ? memory : null,
-  );
+  await updateBot(game.id, bot.name, () => memory);
   return true;
 }
 
-/** Put the cards that came since `dealt` on the record: bots and players read them in the log. */
-async function announceBoard(game: Game, dealt: number): Promise<void> {
+const fromGm = (game: Game, messageType: GameMessage['messageType'], msg: string): NewMessage => ({
+  recipientName: RECIPIENT_ALL, authorName: 'GM', msg, messageType, handNumber: game.handNumber,
+});
+
+const actionMessage = (game: Game, action: BettingAction): NewMessage => ({
+  recipientName: RECIPIENT_ALL,
+  authorName: action.player,
+  msg: actionText(action.player, action),
+  messageType: 'GAME_ACTION',
+  handNumber: game.handNumber,
+});
+
+/** The cards that came since `dealt`, for the record: bots and players read them in the log. */
+function boardMessage(game: Game, dealt: number): NewMessage[] {
   const board = game.hand?.board ?? [];
-  if (board.length === dealt) return;
+  if (board.length === dealt) return [];
   const streets: [string, string[]][] = [['Flop', board.slice(0, 3)], ['Turn', board.slice(3, 4)], ['River', board.slice(4, 5)]];
-  const first = dealt === 0 ? 0 : dealt - 2;
-  await addMessageToGame(game.id, {
-    recipientName: RECIPIENT_ALL,
-    authorName: 'GM',
-    msg: streets.slice(first).filter(([, cards]) => cards.length).map(([name, cards]) => `${name}: ${cards.join(' ')}.`).join(' '),
-    messageType: 'BOARD',
-    handNumber: game.handNumber,
-  });
+  const text = streets
+    .slice(dealt === 0 ? 0 : dealt - 2)
+    .filter(([, cards]) => cards.length)
+    .map(([name, cards]) => `${name}: ${cards.join(' ')}.`)
+    .join(' ');
+  return [fromGm(game, 'BOARD', text)];
 }
 
 async function startNextHand(game: Game): Promise<void> {
@@ -793,13 +814,7 @@ async function startNextHand(game: Game): Promise<void> {
   game.buttonSeat = nextActiveButton(game.seats, game.buttonSeat);
   game.hand = startHand(game.seats, game.buttonSeat, game.handNumber, smallBlind, bigBlind);
   game.status = GAME_STATES.BETTING;
-  await addMessageToGame(game.id, {
-    recipientName: RECIPIENT_ALL,
-    authorName: 'GM',
-    msg: `Hand #${game.handNumber} — blinds ${smallBlind}/${bigBlind}.`,
-    messageType: 'GAME_ACTION',
-    handNumber: game.handNumber,
-  });
+  await saveGame(game, [fromGm(game, 'GAME_ACTION', `Hand #${game.handNumber} — blinds ${smallBlind}/${bigBlind}.`)]);
 }
 
 /** Pay out the pot, record the hand, and queue the winner's/loser's table reactions.
@@ -859,13 +874,7 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
     .filter((s) => !winnerSet.has(s.name))
     .map((s) => `${s.name} shows (${s.cards.join(' ')})`);
   const resultText = `${lines.join('; ')}.${shows.length ? ` ${shows.join('; ')}.` : ''}${busted}`;
-  await addMessageToGame(game.id, {
-    recipientName: RECIPIENT_ALL,
-    authorName: 'GM',
-    msg: resultText,
-    messageType: 'HAND_RESULT',
-    handNumber: game.handNumber,
-  });
+  await saveGame(game, [fromGm(game, 'HAND_RESULT', resultText)]);
 
   // The result is a chat trigger of its own: the winning bot gloats, the hardest-hit bot
   // vents (a bot that just busted still gets its parting words). No Pit Boss call — who
@@ -919,11 +928,16 @@ function chatVisible(messages: GameMessage[]): GameMessage[] {
  * The per-lane errors and overrides belong to the retry machinery: the in-memory copies are
  * deliberately stale (an override is kept locally after being spent), so writing them back
  * would resurrect a consumed override or a cleared error.
+ *
+ * It saves only onto the step the game was read at. Two tabs run the same pump, and a late one
+ * must not put an old hand back on the table. What the step says is written in the same
+ * transaction, so the log is always in the order things happened.
  */
-async function saveGame(game: Game): Promise<void> {
+async function saveGame(game: Game, says: NewMessage[]): Promise<void> {
   const {
     // Notes, models and costs of a bot are written one bot at a time (lib/game/bot-memory.ts).
     bots: _bots,
+    leases: _leases,
     chatQueue: _chatQueue,
     messageCounter: _messageCounter,
     gameError: _gameError,
@@ -941,8 +955,12 @@ async function saveGame(game: Game): Promise<void> {
     images: _images,
     ...owned
   } = game as Game & { expireAt?: unknown };
-  await db
-    .collection(COLLECTIONS.games)
-    .doc(game.id)
-    .update(stripUndefined(owned) as { [k: string]: unknown });
+  const ref = db.collection(COLLECTIONS.games).doc(game.id);
+  await db.runTransaction(async (tx) => {
+    const stored = (await tx.get(ref)).data() as Game | undefined;
+    if (!stored || stepOf(stored) !== readAt.get(game)) throw new StaleStepError('Another request moved the game on');
+    const { messageCounter } = writeMessages(tx, ref, stored, says);
+    tx.update(ref, { ...(stripUndefined(owned) as { [k: string]: unknown }), messageCounter });
+  });
+  readAt.set(game, stepOf(game));
 }

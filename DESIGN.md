@@ -48,6 +48,8 @@ Everything is ordered by how often it changes, because providers cache an exact 
   the bot's next call, in whichever lane makes it. The model writes what it wants to remember of
   the people; code adds the hands, and the hand in progress if the cut lands inside one. At seven
   notes the oldest four become one.
+- **One call per bot at a time** (`lib/game/lease.ts`): both lanes, or two tabs, can want the same
+  bot. The first takes its lease, the others wait, and a call that outlived its lease saves nothing.
 - A bot is written with `updateBot` (`lib/game/bot-memory.ts`), one bot in one transaction.
   `saveGame` never writes `bots`: both lanes work on them at the same time.
 
