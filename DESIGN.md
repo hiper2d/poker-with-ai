@@ -129,6 +129,9 @@ wins). The engine is format-agnostic; cash games can slot in later.
   call passes it; pictures and the chat ask it themselves. `lib/cost-tracking.ts` writes the
   ledgers (`poker_users.dailySpend`, `poker_ledgers/freePlay`) in the same transaction as the
   charge. A reached limit stops the lane like a failed call, with `limit` set on the error.
+- **Several people at one table** (`docs/plan-multiplayer.md`, only in local play yet): `viewGame` cuts what each person may see,
+  `lib/game/bill.ts` splits the cost (who pays, the parts), `lib/game/clock.ts` passes over who doesn't act, `lib/game/driver.ts` lets a
+  guest's page run the bots when the host is gone. `assertTableCanPay` is the guard for a call that a table makes.
 - **Local play**: `POKER_LOCAL=1 npm run dev` plays the whole game without keys, database or
   sign-in (`lib/local/`); it cannot switch on in production. `POKER_LOCAL_COST` (dollars per
   call) and `POKER_LOCAL_DELAY` (ms) tune the stand-in models. `scripts/play-local.mjs` plays it.

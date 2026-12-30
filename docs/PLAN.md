@@ -100,7 +100,6 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 4. Is what /privacy says about others right? I couldn't look into the accounts: how long BetterStack keeps poker's logs, and that
    you delete accounts by hand when asked. The logs hold the email address and what players typed; the page says so. When an account is
    deleted, its email has to go from other people's `sharesWith`, too.
-
 5. A free guest at a paid host's table pays their part of the paid models from their free play, as in Werewolf. So a free account can meet
    dearer models as a guest, within its 3 dollars and the pool of 5. Is that all right? If not, the paid players could cover the free ones.
 
@@ -112,6 +111,7 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
   write them.
 - `AUTH_SECRET` keys the hashes. When it changes, computers and addresses are no longer recognised, browsers still are.
 
+- New server-only fields in `poker_games`: `driver`, `noMoney`, `paidBy`. All three hold emails, so no client may read a game document directly.
 - For several people at one table: poker's pages need the public Firebase config (`NEXT_PUBLIC_FIREBASE_*`, as Werewolf has it), and a rule
   for a new collection `poker_views`: a signed-in user may read documents whose `uid` is theirs, nobody may write.
 - A Firestore TTL policy on `expireAt` for the subcollection `poker_turns`. It holds the bots' closed turns with their hole cards,
@@ -147,4 +147,6 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 - [ ] Say something that moves a bot, then play on: a line says when it shows in a move
 - [ ] Two accounts of two different people at one table, once invites are open: both profiles count half of each hand. One paid and one free: the paid
       one pays with the markup. Use one up and play on: the other pays all of it, and the dialog behind the table's name says so.
+- [ ] The host closes the browser in the middle of a hand: after half a minute a guest's page goes on, and the host has the table back on return.
+      Is 30 seconds right with slow real models? A running call is never interrupted (its lease counts).
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away
