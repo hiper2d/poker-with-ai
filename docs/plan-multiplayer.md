@@ -15,8 +15,9 @@ does for one person. Other people's seats are marked `isGuest`. Nobody gets anot
 gets costs, models' errors and the tools to change models.
 
 **Joining.** The host opens a table as today and gets an invite link. Whoever opens it, signed in, sees the cast and takes the
-place of one character: the seat, the chips and the relations stay, the name becomes theirs, the bot goes. Possible until the first
-hand is dealt, and later between two hands, as long as a bot is left to replace. That is simpler than Werewolf's joining at the
+place of one character: the seat and the chips stay, the name becomes theirs, the bot goes. What the others felt about the character does
+not pass to them. Possible between two hands, as long as a bot is left to replace (`lib/game/join.ts`). The link carries a random key;
+the host can make a new one, and the old one stops working. That is simpler than Werewolf's joining at the
 preview, because a poker character has no secret role to inherit.
 
 **Who runs it.** The host's page drives the bots, as today. Guests' pages only send their own moves and words. When the host is away
@@ -33,12 +34,15 @@ dollars a day counts each free share once.
 
 ## Order
 
-1. [ ] Who sits where, and one view per player (`lib/game/players.ts`), used by every action. Nothing changes for one person.
-2. [ ] Invite link, the join page, taking a bot's place
-3. [ ] `watchTable`, with the local stand-in and a second local player to test with
-4. [ ] The host drives, guests only act. The clock for a person who doesn't act
+1. [x] Who sits where, and one view per player (`lib/game/players.ts`), used by every action. Nothing changes for one person.
+2. [x] Invite link, the join page, taking a bot's place
+3. [x] `watchTable` (`lib/watch-table.ts`) with the local stand-in, and a second local player: cookie `local-player=Rita`
+   [ ] The real one: views written after each action, the token, the listener
+4. [x] The host's page drives, guests only act and talk
+   [ ] The clock for a person who doesn't act
 5. [ ] The split bill
-6. [ ] What two people see of each other: talk, results, going out, the host leaving
+6. [ ] What two people see of each other: talk, results, going out, the host leaving. Known: `wordsShow` only knows the host's words
+   (`humanPlayerName` of the stored game), and a seat taken after a showdown hides the character's open cards
 7. [ ] Two strangers at one table, on a computer and a phone
 
 ## Needed from Alex or Simona, before step 3 can go live

@@ -16,7 +16,7 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
   const [game, messages] = await Promise.all([getGame(id), getGameMessages(id)]);
   return (
     <main className="flex flex-1 flex-col">
-      <GameRoom game={game} messages={messages} canInvite={INVITES_OPEN && !!game.createdBy} />
+      <GameRoom game={game} messages={messages} shared={INVITES_OPEN} />
     </main>
   );
 }

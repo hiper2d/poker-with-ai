@@ -13,7 +13,13 @@ What gets built, in which order. The design and Alex's reasons are in `docs/rede
 | 4 | Play styles and relations, faces on the seats | high (Alex) | built, needs a try with real models |
 | 5 | The game itself: whole tournaments, the engine's open points | high (Alex) | built, the length waits for real models |
 | 6 | Duplicate accounts | high (Alex) | built, needs setup and a try with real accounts |
-| 7 | Several people at one table | high (Alex) | **next** |
+| 7 | Several people at one table | high (Alex) | **being built**, steps 1 to 3 of 7 work in local play, closed in production |
+
+## Now: several people at one table
+
+The design and the seven steps are in `docs/plan-multiplayer.md`. Nobody can invite in production yet: `INVITES_OPEN` in
+`config/game.ts` opens only in local play, until the bill is split and the browser can listen to Firestore.
+`node scripts/join-local.mjs` plays two people at one local table.
 
 ## Built: play styles and relations
 
@@ -47,7 +53,11 @@ What was dull or unclear when I played it (with stand-in models, so this says no
       4 seats 87 hands and 509 moves, 6 seats 106 hands and 685 moves. With blinds up every 5 hands instead of 8: 64 and 106
       hands. At 4 seconds a move that is well over half an hour. Measure with real models before changing the numbers.
 - [x] The first move that fits a style you talked somebody into gets a line: "Mara is reckless and calls, because Alex got under
-      Mara's skin." (`wordsShow` in `lib/game/play-style.ts`)
+      Mara's skin." (`wordsShow` in `lib/game/play-style.ts`). It is the headline over the table, too.
+- [x] Found by a player on a phone (2026-12-30): when nobody posted a small blind and everybody folded, the game stopped for good. The
+      big blind wins the hand now. Tables that stopped like this go on with "Try again".
+- [ ] From the same player: after an insult the card says "Playing steady" and "has nothing against you", because the bot was cautious
+      and friendly before. The card should say what changed. Also: a long raising war is one dense paragraph in the events.
 - [x] The new table form says how the game is played: chips, blinds, last one standing
 
 ## Built: duplicate accounts
@@ -57,18 +67,21 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 - [x] A browser id (cookie and storage), checked once a day for signed-in free players only
 - [x] The same browser links two accounts. Otherwise two signs have to point at the same account: computer, address, numbered name.
       Phones are never linked by computer and address, because two of one model look the same.
-- [x] The group's spending is added up before every model call (`sharedWith`). Nothing is moved, nobody is locked out.
+- [x] The group's spending is added up before every model call (`withSharers`). Nothing is moved, nobody is locked out.
 - [x] The player is told: in the limit message, on the profile, beside the sign-in buttons, and on the new page /privacy
 - [x] Left out on purpose: canvas, versions, the table of network owners, handing an old id to a new browser at the same
       address. Only hashes of the computer and the address are stored.
 - [ ] The five tables a day still count per account. The money doesn't, so this can wait.
-- A wrong link is undone by hand on `poker_users/{email}`: delete `sharesWith`, set `sharesWithNobody: true`.
+- [x] After a review: the computer is recognised by graphics card, screen, platform and time zone only (settings of the browser made two
+      browsers on one computer look different). A new free table needs a check from the last two days (`assertDeviceSeen`).
+- A wrong link is undone by hand on `poker_users/{email}` with one field: `sharesWithNobody: true`.
 
 ## Tech debt
 
 - Next hides the text of errors thrown by server actions in production. The new table form answers properly now
   (`lib/player-error.ts`), the actions in `play-actions.ts` still throw.
 - A message can be missing when a request dies between a chat answer and its save.
+- Nothing limits how many new browser ids one account may make. Each is one small document that expires.
 - Portraits stay `failed` when the limit was reached while they were drawn.
 - Deleted tables don't count towards the tables per day.
 - `lib/screen/` has its own Jev and OpenAI clients. The library has `decide` now.
@@ -84,16 +97,19 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 
 3. Which email address should stand on /privacy? Werewolf's page has one. Until you say so there is only the Discord link.
 4. Is what /privacy says about others right? I couldn't look into the accounts: how long BetterStack keeps poker's logs, and that
-   you delete accounts by hand when asked.
+   you delete accounts by hand when asked. The logs hold the email address and what players typed; the page says so. When an account is
+   deleted, its email has to go from other people's `sharesWith`, too.
 
 ## To set up before a merge (Alex or Simona)
 
 - A Firestore TTL policy on `expireAt` for `poker_devices` (180 days, /privacy promises it). Also check that the ones on `poker_games`,
   `poker_requestStats` and `poker_screenCalls` are on: /privacy names their times, too.
-- New collection `poker_devices` and the fields `sharesWith`, `sharesSince`, `sharesWithNobody` in `poker_users`. No client may read or
+- New collection `poker_devices` and the fields `sharesWith`, `sharesSince`, `sharesWithNobody`, `deviceSeenAt` in `poker_users`. No client may read or
   write them.
 - `AUTH_SECRET` keys the hashes. When it changes, computers and addresses are no longer recognised, browsers still are.
 
+- For several people at one table: poker's pages need the public Firebase config (`NEXT_PUBLIC_FIREBASE_*`, as Werewolf has it), and a rule
+  for a new collection `poker_views`: a signed-in user may read documents whose `uid` is theirs, nobody may write.
 - A Firestore TTL policy on `expireAt` for the subcollection `poker_turns`. It holds the bots' closed turns with their hole cards,
   read by the server only.
 - New collection `poker_ledgers` (what all free play spent today), and a field `dailySpend` in `poker_users`. No client may
@@ -123,5 +139,6 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 - [ ] Do relations show? Somebody who hates you should call and raise you more, a close friend should not bluff you.
 - [ ] Two accounts in one browser: the second one's profile says it shares, and what one spends counts for the other. Then the same in a
       second browser on the same computer. And a private window on a phone, which should not link.
+- [ ] Chrome, Firefox and Safari on one computer: do they name the same graphics card? If not, the computer sign is weaker than planned.
 - [ ] Say something that moves a bot, then play on: a line says when it shows in a move
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away

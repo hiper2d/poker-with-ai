@@ -68,10 +68,25 @@ try {
   console.log({ guestSeesHostEmail: /player@local/.test(html), guestSeesInvite: html.includes(new URL(link).searchParams.get('key')), sitsDownLine: /Rita sits down/.test(html) });
   await p.goto(`${base}/games`);
   console.log('in her list:', await p.eval(`!!document.querySelector('a[href="${path}"]')`));
+
+  // Now both pages stay open, and nobody reloads. The other host name has its own cookies.
   await be('');
   await p.goto(base + path);
-  await p.wait(1000);
+  const hers = base.replace('localhost', '127.0.0.1');
+  const rita = await open(`${hers}/rules`, Number(width), Number(height));
+  await rita.eval(`document.cookie = 'local-player=Rita; path=/'`);
+  await rita.goto(hers + path);
+  const pressIn = (page, text) => page.eval(`(() => { const b = ${button(text)}; b?.click(); return !!b })()`);
+  const turns = { host: 0, rita: 0, hands: 0 };
+  for (const end = Date.now() + 25_000; Date.now() < end; await p.wait(250)) {
+    if (await press('^(check|call)')) turns.host++;
+    if (await press('^deal next hand$')) turns.hands++;
+    if (await pressIn(rita, '^(check|call)')) { if (!turns.rita++) await rita.shot(`shots/join-${width}-guest-turn.png`); }
+  }
+  console.log(turns);
+  await rita.shot(`shots/join-${width}-guest.png`);
   await p.shot(`shots/join-${width}-host.png`);
+  await rita.close();
 } finally {
   await be('');
   await p.close();

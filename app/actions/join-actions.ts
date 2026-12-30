@@ -1,17 +1,17 @@
 'use server';
 
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { auth } from '@/auth';
 import { INVITES_OPEN } from '@/config/game';
 import { gameAction } from '@/lib/actions/game-action';
-import { writeMessages } from '@/lib/actions/messages';
+import { fetchMessages, writeMessages } from '@/lib/actions/messages';
 import { getTierAndKeys } from '@/lib/api-keys';
 import { COLLECTIONS, db, stripUndefined } from '@/lib/firebase/server';
 import { freePlaces, joinProblem, sitDown } from '@/lib/game/join';
-import { belongsTo, seatOf } from '@/lib/game/players';
+import { belongsTo, seatOf, viewGame } from '@/lib/game/players';
 import { logger } from '@/lib/logging/logger';
 import { screenHumanInput } from '@/lib/screen/screen';
-import { RECIPIENT_ALL, type Game } from '@/models/game';
+import { RECIPIENT_ALL, type Game, type GameMessage } from '@/models/game';
 
 /** The path of the host's invite link. A new link makes the old one useless. */
 export const inviteLink = gameAction('inviteLink', {}, async ({ game }, renew: boolean = false): Promise<string> => {
@@ -88,4 +88,22 @@ export async function joinTable(gameId: string, key: string, wanted: { name: str
   });
   if (!problem) logger.info('a player joined', { gameId });
   return problem;
+}
+
+export interface TableNow {
+  game: Game;
+  messages: GameMessage[];
+  /** Say it next time, and nothing comes back until something has changed. */
+  mark: string;
+}
+
+/** The table as this player sees it, when it differs from what they have seen. For `watchTable`. */
+export async function tableNow(gameId: string, seen: string): Promise<TableNow | null> {
+  const email = (await auth())?.user?.email;
+  if (!INVITES_OPEN || !email) return null;
+  const stored = (await db.collection(COLLECTIONS.games).doc(gameId).get()).data() as Game | undefined;
+  if (!stored || !belongsTo(stored, email)) return null;
+  const game = viewGame(stored, email);
+  const mark = createHash('sha256').update(JSON.stringify([game, stored.messageCounter])).digest('base64url');
+  return mark === seen ? null : { game, messages: await fetchMessages(gameId), mark };
 }
