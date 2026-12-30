@@ -19,12 +19,13 @@ import { getModelAccess } from '@/app/actions/user-actions';
 import { ensurePortraits, getGame } from '@/app/actions/game-actions';
 import ModelSelect from '@/components/ModelSelect';
 import { Avatar, Button, CapsLabel, ChatBubble, Pill, PlayingCard, SeatPill, TableFelt } from '@/components/ui';
-import PlayStyleFace from '@/components/ui/PlayStyleFace';
+import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
 import { GAME_CONFIG } from '@/config/game';
 import { findModelConfig } from '@/config/models';
 import { imagesInFlight, portraitOf, sceneUrlOf } from '@/lib/images/view';
 import type { ActionType, HandState } from '@/lib/engine/types';
 import { styleOf } from '@/lib/game/play-style';
+import { feels, relationOf } from '@/lib/game/relations';
 import { chatBudget, liveBots } from '@/lib/game/chat-router';
 import { getModelPickerOptions, type ModelPickerOption } from '@/lib/model-access';
 import type { Game, GameErrorState, Lane, GameMessage, TokenUsageTotals } from '@/models/game';
@@ -35,7 +36,9 @@ const BUBBLE_MS = 15_000;
 const TALK_TYPES = ['TABLE_TALK', 'BOT_ANSWER', 'BOT_INTRO'];
 /** Shown in the "last event" banner — the Pit Boss's picks are trace, not headline news. */
 const BANNER_TYPES = ['GAME_ACTION', 'HAND_RESULT', 'COMPACTION'];
-const EVENT_TYPES = [...BANNER_TYPES, 'BOARD', 'PLAY_STYLE', 'GM_ROUTER_SELECTION'];
+const EVENT_TYPES = [...BANNER_TYPES, 'BOARD', 'GM_ROUTER_SELECTION'];
+/** What got to somebody, and why. Part of the conversation, so it shows even when events are hidden. */
+const FEELING_TYPES = ['PLAY_STYLE', 'RELATION'];
 /** Below this the player gets told the table is running out of things to say. */
 const LOW_BUDGET_WARNING = 3;
 /** The rail shows only the tail of the log (events included when shown) — older talk has
@@ -323,6 +326,7 @@ export default function GameRoom({
       setChatQueue(res.queue);
       setMessages(res.messages);
       setChatError(res.chatError);
+      if (res.feelings) setGame((g) => ({ ...g, ...res.feelings }));
       setChatTick((t) => t + 1);
     } catch (e) {
       setMessages((prev) => prev.filter((m) => m.id !== echo.id));
@@ -446,7 +450,7 @@ export default function GameRoom({
     <>
       {eventOpen && lastEvent && typeof lastEvent.msg === 'string' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-5 backdrop-blur-md"
           onClick={() => setEventOpen(false)}
         >
           <div
@@ -471,7 +475,8 @@ export default function GameRoom({
           </div>
         </div>
       )}
-      {botDialog && (
+      {botDialog === game.humanPlayerName && <OwnSeatDialog game={game} onClose={() => setBotDialog(null)} />}
+      {botDialog && botDialog !== game.humanPlayerName && (
         <BotModelDialog
           game={game}
           botName={botDialog}
@@ -977,6 +982,53 @@ function ModelSwitcher({
   );
 }
 
+/** One line of the relations in a dialog: a face, what they feel, and why. */
+function RelationRow({ game, from, toward }: { game: Game; from: string; toward: string }) {
+  const relation = relationOf(game, from, toward);
+  const you = toward === game.humanPlayerName;
+  const out = game.seats.some((s) => s.status === 'eliminated' && (s.name === from || s.name === toward));
+  const reason = game.relations?.[from]?.[toward]?.reason;
+  return (
+    <div className={`flex items-center gap-3 py-1.5 ${out ? 'opacity-45' : ''}`}>
+      <RelationFace relation={relation} size={24} />
+      <div className="min-w-0">
+        <div className="text-[13px] leading-tight text-cream">
+          {from} {feels(relation, you ? 'you' : toward)}
+        </div>
+        {reason && <div className="text-[12px] leading-snug text-sage">{reason}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** Your own seat: what everybody at the table thinks of you. */
+function OwnSeatDialog({ game, onClose }: { game: Game; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-5 backdrop-blur-md" onClick={onClose}>
+      <div className="max-h-full w-full max-w-lg overflow-y-auto r-md border border-line bg-panel p-5 shadow-theme" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="font-serif text-xl leading-tight text-cream">What they think of you</div>
+            <div className="text-[12px] text-sage">What you say and do at the table changes it.</div>
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="r-sm flex-none border border-line px-3 py-1.5 text-[13px] text-sage transition hover:border-gold hover:text-cream"
+          >
+            Close
+          </button>
+        </div>
+        <div className="mt-3">
+          {game.bots.map((b) => (
+            <RelationRow key={b.name} game={game} from={b.name} toward={game.humanPlayerName} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * The seat dialog: who this character runs on, what they've spent, and a switch to
  * another model. The switch is permanent (unlike the failure banner's one-shot retry)
@@ -998,9 +1050,9 @@ function BotModelDialog({
   const model = findModelConfig(bot.aiType);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-5 backdrop-blur-md" onClick={onClose}>
       <div
-        className="w-full max-w-lg r-md border border-line bg-panel p-5 shadow-theme"
+        className="max-h-full w-full max-w-lg overflow-y-auto r-md border border-line bg-panel p-5 shadow-theme"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3">
@@ -1028,6 +1080,15 @@ function BotModelDialog({
               {game.playStyles?.[bot.name]?.reason ?? 'Nothing has got to them yet.'}
             </div>
           </div>
+        </div>
+        <div className="mt-3 rounded-xl border border-line px-3.5 py-1.5">
+          {[...game.seats]
+            .sort((a, b) => Number(b.isHuman) - Number(a.isHuman))
+            // You always, the others only when there is something to say.
+            .filter((s) => s.name !== bot.name && (s.isHuman || game.relations?.[bot.name]?.[s.name]))
+            .map((s) => (
+              <RelationRow key={s.name} game={game} from={bot.name} toward={s.name} />
+            ))}
         </div>
         <SpendRow label="Spent this game" usage={bot.tokenUsage} />
         <ModelSwitcher
@@ -1079,7 +1140,7 @@ function GameInfoDialog({
     return '';
   };
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-5 backdrop-blur-md" onClick={onClose}>
       <div
         className="w-full max-w-lg r-md border border-line bg-panel p-5 shadow-theme"
         onClick={(e) => e.stopPropagation()}
@@ -1414,17 +1475,9 @@ function MobileTable({
                           Acting
                         </div>
                       )}
-                      {seat.isHuman ? (
-                        pill
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => onBotClick(seat.name)}
-                          className="block text-left"
-                        >
-                          {pill}
-                        </button>
-                      )}
+                      <button type="button" onClick={() => onBotClick(seat.name)} className="block text-left">
+                        {pill}
+                      </button>
                     </div>
                   );
                 })}
@@ -1984,14 +2037,11 @@ function PokerTable({
                       blind={seat.name === sbName ? 'SB' : seat.name === bbName ? 'BB' : undefined}
                     />
                   );
-                  // bots open the seat dialog (model + spend); the human seat is inert
-                  return seat.isHuman ? (
-                    pill
-                  ) : (
+                  return (
                     <button
                       type="button"
                       onClick={() => onBotClick(seat.name)}
-                      title={`${seat.name} — model & cost`}
+                      title={seat.isHuman ? 'What they think of you' : `${seat.name}: mood, relations, model`}
                       className="block text-left"
                     >
                       {pill}
@@ -2406,6 +2456,13 @@ function Rail({
           )}
           <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4.5 pb-3">
             {feed.map((m, i) => {
+              if (FEELING_TYPES.includes(m.messageType)) {
+                return (
+                  <div key={m.id} className="row-in border-l-2 border-gold py-0.5 pl-2.5 text-[12px] leading-snug text-gold-pale">
+                    {typeof m.msg === 'string' ? m.msg : ''}
+                  </div>
+                );
+              }
               if (EVENT_TYPES.includes(m.messageType)) {
                 const isResult = m.messageType === 'HAND_RESULT';
                 const isHandMark = typeof m.msg === 'string' && m.msg.startsWith('Hand #');

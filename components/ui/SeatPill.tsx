@@ -1,5 +1,5 @@
 import type { PlayStyle } from '@/lib/game/play-style';
-import PlayStyleFace from './PlayStyleFace';
+import { PlayStyleFace } from './Faces';
 import Avatar, { type AvatarProps } from './Avatar';
 
 export interface SeatPillProps {
@@ -66,7 +66,7 @@ export default function SeatPill({
         </div>
       </div>
       {playStyle && (
-        <span className={`absolute -bottom-1.5 -right-1.5 ${dimmed ? 'opacity-50' : ''}`}>
+        <span key={playStyle} className={`mood-pop absolute -bottom-1.5 -right-1.5 ${dimmed ? 'opacity-50' : ''}`}>
           <PlayStyleFace style={playStyle} />
         </span>
       )}

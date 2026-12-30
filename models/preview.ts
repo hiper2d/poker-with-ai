@@ -1,3 +1,5 @@
+import type { StartingRelation } from '@/lib/game/relations';
+
 export interface GamePreviewInput {
   theme: string;
   humanPlayerName: string;
@@ -18,6 +20,8 @@ export interface CharacterPreview {
   /** How they play as the game begins, and why (lib/game/play-style.ts). */
   playStyle?: string;
   playStyleReason?: string;
+  /** Whom they already like or dislike (lib/game/relations.ts). */
+  relations?: StartingRelation[];
   modelId: string; // dealt from the deck, editable in the preview UI later
 }
 

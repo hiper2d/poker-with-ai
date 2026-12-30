@@ -20,13 +20,13 @@ What gets built, in which order. The design and Alex's reasons are in `docs/rede
 - [x] Five play styles, moved by big pots, wearing off (`lib/game/play-style.ts`)
 - [x] A face on each seat, the reason in the events and in the seat dialog, the style in the bot's turn
 - [x] Story generation picks the first style with a reason the player can read. It is screened with the cast.
-- [ ] What the human says can move a style, judged at once, at most one step per bot and hand. `playStyles` is
-      written by the game lane only: the chat lane needs its own small transaction, like `updateBot`.
-- [ ] What bots say, judged once at the end of a hand
-- [ ] Relations: hates, dislikes, neutral, likes, close friend. From every bot to every other player.
-- [ ] Relations in the seat dialog, changes in the events, relations in the bot's turn
-- [ ] What a relation does in play: goes after, goes easy on, believes
-- [ ] The judge has a stand-in for local play, and every call goes through the spending check
+- [x] What the human says moves styles and relations, judged at once. What bots say is judged once, when the next hand is dealt.
+      The judge answers "warmer, colder or nothing" instead of picking one of the five relations: a single message rarely
+      shows a whole relation, and "neutral" would have pulled everything to the middle. It is still one step.
+- [x] Relations, their first ones from the story, moved by painful pots and by who sends whom home
+- [x] Relations in the seat dialog, your own seat shows what they think of you, changes stand in the talk
+- [x] What a relation does in play: goes after, goes easy on, believes (in the bot's turn)
+- [x] A stand-in judge for local play (`lib/local/fake-judge.ts`), and every call goes through the spending check
 - [ ] Two or three strangers play it, then the design step on a computer and a phone
 
 ## Next: the game itself
@@ -85,3 +85,7 @@ What was dull or unclear when I played it (with stand-in models, so this says no
 - [ ] A new table on each game master model: five different characters, not all of them starting the same way, and the
       reasons read well when you tap a seat
 - [ ] Do the play styles show? A reckless bot should raise far more than a scared one.
+- [ ] The judge of table talk (`lib/ai/judge.ts`): insult, praise, frighten and calm a bot, and say something harmless. The first four should
+      move a face, the last should not. The limit for "sure" is 0.6 for both judges (`SURE` in `lib/game/talk.ts`): too eager or too shy?
+- [ ] Do relations show? Somebody who hates you should call and raise you more, a close friend should not bluff you.
+- [ ] The relations the story picks: two to four, with reasons that give nothing secret away

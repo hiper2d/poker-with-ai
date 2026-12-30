@@ -542,6 +542,18 @@ html {
 }
 .row-in { animation: rowIn 0.3s ease both; }
 
+/* a seat's face when its mood changed */
+@keyframes moodPop {
+  0% { transform: scale(0.4); }
+  35% { transform: scale(2.1); }
+  70% { transform: scale(2.1); }
+  100% { transform: scale(1); }
+}
+.mood-pop { animation: moodPop 1.4s ease both; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) {
+  .mood-pop { animation: none; }
+}
+
 @keyframes potPulse {
   0%, 100% { transform: scale(1); }
   40% { transform: scale(1.12); }

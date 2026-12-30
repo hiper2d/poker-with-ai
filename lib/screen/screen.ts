@@ -392,7 +392,7 @@ export async function screenArtStyle(input: {
  */
 export async function screenCast(input: {
   scene: string;
-  characters: { name: string; story: string; visualDescription?: string; playStyleReason?: string }[];
+  characters: { name: string; story: string; visualDescription?: string; playStyleReason?: string; relations?: { reason: string }[] }[];
   userEmail: string;
   apiKeys: ScreenApiKeys;
   tier: UserTier;
@@ -404,6 +404,7 @@ export async function screenCast(input: {
         `Character ${c.name.trim()}`,
         `Backstory: ${c.story.trim()}`,
         ...(c.playStyleReason?.trim() ? [`Mood: ${c.playStyleReason.trim()}`] : []),
+        ...(c.relations ?? []).filter((r) => r.reason).map((r) => `Feelings: ${r.reason}`),
         ...(c.visualDescription?.trim() ? [`Appearance: ${c.visualDescription.trim()}`] : []),
       ].join('\n'),
     ),

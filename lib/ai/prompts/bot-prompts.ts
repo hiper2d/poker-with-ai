@@ -4,6 +4,7 @@ import { BET_FORMAT } from '@/lib/ai/bot-turn';
 import type { LegalActions } from '@/lib/engine/betting';
 import type { HandState } from '@/lib/engine/types';
 import { styleInstruction, styleOf } from '@/lib/game/play-style';
+import { relationInstructions } from '@/lib/game/relations';
 import type { Bot, Game } from '@/models/game';
 
 /**
@@ -53,6 +54,12 @@ const styleLine = (bot: Bot): string => {
   return persona ? `Remember how you play: ${persona.label}.` : 'Play your own game.';
 };
 
+/** How the bot feels right now: its play style, then the people it isn't neutral about. */
+function moodBlock(game: Game, bot: Bot): string {
+  const people = relationInstructions(game, bot.name);
+  return `${styleInstruction(styleOf(game, bot.name))}${people ? `\n\n## The people\n${people}\nYour cards and the price still count.` : ''}`;
+}
+
 /** The end of a betting turn: the table as it is now, the options, and how to answer. */
 export function buildMoveTail(game: Game, hand: HandState, bot: Bot, legal: LegalActions): string {
   const me = hand.players.find((p) => p.name === bot.name)!;
@@ -70,7 +77,9 @@ ${legal.actions.join(', ')}${legal.callAmount ? `; ${legal.callAmount} to call` 
     raise ? `; ${raise} to between ${legal.minRaiseTo} and ${legal.maxRaiseTo}` : ''
   }
 
-${styleLine(bot)} ${styleInstruction(styleOf(game, bot.name))} ${BET_FORMAT}`;
+${styleLine(bot)} ${moodBlock(game, bot)}
+
+${BET_FORMAT}`;
 }
 
 /** The end of a turn that is only talk. 'GM' authors facts (a hand result): react, don't answer. */
@@ -83,7 +92,7 @@ export function buildReplyTail(game: Game, bot: Bot, cause: { author: string; te
   return `## Your turn to talk
 ${tableState(game, game.hand?.complete ? null : game.hand)}
 
-${styleInstruction(styleOf(game, bot.name))}
+${moodBlock(game, bot)}
 
 ${prompt} Don't give away your cards unless it serves you. ${format}`;
 }

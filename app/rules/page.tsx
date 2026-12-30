@@ -135,6 +135,12 @@ export default function RulesPage() {
             directly, or nudge the table to talk among themselves.
           </li>
           <li>
+            <span className="text-cream">Words count.</span> What you say can make a rival bolder or more
+            careful, and can win you a friend or an enemy. The face on a seat shows how somebody plays right now. Tap a seat
+            to see why and whom they like, or your own to see what they think of you. One message moves them one step at
+            most, and only once in a hand.
+          </li>
+          <li>
             <span className="text-cream">Conversation is budgeted.</span> Bot replies are capped
             per hand and per game so a chatty table can&rsquo;t burn without limit: {' '}
             {chatBudget.free.perHand}/hand and {chatBudget.free.perGame}/game on Free,{' '}

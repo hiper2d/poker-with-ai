@@ -5,6 +5,9 @@ import type { ApiKeyMap } from '@/config/models';
 import { gameAction, type ActionContext } from '@/lib/actions/game-action';
 import { screenHumanInput } from '@/lib/screen/screen';
 import { styleChanges } from '@/lib/game/play-style';
+import { relationChanges } from '@/lib/game/relations';
+import { applyFeelings, type FeelingChanges, type Feelings } from '@/lib/game/feelings';
+import { hearWords } from '@/lib/ai/judge';
 import { addMessageToGame, fetchMessages, writeMessages, type NewMessage } from '@/lib/actions/messages';
 import { decideBotAction, speak, tidyMemory, type BotLog } from '@/lib/ai/bot-player';
 import { memoryStep } from '@/lib/ai/context/memory';
@@ -167,6 +170,8 @@ export interface ChatResult {
   chatError: GameErrorState | null;
   /** Set when the content screen rejected the player's message: nothing was saved. */
   rejected?: { reason: string | null; message: string };
+  /** What the player's words did to the bots, when they were judged. */
+  feelings?: Feelings;
 }
 
 const actorsOf = (queue: ChatEvent[]): string[] => queue.map((e) => e.actor);
@@ -296,13 +301,18 @@ export const sendChatMessage = gameAction(
       handNumber: game.handNumber,
     });
 
-    const messages = await fetchMessages(game.id);
+    let messages = await fetchMessages(game.id);
+    // Words count even when nobody has breath left to answer. Runs beside the routing call.
+    const said = messages.findLastIndex((m) => m.messageType === 'HUMAN_PLAYER_MESSAGE');
+    const hearing = hearWords(game, messages.slice(said, said + 1), messages.slice(0, said), apiKeys);
     const budget = chatBudget(game, messages);
     if (budget.remaining === 0) {
+      const feelings = (await hearing) ?? undefined;
+      messages = await fetchMessages(game.id);
       // Out of chat budget: the message still lands (bots read it as context on their
       // next turn), the table just doesn't answer. The UI explains the silence.
       ctx.logger.info('chat budget exhausted — no responders queued', { budget });
-      return { messages, queue: actorsOf(game.chatQueue), progressed: false, chatError: null };
+      return { messages, queue: actorsOf(game.chatQueue), progressed: false, chatError: null, feelings };
     }
 
     const cause: RoutingCause = { kind: 'human', author: game.humanPlayerName, text: trimmed };
@@ -311,20 +321,24 @@ export const sendChatMessage = gameAction(
         min: Math.min(GAME_CONFIG.chatRouterMinBots, budget.remaining),
         max: Math.min(GAME_CONFIG.chatRouterMaxBots, budget.remaining),
       }, 'router');
+      const feelings = (await hearing) ?? undefined;
       return {
         messages: await fetchMessages(game.id),
         queue: actorsOf(queue),
         progressed: true,
         chatError: null,
+        feelings,
       };
     } catch (error) {
       // The player's message is already saved — only the routing failed, so Retry replays
       // the routing alone rather than posting the message a second time.
       if (!isAiCallError(error)) throw error;
+      const feelings = (await hearing) ?? undefined;
       return {
         messages: await fetchMessages(game.id),
         queue: actorsOf(game.chatQueue),
         progressed: false,
+        feelings,
         chatError: await ctx.recordFailure('chat', aiFailure(error, 'sendChatMessage', game.chatQueue.length > 0)),
       };
     }
@@ -453,7 +467,16 @@ export const nextHand = gameAction(
   async (ctx: ActionContext): Promise<PlayResult> => {
     const game = ctx.game;
     readAt.set(game, stepOf(game));
-    if (nextState(game) === GAME_STATES.BETTING) await startNextHand(game);
+    if (nextState(game) === GAME_STATES.BETTING) {
+      // What the bots said in this hand and about its result is judged once, now that it is all said.
+      const messages = await fetchMessages(game.id);
+      const talk = messages.filter((m) => m.handNumber === game.handNumber && ['TABLE_TALK', 'BOT_ANSWER'].includes(m.messageType));
+      if (talk.length) {
+        const before = messages.filter((m) => m.handNumber < game.handNumber || m.messageType === 'HUMAN_PLAYER_MESSAGE');
+        await hearWords(game, talk, before, await getApiKeysForUser(game.createdBy));
+      }
+      await startNextHand(game);
+    }
     // Otherwise it is over: leave the game untouched — the pump ends it on its next tick.
     return {
       game: sanitizeGame(game),
@@ -875,15 +898,10 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
     .filter((s) => !winnerSet.has(s.name))
     .map((s) => `${s.name} shows (${s.cards.join(' ')})`);
   const resultText = `${lines.join('; ')}.${shows.length ? ` ${shows.join('; ')}.` : ''}${busted}`;
-  const styles = styleChanges(game, hand, result);
-  game.playStyles = {
-    ...game.playStyles,
-    ...Object.fromEntries(styles.map(({ name, style, since, reason }) => [name, { style, since, reason }])),
-  };
-  await saveGame(game, [
-    fromGm(game, 'HAND_RESULT', resultText),
-    ...styles.map((change) => fromGm(game, 'PLAY_STYLE', change.text)),
-  ]);
+  await saveGame(game, [fromGm(game, 'HAND_RESULT', resultText)], (now) => ({
+    styles: styleChanges(now, hand, result),
+    relations: relationChanges(now, hand, result),
+  }));
 
   // The result is a chat trigger of its own: the winning bot gloats, the hardest-hit bot
   // vents (a bot that just busted still gets its parting words). No Pit Boss call — who
@@ -941,8 +959,11 @@ function chatVisible(messages: GameMessage[]): GameMessage[] {
  * It saves only onto the step the game was read at. Two tabs run the same pump, and a late one
  * must not put an old hand back on the table. What the step says is written in the same
  * transaction, so the log is always in the order things happened.
+ *
+ * Play styles and relations are never written from the copy, because the chat lane moves them, too:
+ * `feel` works out the changes from what is stored, and the copy gets what is stored afterwards.
  */
-async function saveGame(game: Game, says: NewMessage[]): Promise<void> {
+async function saveGame(game: Game, says: NewMessage[], feel?: (now: Game) => FeelingChanges): Promise<void> {
   const {
     // Notes, models and costs of a bot are written one bot at a time (lib/game/bot-memory.ts).
     bots: _bots,
@@ -962,14 +983,20 @@ async function saveGame(game: Game, says: NewMessage[]): Promise<void> {
     totalImagesCost: _totalImagesCost,
     gameMasterTokenUsage: _gameMasterTokenUsage,
     images: _images,
+    playStyles: _playStyles,
+    relations: _relations,
     ...owned
   } = game as Game & { expireAt?: unknown };
   const ref = db.collection(COLLECTIONS.games).doc(game.id);
-  await db.runTransaction(async (tx) => {
+  const feelings = await db.runTransaction(async (tx): Promise<Feelings> => {
     const stored = (await tx.get(ref)).data() as Game | undefined;
     if (!stored || stepOf(stored) !== readAt.get(game)) throw new StaleStepError('Another request moved the game on');
-    const { messageCounter } = writeMessages(tx, ref, stored, says);
-    tx.update(ref, { ...(stripUndefined(owned) as { [k: string]: unknown }), messageCounter });
+    const now: Game = { ...game, playStyles: stored.playStyles, relations: stored.relations };
+    const moved = feel && applyFeelings(now, feel(now));
+    const { messageCounter } = writeMessages(tx, ref, stored, [...says, ...(moved?.says ?? [])]);
+    tx.update(ref, { ...(stripUndefined(owned) as { [k: string]: unknown }), ...moved?.fields, messageCounter });
+    return moved?.fields ?? { playStyles: stored.playStyles, relations: stored.relations };
   });
+  Object.assign(game, feelings);
   readAt.set(game, stepOf(game));
 }

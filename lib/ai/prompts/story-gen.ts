@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PERSONAS } from '@/config/personas';
 import { PLAY_STYLES } from '@/lib/game/play-style';
+import { RELATIONS } from '@/lib/game/relations';
 
 export const StoryGenSchema = z.object({
   scene: z
@@ -19,6 +20,15 @@ export const StoryGenSchema = z.object({
       playStyleReason: z
         .string()
         .describe('Why, in one short sentence in the third person that the whole table may read'),
+      relations: z
+        .array(
+          z.object({
+            toward: z.string().describe('The exact name of another player'),
+            relation: z.string().describe('hates, dislikes, likes or close friend'),
+            reason: z.string().describe('Why, in one short sentence in the third person that the whole table may read'),
+          }),
+        )
+        .describe('Up to two people this character already has feelings about. Empty for most characters'),
     }),
   ),
 });
@@ -39,6 +49,7 @@ ${personaList}
 - Write stories in the second person ("You are...") — they are private briefings for each character.
 - Give every character a visualDescription: what a portrait painter needs and nothing else — face, hair, build, clothing, one signature item. No name, no backstory, no poker persona. Keep everyone clothed and adult.
 - Give every character a playStyle for the start of the night (${PLAY_STYLES.join(', ')}) and a playStyleReason that follows from their story, like "Vex just sold his boat to be here." Mix them: at most half the table is steady. The human player reads the reason, so keep secrets out of it.
+- Some of them know each other. Give the table two to four relations in all (${RELATIONS.filter((r) => r !== 'neutral').join(', ')}), each with a reason from their stories, like "Mara still owes Vex for the boat." They need not be mutual. At most one is about the human player, and it is never hates or close friend. The player reads these reasons, too.
 - The visualDescription must be an ORIGINAL look in the spirit of the setting. For a character from a film, a TV show or a game, never describe the actor who played them or their famous screen costume and trademark features — image models refuse to draw a real person's likeness.`;
 }
 

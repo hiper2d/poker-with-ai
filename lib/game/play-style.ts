@@ -18,6 +18,8 @@ export interface PlayStyleState {
   since: number;
   /** Why: a whole sentence. The player reads it on the seat. */
   reason?: string;
+  /** The last hand in which words moved it (lib/game/talk.ts allows one step per hand). */
+  talk?: number;
 }
 
 export interface StyleChange extends PlayStyleState {
@@ -67,7 +69,7 @@ export const styleOf = (game: Pick<Game, 'playStyles'>, name: string): PlayStyle
 
 export const styleInstruction = (style: PlayStyle): string => PLAY[style];
 
-const step = (style: PlayStyle, by: number): PlayStyle =>
+export const stepStyle = (style: PlayStyle, by: number): PlayStyle =>
   PLAY_STYLES[Math.min(Math.max(PLAY_STYLES.indexOf(style) + by, 0), PLAY_STYLES.length - 1)];
 
 /** What a settled hand does to the bots who are still in. At most one step for each. */
@@ -91,16 +93,16 @@ export function styleChanges(
     let next = style;
     let reason = '';
     if (big && delta < 0) {
-      next = step(style, HOT_PERSONAS.includes(bot.personaId) ? 1 : -1);
+      next = stepStyle(style, HOT_PERSONAS.includes(bot.personaId) ? 1 : -1);
       reason = `lost ${Math.abs(delta).toLocaleString('en-US')}`;
     } else if (big) {
       // Winning makes nobody reckless, and it doesn't calm a reckless player either.
-      next = style === 'reckless' ? style : step(style, style === 'bold' ? 0 : 1);
+      next = style === 'reckless' ? style : stepStyle(style, style === 'bold' ? 0 : 1);
       reason = `came out ${delta.toLocaleString('en-US')} ahead`;
     } else if (style !== 'steady') {
       const extreme = style === 'scared' || style === 'reckless';
       if (game.handNumber - since >= (extreme ? RULES.extremeHands : RULES.mildHands)) {
-        next = step(style, PLAY_STYLES.indexOf(style) > 2 ? -1 : 1);
+        next = stepStyle(style, PLAY_STYLES.indexOf(style) > 2 ? -1 : 1);
         reason = 'calmed down';
       }
     }

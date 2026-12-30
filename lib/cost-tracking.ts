@@ -37,7 +37,7 @@ const to6dp = (n: number): number => parseFloat((Number(n) || 0).toFixed(6));
 const REQUEST_STATS_TTL_MS = 180 * 24 * 60 * 60 * 1000; // 180 days
 
 interface StatContext {
-  actor: 'bot' | 'gm' | 'screen' | 'image';
+  actor: 'bot' | 'gm' | 'screen' | 'judge' | 'image';
   botName?: string;
   /** For calls outside the model catalog (the content-screen judges), which carry their own key name. */
   apiKeyName?: string;
@@ -225,20 +225,22 @@ export async function recordGmUsage(
 }
 
 /**
- * Record a content-screen judge call (lib/screen). It joins the game's running cost like any
- * GM call, under its own actor so the stats can tell the two apart.
+ * Record a call to a decision model: the content screen (lib/screen) or the judge of table talk
+ * (lib/ai/judge.ts). It joins the game's running cost like any GM call, under its own actor so
+ * the stats can tell them apart.
  */
 export async function recordScreenUsage(
   game: Game,
   model: string,
   apiKeyName: string,
   usage: TokenUsage,
+  actor: 'screen' | 'judge' = 'screen',
 ): Promise<void> {
   const costUsd = to6dp(usage.costUSD);
   await commitUsageAtomically(
     game,
     model,
-    { actor: 'screen', apiKeyName },
+    { actor, apiKeyName },
     usage,
     (fresh) => ({ totalGameCost: to6dp((fresh.totalGameCost ?? 0) + costUsd) }),
     (inMemory, committed) => {

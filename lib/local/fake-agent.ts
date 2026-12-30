@@ -78,6 +78,12 @@ function fakeStory(prompt: string) {
       visualDescription: 'A tired face, a good coat, one silver ring.',
       playStyle: PLAY_STYLES[(i + 1) % PLAY_STYLES.length],
       playStyleReason: `${names[i] ?? 'This guest'} had a long day before sitting down.`,
+      relations:
+        i === 1
+          ? [{ toward: names[0], relation: 'dislikes', reason: `${names[0]} never paid ${names[1]} back for the boat.` }]
+          : i === 0
+            ? [{ toward: human, relation: 'likes', reason: `${human} once lent ${names[0]} a coat.` }]
+            : [],
     })),
   };
 }

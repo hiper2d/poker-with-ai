@@ -53,13 +53,22 @@ Everything is ordered by how often it changes, because providers cache an exact 
 - A bot is written with `updateBot` (`lib/game/bot-memory.ts`), one bot in one transaction.
   `saveGame` never writes `bots`: both lanes work on them at the same time.
 
-## Play styles
+## Play styles and relations
 
-`lib/game/play-style.ts` (pure). Every bot is scared, cautious, steady, bold or reckless, in
-`game.playStyles`. Story generation picks the first one with a reason. A settled hand moves it at most one step: a big loss makes hot personas bolder and
-careful ones more scared, a big win makes bold, and both ends wear off. The change is saved with the
-result and written in the log as `PLAY_STYLE`, so players and bots read why. The style goes in the tail of
-a bot's request, never in the system prompt. Chat doesn't move it yet (`docs/PLAN.md`).
+- **Play style** (`lib/game/play-style.ts`, pure): scared, cautious, steady, bold or reckless, in `game.playStyles`. A big loss
+  makes hot personas bolder and careful ones more scared, a big win makes bold, and both ends wear off.
+- **Relations** (`lib/game/relations.ts`, pure): hates, dislikes, neutral, likes, close friend, from every bot to every other
+  player, in `game.relations`. A pot that cost a third of the stack is held against its winner, though it never makes
+  hate. Who sends somebody home pleases that player's enemies and angers their friends. Relations don't wear off.
+- Story generation picks the first ones, each with a reason the player can read.
+- **Words** move both (`lib/game/talk.ts` for the rules, `lib/ai/judge.ts` for the call). A decision model says which way somebody's
+  words push each listener: Jev, or OpenAI Decisions when Jev has no key or fails. Code makes one step of it, once per bot
+  and once per pair in a hand. The player's message is judged at once, beside the routing call. What the bots said is judged
+  once, when the next hand is dealt, so that it includes what they say about the result. Without a judge words
+  change nothing: it never stops a lane.
+- Both lanes move them, so they change only in a transaction, from what is stored (`lib/game/feelings.ts`), together with their
+  lines in the log (`PLAY_STYLE`, `RELATION`). `saveGame` never writes them from its own copy.
+- They go in the tail of a bot's request, never in the system prompt.
 
 ## Turn shape
 

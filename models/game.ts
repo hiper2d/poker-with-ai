@@ -1,5 +1,6 @@
 import type { HandState } from '@/lib/engine/types';
 import type { PlayStyleState } from '@/lib/game/play-style';
+import type { RelationState } from '@/lib/game/relations';
 
 export const GAME_STATES = {
   WELCOME: 'WELCOME',
@@ -107,6 +108,7 @@ export type MessageType =
   | 'HAND_RESULT'
   | 'BOARD' // engine-written: the cards a street brought
   | 'PLAY_STYLE' // engine-written: a bot's play style moved, and why (lib/game/play-style.ts)
+  | 'RELATION' // engine-written: what a bot thinks of somebody moved, and why (lib/game/relations.ts)
   | 'COMPACTION' // "X files away what the table has shown" — memory events in the feed
   | 'GM_ROUTER_SELECTION' // hidden: router reasoning
   | 'SYSTEM_ERROR';
@@ -204,8 +206,10 @@ export interface Game {
   chatQueue: ChatEvent[];
   messageCounter: number;
   handHistory: HandRecord[];
-  /** By bot name; a bot without an entry is steady. Written by the game lane only. */
+  /** By bot name; a bot without an entry is steady. Changed only in a transaction (lib/game/feelings.ts). */
   playStyles?: Record<string, PlayStyleState>;
+  /** By bot name, then by the other player's name; no entry is neutral. Changed like playStyles. */
+  relations?: Record<string, Record<string, RelationState>>;
   gameMasterAiType: string;
   /** GM-model usage (dealer narration + Pit Boss routing), accumulated by cost tracking. */
   gameMasterTokenUsage?: TokenUsageTotals;
