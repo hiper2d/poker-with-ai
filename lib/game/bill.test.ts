@@ -38,6 +38,7 @@ describe('who is on the bill', () => {
     const game = { ...table({}, ['bo@x.test']), paidBy: { [HOST]: 2, 'rita@x.test': 1 } };
     expect(billFor(game, 'rita@x.test')).toEqual({ pays: ['Alex', 'Rita'], covered: ['Bo'], mine: 1 });
     expect(billFor({ createdBy: HOST, seats: [seat('Alex', HOST)] }, HOST)).toBeUndefined();
+    expect([HOST, 'bo@x.test'].map((who) => billFor({ ...table(), totalGameCost: 3 }, who)!.mine)).toEqual([3, 0]);
   });
 });
 

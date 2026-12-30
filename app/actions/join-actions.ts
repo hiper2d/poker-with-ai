@@ -112,12 +112,13 @@ export interface TableNow {
   mark: string;
 }
 
-/** The table as this player sees it, when it differs from what they have seen. For `watchTable`. */
-export async function tableNow(gameId: string, seen: string): Promise<TableNow | null> {
+/** The table as this player sees it, when it differs from what they have seen; 'gone' when the host has deleted it. For `watchTable`. */
+export async function tableNow(gameId: string, seen: string): Promise<TableNow | 'gone' | null> {
   const email = (await auth())?.user?.email;
   if (!INVITES_OPEN || !email) return null;
   const stored = (await db.collection(COLLECTIONS.games).doc(gameId).get()).data() as Game | undefined;
-  if (!stored || !belongsTo(stored, email)) return null;
+  if (!stored) return 'gone';
+  if (!belongsTo(stored, email)) return null;
   const game = viewGame(stored, email);
   const mark = createHash('sha256').update(JSON.stringify([game, stored.messageCounter])).digest('base64url');
   return mark === seen ? null : { game, messages: await fetchMessages(gameId), mark };

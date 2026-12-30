@@ -7,8 +7,8 @@ import { tableNow, type TableNow } from '@/app/actions/join-actions';
 
 const ASK_MS = 1000;
 
-/** `onChange` gets the player's own view. It returns false when it can't take it now, and gets it again. */
-export function watchTable(gameId: string, onChange: (now: TableNow) => boolean): () => void {
+/** `onChange` gets the player's own view. It returns false when it can't take it now, and gets it again. `onGone`: the table was deleted. */
+export function watchTable(gameId: string, onChange: (now: TableNow) => boolean, onGone: () => void): () => void {
   let stopped = false;
   let seen = '';
   let timer: ReturnType<typeof setTimeout>;
@@ -16,9 +16,10 @@ export function watchTable(gameId: string, onChange: (now: TableNow) => boolean)
     try {
       const now = await tableNow(gameId, seen);
       if (stopped) return;
+      if (now === 'gone') return onGone();
       if (now && onChange(now)) seen = now.mark;
     } catch {
-      // The connection comes back, or the table is gone: the next question tells.
+      // The connection comes back, or it doesn't: the next question tells.
     }
     if (!stopped) timer = setTimeout(ask, ASK_MS);
   };

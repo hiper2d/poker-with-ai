@@ -226,6 +226,8 @@ export default function GameRoom({
   shared?: boolean;
 }) {
   const [game, setGame] = useState(initialGame);
+  /** The host deleted the table while this page was open. */
+  const [gone, setGone] = useState(false);
   // The host's page drives the bots. A guest's page only plays its own seat and follows.
   const hosting = !!initialGame.createdBy;
   const canInvite = shared && hosting;
@@ -503,7 +505,7 @@ export default function GameRoom({
       setChatTick((t) => t + 1);
       setPumpTick((t) => t + 1);
       return true;
-    });
+    }, () => setGone(true));
   }, [shared, present]);
 
   /**
@@ -578,6 +580,18 @@ export default function GameRoom({
   // Dialogs are shared between the desktop and mobile shells.
   const dialogs = (
     <>
+      {gone && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-5 backdrop-blur-md">
+          <div role="alertdialog" aria-label="This table is closed" className="r-md w-full max-w-sm border border-line bg-panel p-5 shadow-theme">
+            <h2 className="font-serif text-2xl leading-tight text-cream">This table is closed</h2>
+            <p className="mt-2 text-[14px] leading-relaxed text-sage">The host has deleted it, so the game ends here.</p>
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <Link href="/games/new" className="btn-gold inline-flex min-h-[46px] items-center px-5 text-[13px]">Host a table</Link>
+              <Link href="/games" className="btn-moss inline-flex min-h-[46px] items-center px-5 text-[13px]">Your tables</Link>
+            </div>
+          </div>
+        </div>
+      )}
       {inviting && <InviteDialog gameId={game.id} onClose={() => setInviting(false)} />}
       {eventOpen && lastEvent && typeof lastEvent.msg === 'string' && (
         <div

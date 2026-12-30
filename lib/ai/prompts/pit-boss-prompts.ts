@@ -8,9 +8,10 @@ import { formatActivity } from '@/lib/game/chat-router';
 import type { Game, GameMessage, RoutingCause } from '@/models/game';
 
 export function buildPitBossSystemPrompt(game: Game, activity: BotActivity[]): string {
+  const people = game.seats.filter((s) => s.isHuman).map((s) => s.name);
   const table = game.seats
     .map((s) => {
-      const who = s.isHuman ? ' — the human player' : '';
+      const who = s.isHuman ? (people.length > 1 ? ' — a human player' : ' — the human player') : '';
       return s.status === 'eliminated'
         ? `- ${s.name}: eliminated in hand #${s.eliminatedInHand}${who}`
         : `- ${s.name}: ${s.stack.toLocaleString()} chips${who}`;
@@ -30,7 +31,7 @@ ${formatActivity(activity)}
 
 ## Rules
 1. Pick names ONLY from the candidate list given in the request. Never invent a name.
-2. Never pick ${game.humanPlayerName} — that player speaks for themselves.
+2. Never pick ${people.length > 1 ? `${people.join(' or ')} — they speak for themselves.` : `${game.humanPlayerName} — that player speaks for themselves.`}
 3. Never pick an eliminated player.
 4. Prefer players who were addressed by name or asked a question.
 5. Prefer players with a stake in what was just said — someone who just won or lost a big pot to the speaker, or whose play was called out.

@@ -1,5 +1,5 @@
 // Two people at one local table (POKER_LOCAL=1): the host opens it and invites, Rita takes a character's seat.
-//   node scripts/join-local.mjs http://localhost:3214 [width height] [away|gone]
+//   node scripts/join-local.mjs http://localhost:3214 [width height] [away|gone|short]
 //   away: Rita never acts, for 75 seconds.  gone: the host deals and leaves, and Rita's page takes over after 30 seconds
 import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -95,7 +95,7 @@ try {
     await p.goto(base + path);
   }
   const turns = { host: 0, rita: 0, hands: 0 };
-  for (const end = Date.now() + ({ away: 75_000, gone: 6_000 }[manner] ?? 15_000); Date.now() < end; await p.wait(250)) {
+  for (const end = Date.now() + ({ away: 75_000, gone: 6_000, short: 2_000 }[manner] ?? 15_000); Date.now() < end; await p.wait(250)) {
     if (await press('^(check|call)')) turns.host++;
     if (await press('^deal next hand$')) turns.hands++;
     if (manner === 'away') {

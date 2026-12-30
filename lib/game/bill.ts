@@ -79,7 +79,7 @@ export function shareOut(costUsd: number, purses: Purse[], markup: number): Shar
 }
 
 /** The bill as the people at the table see it: names, never accounts. Nothing at a table with one person. */
-export function billFor(game: Billed & Pick<Game, 'paidBy'>, email: string): Game['bill'] {
+export function billFor(game: Billed & Pick<Game, 'paidBy' | 'totalGameCost'>, email: string): Game['bill'] {
   if (!isShared(game)) return undefined;
   const nameOf = (account: string) => game.seats.find((s) => s.isHuman && (s.player ?? game.createdBy) === account)?.name ?? '';
   const all = onTheBill(game);
@@ -87,6 +87,7 @@ export function billFor(game: Billed & Pick<Game, 'paidBy'>, email: string): Gam
   return {
     pays: all.filter((a) => !broke(a)).map(nameOf),
     covered: all.filter(broke).map(nameOf),
-    mine: game.paidBy?.[email] ?? 0,
+    // Until the first shared call the host has paid for everything.
+    mine: game.paidBy ? (game.paidBy[email] ?? 0) : email === game.createdBy ? (game.totalGameCost ?? 0) : 0,
   };
 }
