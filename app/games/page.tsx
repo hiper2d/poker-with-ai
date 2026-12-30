@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { auth } from '@/auth';
 import { listGames } from '@/app/actions/game-actions';
 import DeleteGameButton from '@/components/DeleteGameButton';
+import { chipsOf } from '@/lib/game/result-view';
 import { sceneUrlOf } from '@/lib/images/view';
 
 export default async function GamesPage() {
@@ -56,7 +57,7 @@ export default async function GamesPage() {
                     {game.createdBy && <DeleteGameButton gameId={game.id} theme={game.theme} />}
                   </div>
                   <div className="mt-1 truncate text-xs text-sage">
-                    with {game.bots.map((b) => b.name).join(', ')}
+                    with {game.seats.filter((s) => !s.isHuman).map((s) => s.name).join(', ')}
                   </div>
                   <div className="mt-0.5 truncate text-xs text-sage-dim">{game.scene}</div>
                 </div>
@@ -74,7 +75,7 @@ export default async function GamesPage() {
                   <div>
                     <div className="text-[9px] uppercase tracking-[0.2em] text-olive">Your chips</div>
                     <div className="text-[15px] tabular-nums text-parchment">
-                      {(game.seats.find((s) => s.isHuman)?.stack ?? 0).toLocaleString('en-US')}
+                      {chipsOf(game, game.humanPlayerName).toLocaleString('en-US')}
                     </div>
                   </div>
                 </div>

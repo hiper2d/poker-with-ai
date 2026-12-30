@@ -1,6 +1,7 @@
 import { auth } from '@/auth';
-import { COLLECTIONS, db } from '@/lib/firebase/server';
+import { COLLECTIONS, db, stripUndefined } from '@/lib/firebase/server';
 import { Logger, logger } from '@/lib/logging/logger';
+import { withAway } from '@/lib/game/clock';
 import { mayDrive } from '@/lib/game/driver';
 import { belongsTo, isHost, seatOf, viewGame } from '@/lib/game/players';
 import { ERROR_FIELD } from '@/lib/game/retry';
@@ -103,9 +104,14 @@ export function gameAction<TArgs extends unknown[], TResult>(
       throw new ActionError(`Expected ${options.expectState.join('|')}, got ${game.status}`, 'STALE');
     }
 
-    // The host is back.
+    // The host is back, and gets the long clock again.
     if (options.drives && game.driver && isHost(game, email)) {
-      await ref.update({ driver: null });
+      const host = seatOf(game, email)?.name ?? '';
+      game.seats = await db.runTransaction(async (tx) => {
+        const seats = withAway(((await tx.get(ref)).data() as Game).seats, host, false);
+        tx.update(ref, { driver: null, seats: stripUndefined(seats) });
+        return seats;
+      });
       game.driver = null;
     }
 

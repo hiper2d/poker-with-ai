@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HandRecord } from '@/models/game';
-import { finalPlace, lastStand, ordinal, resultView, runOut, sentHomeBy } from './result-view';
+import { chipsOf, finalPlace, lastStand, ordinal, resultView, runOut, sentHomeBy } from './result-view';
 import { gameWith } from './test-fixtures';
 
 const record = (over: Partial<HandRecord>): HandRecord => ({
@@ -88,5 +88,13 @@ describe('runOut', () => {
     expect(runOut(5, hand(5))).toEqual([]);
     expect(runOut(3, hand(4, false))).toEqual([]);
     expect(runOut(3, hand(3, true, 2))).toEqual([]);
+  });
+});
+
+describe('the chips in front of a player', () => {
+  it('go down with every bet, and the seat has the truth again when the hand is paid out', () => {
+    const hand = { players: [{ name: 'Paul', startingStack: 10000, totalCommitted: 1800 }] } as never;
+    expect(chipsOf(gameWith({ status: 'BETTING', hand }), 'Paul')).toBe(8200);
+    expect(chipsOf(gameWith({ status: 'HAND_RESULTS', hand }), 'Paul')).toBe(10000);
   });
 });

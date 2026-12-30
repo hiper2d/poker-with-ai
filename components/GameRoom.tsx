@@ -30,11 +30,12 @@ import ShownHand from '@/components/ui/ShownHand';
 import { GAME_CONFIG } from '@/config/game';
 import { findModelConfig } from '@/config/models';
 import { imagesInFlight, portraitOf, sceneUrlOf } from '@/lib/images/view';
+import { legalActions } from '@/lib/engine';
 import type { ActionType, HandState } from '@/lib/engine/types';
 import { eventFeed, isBigMoment, withSuits, type FeedItem } from '@/lib/game/event-feed';
 import { isWordsShowing, STYLE_MEANS, styleOf } from '@/lib/game/play-style';
 import { feels, RELATION_MEANS, relationOf } from '@/lib/game/relations';
-import { cardText, finalPlace, isSettled, lastStand, ordinal, resultView, runOut, type ResultView } from '@/lib/game/result-view';
+import { cardText, chipsOf, finalPlace, isSettled, lastStand, ordinal, resultView, runOut, type ResultView } from '@/lib/game/result-view';
 import { chatBudget, liveBots } from '@/lib/game/chat-router';
 import { getModelPickerOptions, type ModelPickerOption } from '@/lib/model-access';
 import type { Game, GameErrorState, Lane, GameMessage, TokenUsageTotals } from '@/models/game';
@@ -80,12 +81,6 @@ interface OpenHand {
 function openHands(game: Game): Map<string, OpenHand> | null {
   const live = game.hand?.complete && !isSettled(game) ? game.hand.players.filter((p) => !p.folded && p.holeCards) : [];
   return live.length > 1 ? new Map(live.map((p) => [p.name, { cards: p.holeCards! }])) : null;
-}
-
-/** What a player has left. Once the hand is settled the seats hold the truth, the pot included. */
-function chipsOf(game: Game, name: string): number {
-  const player = isSettled(game) ? undefined : game.hand?.players.find((p) => p.name === name);
-  return player ? player.startingStack - player.totalCommitted : (game.seats.find((s) => s.name === name)?.stack ?? 0);
 }
 
 function avatarColor(game: Game, name: string): string {
@@ -208,7 +203,8 @@ function humanLegal(hand: HandState, name: string): HumanLegal | null {
   const maxRaiseTo = me.streetCommitted + myStack;
   return {
     callAmount,
-    canRaise: maxRaiseTo > hand.currentBet,
+    // On your turn the engine decides: no raise when nobody is left to call it.
+    canRaise: hand.toAct === name ? legalActions(hand).actions.some((a) => a === 'bet' || a === 'raise') : maxRaiseTo > hand.currentBet,
     minRaiseTo: Math.min(hand.currentBet + hand.minRaise, maxRaiseTo),
     maxRaiseTo,
     pot: hand.players.reduce((sum, p) => sum + p.totalCommitted, 0),
@@ -286,7 +282,8 @@ export default function GameRoom({
   gameRef.current = game;
 
   /** Put a step on the table. When everybody is all in, the rest of the board comes card by card. */
-  const present = useCallback(async (next: Game, log: GameMessage[]) => {
+  const showingRef = useRef<Promise<void>>(Promise.resolve());
+  const show = useCallback(async (next: Game, log: GameMessage[]) => {
     const before = gameRef.current.hand?.handNumber === next.handNumber ? gameRef.current.hand.board.length : 0;
     for (const cards of runOut(before, next.hand)) {
       setGame({ ...next, hand: { ...next.hand!, board: next.hand!.board.slice(0, cards) } });
@@ -295,6 +292,11 @@ export default function GameRoom({
     setGame(next);
     setMessages(log);
   }, []);
+  /** One after the other: news from the others must not show the result while the board still runs out. */
+  const present = useCallback(
+    (next: Game, log: GameMessage[]) => (showingRef.current = showingRef.current.then(() => show(next, log))),
+    [show],
+  );
 
   // Portraits are drawn beside the game (lib/images): poll until the draw lands, merging only
   // what the image pipeline owns so a poll never rolls back the hand in progress. A game still
@@ -620,8 +622,8 @@ export default function GameRoom({
           </div>
         </div>
       )}
-      {botDialog === game.humanPlayerName && <OwnSeatDialog game={game} onClose={() => setBotDialog(null)} />}
-      {botDialog && botDialog !== game.humanPlayerName && (
+      {botDialog && !game.bots.some((b) => b.name === botDialog) && <PersonDialog game={game} name={botDialog} onClose={() => setBotDialog(null)} />}
+      {botDialog && game.bots.some((b) => b.name === botDialog) && (
         <BotModelDialog
           game={game}
           botName={botDialog}
@@ -760,7 +762,7 @@ export default function GameRoom({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* top bar — a single line on phones: "Hand" and the blinds give way first,
             then the theme name and the thinking notice truncate */}
-        <div className="flex flex-none items-center gap-2.5 border-b border-line px-3 py-2 sm:flex-wrap sm:gap-4 sm:px-6 sm:py-3">
+        <div className="flex flex-none items-center gap-2.5 border-b border-line px-3 py-2 sm:gap-4 sm:px-6 sm:py-3">
           <button
             type="button"
             onClick={() => setGameDialog(true)}
@@ -1171,15 +1173,16 @@ function RelationRow({ game, from, toward }: { game: Game; from: string; toward:
   );
 }
 
-/** Your own seat: what everybody at the table thinks of you. */
-function OwnSeatDialog({ game, onClose }: { game: Game; onClose: () => void }) {
+/** A person's seat, your own or another's: what the characters think of them. */
+function PersonDialog({ game, name, onClose }: { game: Game; name: string; onClose: () => void }) {
+  const own = name === game.humanPlayerName;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-5 backdrop-blur-md" onClick={onClose}>
       <div className="max-h-full w-full max-w-lg overflow-y-auto r-md border border-line bg-panel p-5 shadow-theme" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <div className="font-serif text-xl leading-tight text-cream">What they think of you</div>
-            <div className="text-[12px] text-sage">What you say and do at the table changes it.</div>
+            <div className="font-serif text-xl leading-tight text-cream">What they think of {own ? 'you' : name}</div>
+            <div className="text-[12px] text-sage">{own ? 'What you say and do at the table changes it.' : `${name} is a person, not one of the characters.`}</div>
           </div>
           <button
             onClick={onClose}
@@ -1191,9 +1194,15 @@ function OwnSeatDialog({ game, onClose }: { game: Game; onClose: () => void }) {
         </div>
         <div className="mt-3">
           {game.bots.map((b) => (
-            <RelationRow key={b.name} game={game} from={b.name} toward={game.humanPlayerName} />
+            <RelationRow key={b.name} game={game} from={b.name} toward={name} />
           ))}
         </div>
+        {own && game.bill && (
+          <div className="mt-3 border-t border-line pt-3 text-[13px] text-sage">
+            What this table has cost you so far: <span className="tabular-nums text-gold-pale">{fmtUsd(game.bill.mine)}</span>
+            <BillLines bill={game.bill} me={name} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1299,6 +1308,8 @@ function GameInfoDialog({
   const gmModel = findModelConfig(game.gameMasterAiType);
   const hosting = !!game.createdBy;
   const botsCost = game.bots.reduce((sum, b) => sum + (b.tokenUsage?.costUsd ?? 0), 0);
+  // Pictures, checks of what was typed, and characters whose place a friend has taken.
+  const otherCost = (game.totalGameCost ?? 0) - botsCost - (game.gameMasterTokenUsage?.costUsd ?? 0);
   const hand = game.hand;
   const pot = potOf(game);
   const { smallBlind, bigBlind } =
@@ -1402,6 +1413,7 @@ function GameInfoDialog({
             {hosting && (
               <div className="text-[11px] tabular-nums text-sage">
                 characters {fmtUsd(botsCost)} · pit boss {fmtUsd(game.gameMasterTokenUsage?.costUsd ?? 0)}
+                {otherCost > 0.00005 && ` · other ${fmtUsd(otherCost)}`}
               </div>
             )}
           </div>
@@ -1426,12 +1438,12 @@ function GameInfoDialog({
 }
 
 /** Who pays for a table with several people. */
-function BillLines({ bill, me, hosting }: { bill: NonNullable<Game['bill']>; me: string; hosting: boolean }) {
+function BillLines({ bill, me, hosting = false }: { bill: NonNullable<Game['bill']>; me: string; hosting?: boolean }) {
   const list = (names: string[]) => names.map((n) => (n === me ? 'you' : n)).join(', ').replace(/, ([^,]*)$/, ' and $1');
   const { pays, covered } = bill;
   return (
     <p className="mt-2 px-1 text-[13px] leading-snug text-sage">
-      {pays.length > 1 ? `Shared equally by ${list(pays)}.` : pays.length === 1 ? `Paid by ${list(pays)} at the moment.` : 'Nobody here can pay at the moment.'}
+      {pays.length > 1 ? `Shared equally by ${list(pays)}${hosting ? ' since a friend sat down' : ''}.` : pays.length === 1 ? `Paid by ${list(pays)} at the moment.` : 'Nobody here can pay at the moment.'}
       {covered.length > 0 && pays.length > 0 && ` Nothing left: ${list(covered)}. The others cover it.`}
       {hosting && ` Your share so far: ${fmtUsd(bill.mine)}.`}
     </p>
@@ -1723,7 +1735,7 @@ function MobileTable({
                       avatarColor={avatarColor(game, seat.name)}
                       portrait={portraitOf(game, seat.name)}
                       isHuman={seat.isHuman}
-                      playStyle={seat.isHuman || seat.status === 'eliminated' ? undefined : styleOf(game, seat.name)}
+                      playStyle={seat.isHuman || seat.isGuest || seat.status === 'eliminated' ? undefined : styleOf(game, seat.name)}
                       lastAction={isSettled(game) ? undefined : player?.allIn && !player.folded ? `all in ${player.totalCommitted.toLocaleString()}` : lastActionOf(seat.name)}
                       folded={player?.folded}
                       active={acting && !paused}
@@ -2016,7 +2028,8 @@ function ActionPanel({
   const [raiseTo, setRaiseTo] = useState(0);
   const [sizerOpen, setSizerOpen] = useState(false);
   useEffect(() => {
-    if (legal) setRaiseTo((r) => Math.min(Math.max(r, legal.minRaiseTo), legal.maxRaiseTo));
+    // Always from the smallest one: an amount left over from an earlier hand is a trap.
+    if (legal) setRaiseTo(legal.minRaiseTo);
     if (!myTurn) setSizerOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hand?.street, hand?.currentBet, myTurn]);
@@ -2083,7 +2096,7 @@ function ActionPanel({
 
       {game.status === 'HAND_RESULTS' ? (
         <Button variant="gold" size="lg" onClick={onNextHand} disabled={acting || !runsTable(game)} className="w-full uppercase tracking-[0.08em]">
-          {!runsTable(game) ? 'The host deals next' : acting ? 'Dealing…' : 'Deal next hand'}
+          {!runsTable(game) ? <DealsNext game={game} /> : acting ? 'Dealing…' : 'Deal next hand'}
         </Button>
       ) : legal && !me.folded ? (
         <div className={rail ? 'flex flex-col gap-2' : 'flex gap-2'}>
@@ -2111,7 +2124,7 @@ function ActionPanel({
               className="w-full uppercase tracking-[0.08em]"
             >
               {sizerOpen
-                ? `${hand.currentBet === 0 ? 'Bet' : 'Raise'} ${raiseTo.toLocaleString()}`
+                ? raiseTo >= legal.maxRaiseTo ? 'All in' : `${hand.currentBet === 0 ? 'Bet' : 'Raise'} ${raiseTo.toLocaleString()}`
                 : `${hand.currentBet === 0 ? 'Bet' : 'Raise'}…`}
             </Button>
           )}
@@ -2310,7 +2323,7 @@ function PokerTable({
                       avatarColor={avatarColor(game, seat.name)}
                       portrait={portraitOf(game, seat.name)}
                       isHuman={seat.isHuman}
-                      playStyle={seat.isHuman || seat.status === 'eliminated' ? undefined : styleOf(game, seat.name)}
+                      playStyle={seat.isHuman || seat.isGuest || seat.status === 'eliminated' ? undefined : styleOf(game, seat.name)}
                       tag={model?.displayName}
                       lastAction={isSettled(game) ? undefined : player?.allIn && !player.folded ? `all in ${player.totalCommitted.toLocaleString()}` : lastActionOf(seat.name)}
                       folded={player?.folded}
@@ -2324,7 +2337,7 @@ function PokerTable({
                     <button
                       type="button"
                       onClick={() => onBotClick(seat.name)}
-                      title={seat.isHuman ? 'What they think of you' : `${seat.name}: mood, relations, model`}
+                      title={seat.isHuman ? 'What they think of you' : seat.isGuest ? `What they think of ${seat.name}` : `${seat.name}: mood, relations, model`}
                       className="block text-left"
                     >
                       {pill}
@@ -2409,7 +2422,8 @@ function HeroBar({
   const [sizerOpen, setSizerOpen] = useState(false);
 
   useEffect(() => {
-    if (legal) setRaiseTo((r) => Math.min(Math.max(r, legal.minRaiseTo), legal.maxRaiseTo));
+    // Always from the smallest one: an amount left over from an earlier hand is a trap.
+    if (legal) setRaiseTo(legal.minRaiseTo);
     if (!myTurn) setSizerOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hand?.street, hand?.currentBet, myTurn]);
@@ -2486,7 +2500,7 @@ function HeroBar({
             disabled={acting || !runsTable(game)}
             className="uppercase tracking-[0.08em]"
           >
-            {!runsTable(game) ? 'The host deals next' : acting ? 'Dealing…' : 'Deal next hand'}
+            {!runsTable(game) ? <DealsNext game={game} /> : acting ? 'Dealing…' : 'Deal next hand'}
           </Button>
         )}
         {/* Always visible while a hand runs — disabled until it's your turn, so the game
@@ -2529,7 +2543,7 @@ function HeroBar({
                 className="uppercase tracking-[0.08em]"
               >
                 {sizerOpen
-                  ? `${hand.currentBet === 0 ? 'Bet' : 'Raise'} ${raiseTo.toLocaleString()}`
+                  ? raiseTo >= legal.maxRaiseTo ? 'All in' : `${hand.currentBet === 0 ? 'Bet' : 'Raise'} ${raiseTo.toLocaleString()}`
                   : `${hand.currentBet === 0 ? 'Bet' : 'Raise'}…`}
               </Button>
             )}
@@ -2546,7 +2560,13 @@ function HeroBar({
 }
 
 /** Over the seat whose turn it is. */
-function ActingBadge({ paused, ends }: { paused: boolean; /** The clock of a person others wait for. */ ends: number | null }) {
+/** A guest's button between hands: whom everybody waits for, and when this page may deal instead. */
+function DealsNext({ game }: { game: Game }) {
+  const left = useSecondsLeft(overdueAt(game));
+  return <>{left === null || left > 45 ? 'The host deals next' : left > 0 ? `You can deal in ${left}` : 'One moment...'}</>;
+}
+
+function useSecondsLeft(ends: number | null): number | null {
   const [left, setLeft] = useState<number | null>(null);
   useEffect(() => {
     if (ends === null) return;
@@ -2556,6 +2576,11 @@ function ActingBadge({ paused, ends }: { paused: boolean; /** The clock of a per
       setLeft(null);
     };
   }, [ends]);
+  return left;
+}
+
+function ActingBadge({ paused, ends }: { paused: boolean; /** The clock of a person others wait for. */ ends: number | null }) {
+  const left = useSecondsLeft(ends);
   return (
     <div
       className={`absolute -top-[13px] left-1/2 z-[2] -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[8px] uppercase tracking-[0.22em] ${

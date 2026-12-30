@@ -51,8 +51,13 @@ A guest on free play needs the device check, like somebody who opens a free tabl
    [x] The clock for a person who doesn't act: 60 seconds, then 8 until they act again (`lib/game/clock.ts`)
    [x] A guest takes over when the host is gone (`node scripts/join-local.mjs <url> 1280 900 gone`)
 5. [x] The split bill
-6. [ ] What two people see of each other: talk, results, going out, the host leaving. Known: a seat taken after a showdown hides the character's open cards
-7. [ ] Two strangers at one table, on a computer and a phone
+6. [x] What two people see of each other: a person's seat says what the characters think of them and has no mood face, a guest sees when they
+   may deal instead of the host, a deleted table says so. Left as it is: a seat taken after a showdown hides the character's open cards
+7. [ ] Two strangers at one table, on a computer and a phone. First round 2026-12-30 (Tom hosts, Rita on a phone). Fixed: an all-in result
+   shown before the board had run out, "Raise" opening at the amount of an earlier hand, a raise offered when nobody could call it, the
+   host's short clock after coming back, a seat that opened nothing, costs that didn't add up. Open: Rita's first chat line never appeared
+   (not reproduced, perhaps the test tool), and nobody but me has looked at the pictures. A guest who has just sat down sees no "The host
+   deals next" until their first hand. Second round after the real listener
 
 ## Needed from Alex or Simona, before step 3 can go live
 

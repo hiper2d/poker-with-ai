@@ -26,6 +26,12 @@ export function runOut(before: number, hand: Pick<HandState, 'board' | 'complete
 /** The last hand is paid out and lies on the table: between two hands, and when the game is over. */
 export const isSettled = (game: Pick<Game, 'status'>): boolean => game.status === 'HAND_RESULTS' || game.status === 'GAME_OVER';
 
+/** What a player has left in front of them. During a hand the seat still holds the chips from before it. */
+export function chipsOf(game: Game, name: string): number {
+  const player = isSettled(game) ? undefined : game.hand?.players.find((p) => p.name === name);
+  return player ? player.startingStack - player.totalCommitted : (game.seats.find((s) => s.name === name)?.stack ?? 0);
+}
+
 /** The hand that was just settled, or null while one is being played. */
 export function resultView(game: Pick<Game, 'handHistory' | 'handNumber' | 'status' | 'humanPlayerName'>): ResultView | null {
   const record = game.handHistory[game.handHistory.length - 1];
