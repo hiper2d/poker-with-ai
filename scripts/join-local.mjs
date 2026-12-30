@@ -1,0 +1,78 @@
+// Two people at one local table (POKER_LOCAL=1): the host opens it and invites, Rita takes a character's seat.
+//   node scripts/join-local.mjs http://localhost:3214 [width height]
+import { mkdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const { open } = await import(pathToFileURL(`${process.cwd()}/browser.mjs`));
+const [base = 'http://localhost:3214', width = '1280', height = '900'] = process.argv.slice(2);
+mkdirSync('shots', { recursive: true });
+const p = await open(`${base}/games/new`, Number(width), Number(height));
+const button = (text) => `[...document.querySelectorAll('button')].find((b) => !b.disabled && b.offsetParent && new RegExp(${JSON.stringify(text)}, 'i').test((b.innerText.trim() || b.title || b.ariaLabel || '')))`;
+const press = (text) => p.eval(`(() => { const b = ${button(text)}; b?.click(); return !!b })()`);
+const until = async (js, ms = 20_000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await p.wait(100)) if (await p.eval(js)) return true;
+  await p.shot('shots/join-stuck.png');
+  throw new Error(`waited in vain for ${js}`);
+};
+const fill = async (sel, text) => { await p.click(sel); await p.type(text); };
+const be = (name) => p.eval(`document.cookie = 'local-player=${name}; path=/${name ? '' : '; max-age=0'}'`);
+const table = () => p.eval('document.body.innerText');
+
+try {
+  await be('');
+  await p.goto(`${base}/games/new`);
+  await until(`!!${button('^\\d+$')}`);
+  await p.wait(800); // hydration
+  await fill('input[placeholder^="Dune"]', 'A riverboat casino, 1890');
+  await fill('input[placeholder^="Paul"]', 'Alex');
+  await press('^3$');
+  await press('Deal the characters');
+  await until(`!!${button('open the table|take your seat|start|sit down')}`);
+  await press('open the table|take your seat|start|sit down');
+  await until(`location.pathname.startsWith('/games/') && !location.pathname.endsWith('/new')`);
+  const path = await p.eval('location.pathname');
+  await p.wait(1500);
+  if (Number(width) < 1024) { await press('menu'); await p.wait(300); }
+  await press('^invite');
+  await until(`!!document.querySelector('[aria-label="Invite link"]')?.value`);
+  await p.shot(`shots/join-${width}-invite.png`);
+  const link = await p.eval(`document.querySelector('[aria-label="Invite link"]').value`);
+  await press('^close$');
+
+  await be('Rita');
+  await p.goto(link.replace(/key=.*/, 'key=wrong'));
+  console.log('wrong key:', (await table()).match(/This invite[^\n]*/)?.[0]);
+  await p.goto(link);
+  await p.wait(800);
+  await fill('#join-name', 'Rita');
+  await p.shot(`shots/join-${width}-page.png`);
+  await press('^sit down for');
+  await until(`!!document.querySelector('[role=alert]')?.innerText || !location.pathname.endsWith('/join')`);
+  console.log('during a hand:', await p.eval(`document.querySelector('form [role=alert]')?.innerText ?? 'sat down'`));
+
+  await be('');
+  await p.goto(base + path);
+  for (const end = Date.now() + 30_000; Date.now() < end && !(await p.eval(`!!${button('^(deal|watch the) next hand$')}`)); await p.wait(150)) await press('^fold');
+
+  await be('Rita');
+  await p.goto(link);
+  await p.wait(800);
+  await fill('#join-name', 'Rita');
+  await press('^sit down for');
+  await until(`!location.pathname.endsWith('/join')`);
+  await p.wait(1500);
+  await p.shot(`shots/join-${width}-guest.png`);
+  await p.goto(base + path); // the join page itself knew the key
+  await p.wait(500);
+  const html = await p.eval('document.documentElement.outerHTML');
+  console.log({ guestSeesHostEmail: /player@local/.test(html), guestSeesInvite: html.includes(new URL(link).searchParams.get('key')), sitsDownLine: /Rita sits down/.test(html) });
+  await p.goto(`${base}/games`);
+  console.log('in her list:', await p.eval(`!!document.querySelector('a[href="${path}"]')`));
+  await be('');
+  await p.goto(base + path);
+  await p.wait(1000);
+  await p.shot(`shots/join-${width}-host.png`);
+} finally {
+  await be('');
+  await p.close();
+}

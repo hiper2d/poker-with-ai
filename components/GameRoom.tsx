@@ -20,6 +20,7 @@ import { ensurePortraits, getGame } from '@/app/actions/game-actions';
 import ModelSelect from '@/components/ModelSelect';
 import { Avatar, Button, CapsLabel, ChatBubble, Pill, PlayingCard, SeatPill, TableFelt } from '@/components/ui';
 import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
+import InviteDialog from '@/components/InviteDialog';
 import ShownHand from '@/components/ui/ShownHand';
 import { GAME_CONFIG } from '@/config/game';
 import { findModelConfig } from '@/config/models';
@@ -209,9 +210,12 @@ function humanLegal(hand: HandState, name: string): HumanLegal | null {
 export default function GameRoom({
   game: initialGame,
   messages: initialMessages,
+  canInvite = false,
 }: {
   game: Game;
   messages: GameMessage[];
+  /** The host's page, when invites are open. */
+  canInvite?: boolean;
 }) {
   const [game, setGame] = useState(initialGame);
   const [messages, setMessages] = useState(initialMessages);
@@ -241,6 +245,7 @@ export default function GameRoom({
   const mode = useViewMode();
   const [talkOpen, setTalkOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const talkSeenRef = useRef(
     initialMessages.filter((m) => TALK_TYPES.includes(m.messageType)).length,
   );
@@ -517,6 +522,7 @@ export default function GameRoom({
   // Dialogs are shared between the desktop and mobile shells.
   const dialogs = (
     <>
+      {inviting && <InviteDialog gameId={game.id} onClose={() => setInviting(false)} />}
       {eventOpen && lastEvent && typeof lastEvent.msg === 'string' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-5 backdrop-blur-md"
@@ -663,7 +669,13 @@ export default function GameRoom({
             )}
           </div>
         )}
-        {menuOpen && <MenuSheet game={game} onClose={() => setMenuOpen(false)} />}
+        {menuOpen && (
+          <MenuSheet
+            game={game}
+            onClose={() => setMenuOpen(false)}
+            onInvite={canInvite ? () => { setMenuOpen(false); setInviting(true); } : undefined}
+          />
+        )}
         {dialogs}
       </div>
     );
@@ -714,6 +726,11 @@ export default function GameRoom({
                   ? 'hand complete'
                   : 'dealing…'}
             </span>
+          )}
+          {canInvite && game.status !== 'GAME_OVER' && (
+            <Pill className="flex-none" onClick={() => setInviting(true)}>
+              Invite
+            </Pill>
           )}
           <Pill
             selected={railOpen}
@@ -1769,7 +1786,7 @@ function MobileTopBar({
 }
 
 /** In-game menu sheet: the nav links, theme picker, and tier badge live here on phones. */
-function MenuSheet({ game, onClose }: { game: Game; onClose: () => void }) {
+function MenuSheet({ game, onClose, onInvite }: { game: Game; onClose: () => void; onInvite?: () => void }) {
   const theme = useTheme();
   const links: [string, string][] = [
     ['Tables', '/games'],
@@ -1790,6 +1807,11 @@ function MenuSheet({ game, onClose }: { game: Game; onClose: () => void }) {
             {game.createdWithTier}
           </span>
         </div>
+        {onInvite && (
+          <button type="button" onClick={onInvite} className="flex min-h-12 flex-none items-center border-b border-line px-1 text-left font-serif text-[19px] text-gold-pale">
+            Invite a friend
+          </button>
+        )}
         {links.map(([label, href], i) => (
           <Link
             key={href}
