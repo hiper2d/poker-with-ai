@@ -61,12 +61,16 @@ export interface HandState {
   acted: string[];
   /** True once betting is finished (showdown or uncontested) — settle next. */
   complete: boolean;
+  /** Who posted. No small blind when the seat it belongs to is empty. Missing in hands dealt before 2026-12-30. */
+  posted?: { small?: string; big: string };
   smallBlind: number;
   bigBlind: number;
 }
 
 export interface HandResult {
   winners: { name: string; amountWon: number; hand?: string; shownCards?: Card[] }[];
+  /** The end of a bet that nobody called. It goes back and is not in anybody's winnings. */
+  returned?: { name: string; amount: number };
   /** Everybody who had to show, with what they had. Absent when nobody called. */
   showdown?: { name: string; cards: Card[]; hand: string }[];
   /** Stack deltas to apply to seats. */

@@ -82,6 +82,8 @@ export interface HandRecord {
   /** compact engine-written line, e.g. "Vex raised pre, c-bet flop, Duchess folded river" */
   keyActions: string;
   eliminated: string[];
+  /** After a showdown: the end of a bet nobody called, which went back. */
+  returned?: { name: string; amount: number };
   /** Everyone who reached showdown and their cards — absent when the pot was folded to. */
   showdown?: { name: string; cards: string[]; hand?: string }[];
 }
@@ -199,6 +201,8 @@ export interface Game {
   seats: Seat[];
   bots: Bot[];
   buttonSeat: number;
+  /** Where the blinds were in the last hand, for the next one (lib/game/flow.ts). */
+  blindSeats?: { small: number; big: number };
   blindLevel: number;
   handNumber: number;
   hand: HandState | null; // engine-owned; null between hands

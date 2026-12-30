@@ -24,13 +24,17 @@ export interface LegalActions {
   maxRaiseTo: number;
 }
 
-/** Deal a new hand: post blinds, deal hole cards, set preflop action. */
+/**
+ * Deal a new hand: post blinds, deal hole cards, set preflop action. `deadSmallBlind`: the small blind's
+ * seat is empty, so the first player left of the button posts the big one (lib/game/flow.ts).
+ */
 export function startHand(
   seats: Seat[],
   buttonSeat: number,
   handNumber: number,
   smallBlind: number,
   bigBlind: number,
+  deadSmallBlind = false,
 ): HandState {
   const active = seatsInOrder(seats, buttonSeat).filter((s) => s.status === 'active');
   if (active.length < 2) throw new Error('Need at least 2 active players');
@@ -71,12 +75,14 @@ export function startHand(
   // seatsInOrder starts left of the button and ends with the button.
   // Heads-up: the button posts SB and acts first preflop.
   const headsUp = players.length === 2;
-  const sb = headsUp ? players[1] : players[0];
-  const bb = headsUp ? players[0] : players[1];
-  commit(sb, smallBlind);
+  const dead = deadSmallBlind && !headsUp;
+  const sb = headsUp ? players[1] : dead ? undefined : players[0];
+  const bb = headsUp || dead ? players[0] : players[1];
+  if (sb) commit(sb, smallBlind);
   commit(bb, bigBlind);
+  hand.posted = { ...(sb ? { small: sb.name } : {}), big: bb.name };
   hand.currentBet = bigBlind;
-  const firstIdx = headsUp ? 1 : 2 % players.length;
+  const firstIdx = headsUp || dead ? 1 : 2 % players.length;
   hand.toAct = nextEligibleFrom(hand, firstIdx);
   if (hand.toAct === null) endStreet(hand); // the blinds put everyone all-in: run the board out
   return hand;
@@ -209,6 +215,7 @@ export function settleHand(hand: HandState): HandResult {
         hand: evaluated.find((e) => e.name === name)?.description,
         shownCards: showdown ? (live.find((p) => p.name === name)?.holeCards ?? undefined) : undefined,
       })),
+    ...(uncalled ? { returned: uncalled } : {}),
     ...(showdown
       ? {
           showdown: live.map((p) => ({

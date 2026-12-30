@@ -70,6 +70,14 @@ Everything is ordered by how often it changes, because providers cache an exact 
   lines in the log (`PLAY_STYLE`, `RELATION`). `saveGame` never writes them from its own copy.
 - They go in the tail of a bot's request, never in the system prompt.
 
+## The end of a hand
+
+- `lib/game/result-view.ts` (pure) turns the last hand record into what stands where the pot was: who won, with what, who is out,
+  and what would surprise (chips that went back, blinds that go up). `/dev/table?show=result` (`out`, `won`) shows the hard cases.
+- When the betting is over and two or more are left, `sanitizeGame` sends their cards: they are face up. `present` in
+  `GameRoom.tsx` then lays the rest of the board street by street. Whoever folded stays hidden, always.
+- Blinds and button follow the dead button rule (`nextPositions` in `lib/game/flow.ts`).
+
 ## Turn shape
 
 Every call of a bot (bet, reply, introduction, notes) answers with one schema

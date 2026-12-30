@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Seat } from '@/models/game';
+import type { Card } from './types';
 import { applyAction, legalActions, livePlayers, settleHand, startHand } from './betting';
 import { freshDeck, shuffle } from './deck';
 import { findWinners } from './evaluate';
@@ -266,5 +267,21 @@ describe('all-ins', () => {
       for (const p of hand.players) expect(p.startingStack + stackDeltas[p.name]).toBeGreaterThanOrEqual(0);
       if (livePlayers(hand).length > 1) expect(hand.board).toHaveLength(5);
     }
+  });
+});
+
+describe('what a showdown is called', () => {
+  const named = (hands: string[][], board: string[]) =>
+    findWinners(hands.map((h, i) => ({ name: `P${i}`, holeCards: h as [Card, Card] })), board as Card[]).evaluated.map((e) => e.description);
+
+  it('names the kicker when it decides between two hands of the same name', () => {
+    expect(named([['5h', 'Ad'], ['5s', 'Qh']], ['5c', 'Kd', '9c', '2s', '3d'])).toEqual(["Pair, 5's (A kicker)", "Pair, 5's (K kicker)"]);
+    expect(named([['Ah', '2d'], ['Qh', '2h']], ['9s', '9d', '3s', '3c', '7h'])).toEqual(["Two Pair, 9's & 3's (A kicker)", "Two Pair, 9's & 3's (Q kicker)"]);
+  });
+
+  it('and leaves it out when it does not', () => {
+    expect(named([['5h', 'Ad'], ['Ks', 'Qh']], ['5c', 'Kd', '9c', '2s', '3d'])).toEqual(["Pair, 5's", "Pair, K's"]);
+    expect(named([['Ah', '2d'], ['Ac', '4h']], ['As', 'Kd', 'Qc', 'Jc', '9d'])).toEqual(["Pair, A's", "Pair, A's"]);
+    expect(named([['Kh', '2h']], ['5h', '9h', 'Jh', '3s', '4c'])).toEqual(['Flush, K High']);
   });
 });

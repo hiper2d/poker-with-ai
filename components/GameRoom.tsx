@@ -27,7 +27,7 @@ import { imagesInFlight, portraitOf, sceneUrlOf } from '@/lib/images/view';
 import type { ActionType, HandState } from '@/lib/engine/types';
 import { STYLE_MEANS, styleOf } from '@/lib/game/play-style';
 import { feels, RELATION_MEANS, relationOf } from '@/lib/game/relations';
-import { finalPlace, isSettled, ordinal, resultView, sentHomeBy, type ResultView } from '@/lib/game/result-view';
+import { finalPlace, isSettled, ordinal, resultView, runOut, sentHomeBy, type ResultView } from '@/lib/game/result-view';
 import { chatBudget, liveBots } from '@/lib/game/chat-router';
 import { getModelPickerOptions, type ModelPickerOption } from '@/lib/model-access';
 import type { Game, GameErrorState, Lane, GameMessage, TokenUsageTotals } from '@/models/game';
@@ -36,6 +36,10 @@ const AVATAR_COLORS = ['#5c8f7b', '#8d6a3f', '#a35f6d', '#4f6f8f', '#96608f', '#
 const PUMP_DELAY_MS = 600;
 /** Between steps of a hand the player is out of: nothing to decide, so nothing to wait for. */
 const WATCHING_DELAY_MS = 150;
+/** All in: how long each board stands before the next card, the look at the open hands first. */
+const RUN_OUT_MS: Record<number, number> = { 0: 1500, 3: 1500, 4: 1700, 5: 1300 };
+/** Watching to the end: time to read a result. */
+const AUTO_DEAL_MS = 3500;
 const BUBBLE_MS = 15_000;
 const TALK_TYPES = ['TABLE_TALK', 'BOT_ANSWER', 'BOT_INTRO'];
 /** Shown in the "last event" banner — the Pit Boss's picks are trace, not headline news. */
@@ -58,6 +62,18 @@ function potOf(game: Game): number {
   const settled = game.hand?.complete && game.handHistory.find((h) => h.handNumber === game.handNumber);
   if (settled) return settled.potSize;
   return game.hand?.players.reduce((sum, p) => sum + p.totalCommitted, 0) ?? 0;
+}
+
+interface OpenHand {
+  cards: string[];
+  hand?: string;
+  won?: boolean;
+}
+
+/** The hands lying open while the board runs out: all bets are in, the pot isn't paid yet. */
+function openHands(game: Game): Map<string, OpenHand> | null {
+  const live = game.hand?.complete && !isSettled(game) ? game.hand.players.filter((p) => !p.folded && p.holeCards) : [];
+  return live.length > 1 ? new Map(live.map((p) => [p.name, { cards: p.holeCards! }])) : null;
 }
 
 /** What a player has left. Once the hand is settled the seats hold the truth, the pot included. */
@@ -249,6 +265,17 @@ export default function GameRoom({
   const bubbleTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   gameRef.current = game;
 
+  /** Put a step on the table. When everybody is all in, the rest of the board comes card by card. */
+  const present = useCallback(async (next: Game, log: GameMessage[]) => {
+    const before = gameRef.current.hand?.handNumber === next.handNumber ? gameRef.current.hand.board.length : 0;
+    for (const cards of runOut(before, next.hand)) {
+      setGame({ ...next, hand: { ...next.hand!, board: next.hand!.board.slice(0, cards) } });
+      await new Promise((r) => setTimeout(r, RUN_OUT_MS[cards] ?? 1500));
+    }
+    setGame(next);
+    setMessages(log);
+  }, []);
+
   // Portraits are drawn beside the game (lib/images): poll until the draw lands, merging only
   // what the image pipeline owns so a poll never rolls back the hand in progress. A game still
   // `pending` on arrival means createGame's after() never ran — ask the server to start it.
@@ -397,9 +424,8 @@ export default function GameRoom({
           const lingering = g.status === 'HAND_RESULTS' && g.seats.filter((s) => s.status === 'active').length > 1;
           if (isHumanTurn(g) || lingering || g.status === 'GAME_OVER') break;
           const res = await advanceGame(g.id);
-          setGame(res.game);
+          await present(res.game, res.messages);
           setChatQueue(res.game.chatQueue.map((e) => e.actor));
-          setMessages(res.messages);
           setGameError(res.gameError);
           // A bot's table talk drew replies — wake the chat pump to play them out.
           if (res.chatQueued) {
@@ -419,7 +445,7 @@ export default function GameRoom({
     return () => {
       pumpCancelledRef.current = true;
     };
-  }, [pumpTick]);
+  }, [pumpTick, present]);
 
   /**
    * Retry a stopped lane: clearing the error IS the retry. The server swaps it for a
@@ -444,8 +470,7 @@ export default function GameRoom({
     setError(null);
     try {
       const res = await humanAction(gameRef.current.id, type, amount);
-      setGame(res.game);
-      setMessages(res.messages);
+      await present(res.game, res.messages);
       setPumpTick((t) => t + 1);
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e));
@@ -470,6 +495,15 @@ export default function GameRoom({
       setActing(false);
     }
   }, []);
+
+  // Out, and watching the others to the end: the next hand comes by itself. It stops when the page closes.
+  const [autoDeal, setAutoDeal] = useState(false);
+  const autoDue = autoDeal && isOut(game) && game.status === 'HAND_RESULTS';
+  useEffect(() => {
+    if (!autoDue) return;
+    const timer = setTimeout(() => void onNextHand(), AUTO_DEAL_MS);
+    return () => clearTimeout(timer);
+  }, [autoDue, game.handNumber, onNextHand]);
 
   const myTurn = isHumanTurn(game);
   const banners = messages.filter((m) => BANNER_TYPES.includes(m.messageType));
@@ -566,7 +600,7 @@ export default function GameRoom({
       <div className="fixed inset-0 z-30 flex flex-col overflow-hidden bg-page">
         <MobileTopBar
           game={game}
-          lastEvent={lastEvent}
+          lastEvent={isSettled(game) ? undefined : lastEvent}
           stateOpen={gameDialog}
           talkOpen={talkOpen}
           unread={unread}
@@ -596,6 +630,8 @@ export default function GameRoom({
               acting={acting}
               onAction={onHumanAction}
               onNextHand={onNextHand}
+              autoDeal={autoDeal}
+              onAutoDeal={setAutoDeal}
               rail={false}
             />
             {talkOpen && (
@@ -617,6 +653,8 @@ export default function GameRoom({
                 acting={acting}
                 onAction={onHumanAction}
                 onNextHand={onNextHand}
+                autoDeal={autoDeal}
+                onAutoDeal={setAutoDeal}
                 rail
               />
             )}
@@ -762,7 +800,7 @@ export default function GameRoom({
 
         {dialogs}
 
-        <HeroBar game={game} myTurn={myTurn} acting={acting} onAction={onHumanAction} onNextHand={onNextHand} />
+        <HeroBar game={game} myTurn={myTurn} acting={acting} onAction={onHumanAction} onNextHand={onNextHand} autoDeal={autoDeal} onAutoDeal={setAutoDeal} />
       </div>
 
       <Rail
@@ -1294,15 +1332,28 @@ function HandOutcome({ result, size, compact = false }: { result: ResultView; si
           {result.out.join(' and ')} {result.out.length > 1 || result.out[0] === 'You' ? 'are' : 'is'} out
         </div>
       )}
+      {result.notes.map((note) => (
+        <div key={note} className="text-[11px] leading-snug text-sage">
+          {note}
+        </div>
+      ))}
     </div>
   );
 }
 
+interface EndProps {
+  acting: boolean;
+  /** The next hands come by themselves. */
+  autoDeal: boolean;
+  onNextHand: () => void;
+  onAutoDeal: (on: boolean) => void;
+}
+
 /**
  * The player's own end: won, or sent home. After going out they can leave or watch the others, one
- * hand at a time, because every hand costs model calls.
+ * hand at a time or to the end. It is their choice, because every hand costs model calls.
  */
-function EndPanel({ game, acting, onNextHand, className }: { game: Game; acting: boolean; onNextHand: () => void; className: string }) {
+function EndPanel({ game, acting, autoDeal, onNextHand, onAutoDeal, className }: { game: Game; className: string } & EndProps) {
   const place = finalPlace(game, game.humanPlayerName);
   const by = sentHomeBy(game, game.humanPlayerName);
   const champion = game.status === 'GAME_OVER' ? game.seats.find((s) => s.status === 'active') : undefined;
@@ -1318,9 +1369,14 @@ function EndPanel({ game, acting, onNextHand, className }: { game: Game; acting:
           : `${champion ? `You came in ${ordinal(place ?? game.seats.length)}. ` : ''}${by ? `${by} sent you home.` : ''}`}
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
-        {game.status === 'HAND_RESULTS' && (
+        {game.status === 'HAND_RESULTS' && !autoDeal && (
           <Button variant="moss" size="lg" onClick={onNextHand} disabled={acting}>
             {acting ? 'Dealing...' : 'Watch the next hand'}
+          </Button>
+        )}
+        {game.status !== 'GAME_OVER' && (
+          <Button variant="dark" size="lg" onClick={() => onAutoDeal(!autoDeal)}>
+            {autoDeal ? 'Stop after this hand' : 'Watch to the end'}
           </Button>
         )}
         <Link href="/games/new" className="btn-gold inline-flex min-h-[46px] items-center px-5 text-[13px]">
@@ -1449,9 +1505,7 @@ function MobileTable({
   const boardScale = Math.min(orientation === 'portrait' ? 0.84 : 0.8, Math.max(0.6, (box.tw - 40) / 320));
 
   const handPlayers = game.hand && !game.hand.complete ? game.hand.players : null;
-  const headsUp = handPlayers?.length === 2;
-  const sbName = handPlayers ? (headsUp ? handPlayers[1] : handPlayers[0]).name : null;
-  const bbName = handPlayers ? (headsUp ? handPlayers[0] : handPlayers[1]).name : null;
+  const { small: sbName, big: bbName } = (handPlayers && game.hand?.posted) || {};
   const lastActionOf = (name: string) => {
     const log = game.hand?.actionLog ?? [];
     for (let i = log.length - 1; i >= 0; i--) {
@@ -1463,10 +1517,10 @@ function MobileTable({
     return '';
   };
   const lastRecord = game.handHistory[game.handHistory.length - 1];
-  const showdownCards =
+  const showdownCards: Map<string, OpenHand> | null =
     isSettled(game) && lastRecord?.handNumber === game.handNumber
       ? new Map((lastRecord.showdown ?? []).map((s) => [s.name, { ...s, won: lastRecord.winners.some((w) => w.name === s.name) }]))
-      : null;
+      : openHands(game);
   // Shown hands hang under their seat: the middle of a phone's felt is full. The player's own cards are
   // at the bottom of the screen already, so only their worth is said.
   const shownPos = (i: number) => {
@@ -1546,7 +1600,7 @@ function MobileTable({
                       portrait={portraitOf(game, seat.name)}
                       isHuman={seat.isHuman}
                       playStyle={seat.isHuman || seat.status === 'eliminated' ? undefined : styleOf(game, seat.name)}
-                      lastAction={isSettled(game) ? undefined : lastActionOf(seat.name)}
+                      lastAction={isSettled(game) ? undefined : player?.allIn && !player.folded ? `all in ${player.totalCommitted.toLocaleString()}` : lastActionOf(seat.name)}
                       folded={player?.folded}
                       active={acting}
                       speaking={orientation === 'portrait' && !!bubbles[seat.name]}
@@ -1816,11 +1870,15 @@ function ActionPanel({
   acting,
   onAction,
   onNextHand,
+  autoDeal,
+  onAutoDeal,
   rail,
 }: {
   game: Game;
   myTurn: boolean;
   acting: boolean;
+  autoDeal: boolean;
+  onAutoDeal: (on: boolean) => void;
   onAction: (type: ActionType, amount?: number) => void;
   onNextHand: () => void;
   rail: boolean;
@@ -1840,7 +1898,7 @@ function ActionPanel({
     ? 'flex w-[168px] flex-none flex-col justify-center gap-3 overflow-y-auto border-l border-line py-2 pl-3.5 pr-3'
     : 'flex flex-none flex-col gap-2.5 border-t border-line px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2';
 
-  if (isOut(game)) return <EndPanel game={game} acting={acting} onNextHand={onNextHand} className={shell} />;
+  if (isOut(game)) return <EndPanel game={game} acting={acting} autoDeal={autoDeal} onNextHand={onNextHand} onAutoDeal={onAutoDeal} className={shell} />;
   if (!hand || !me) return <div className={rail ? 'w-[168px] flex-none border-l border-line' : 'h-3 flex-none'} />;
   const behind = chipsOf(game, me.name);
   const presets = legal
@@ -1979,7 +2037,7 @@ function PokerTable({
   // Shown hands lie right in front of their seat, clear of the middle, where the result is.
   const shownPos = (i: number) => {
     const { left, top } = seatPos(i);
-    return Math.abs(left - 50) < 35 ? { left, top: top + (50 - top) * 0.42 } : { left: left + (50 - left) * 0.46, top };
+    return Math.abs(left - 50) < 35 ? { left, top: top + (50 - top) * 0.42 } : { left: left + (50 - left) * 0.53, top: top - 5 };
   };
 
   // Detect bets (chips fly seat → stack) and street changes (stacks sweep → pot).
@@ -2030,19 +2088,15 @@ function PokerTable({
     return '';
   };
 
-  // Who posted the blinds: hand.players is in order starting left of the button, and
-  // heads-up the button posts the small blind (mirrors startHand in the engine).
   const handPlayers = game.hand && !game.hand.complete ? game.hand.players : null;
-  const headsUp = handPlayers?.length === 2;
-  const sbName = handPlayers ? (headsUp ? handPlayers[1] : handPlayers[0]).name : null;
-  const bbName = handPlayers ? (headsUp ? handPlayers[0] : handPlayers[1]).name : null;
+  const { small: sbName, big: bbName } = (handPlayers && game.hand?.posted) || {};
 
   // During the between-hands pause, everyone who reached showdown has their cards on the felt.
   const lastRecord = game.handHistory[game.handHistory.length - 1];
-  const showdownCards =
+  const showdownCards: Map<string, OpenHand> | null =
     isSettled(game) && lastRecord?.handNumber === game.handNumber
       ? new Map((lastRecord.showdown ?? []).map((s) => [s.name, { ...s, won: lastRecord.winners.some((w) => w.name === s.name) }]))
-      : null;
+      : openHands(game);
 
   return (
     <TableFelt
@@ -2131,7 +2185,7 @@ function PokerTable({
                       isHuman={seat.isHuman}
                       playStyle={seat.isHuman || seat.status === 'eliminated' ? undefined : styleOf(game, seat.name)}
                       tag={model?.displayName}
-                      lastAction={isSettled(game) ? undefined : lastActionOf(seat.name)}
+                      lastAction={isSettled(game) ? undefined : player?.allIn && !player.folded ? `all in ${player.totalCommitted.toLocaleString()}` : lastActionOf(seat.name)}
                       folded={player?.folded}
                       active={acting}
                       dimmed={seat.status === 'eliminated' || player?.folded}
@@ -2208,10 +2262,14 @@ function HeroBar({
   acting,
   onAction,
   onNextHand,
+  autoDeal,
+  onAutoDeal,
 }: {
   game: Game;
   myTurn: boolean;
   acting: boolean;
+  autoDeal: boolean;
+  onAutoDeal: (on: boolean) => void;
   onAction: (type: ActionType, amount?: number) => void;
   onNextHand: () => void;
 }) {
@@ -2228,7 +2286,7 @@ function HeroBar({
   }, [hand?.street, hand?.currentBet, myTurn]);
 
   if (isOut(game)) {
-    return <EndPanel game={game} acting={acting} onNextHand={onNextHand} className="mx-6 mb-5 mt-5 flex-none r-md shadow-theme border border-line bg-panel p-4" />;
+    return <EndPanel game={game} acting={acting} autoDeal={autoDeal} onNextHand={onNextHand} onAutoDeal={onAutoDeal} className="mx-6 mb-5 mt-5 flex-none r-md shadow-theme border border-line bg-panel p-4" />;
   }
   if (!hand || !me) return <div className="h-5 flex-none" />;
 

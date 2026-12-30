@@ -5,6 +5,6 @@ declare module 'pokersolver' {
     name: string;
     descr: string;
     rank: number;
-    cards: unknown[];
+    cards: { value: string; suit: string }[];
   }
 }

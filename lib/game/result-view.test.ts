@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HandRecord } from '@/models/game';
-import { finalPlace, ordinal, resultView, sentHomeBy } from './result-view';
+import { finalPlace, ordinal, resultView, runOut, sentHomeBy } from './result-view';
 import { gameWith } from './test-fixtures';
 
 const record = (over: Partial<HandRecord>): HandRecord => ({
@@ -13,7 +13,7 @@ describe('resultView', () => {
 
   it('says who won with what', () => {
     expect(view({ winners: [{ name: 'Vex', amountWon: 3400, hand: "Pair, A's" }], showdown: shown, eliminated: ['Paul'] })).toEqual({
-      title: 'Vex wins 3,400', line: "Pair, A's", out: ['You'],
+      title: 'Vex wins 3,400', line: "Pair, A's", out: ['You'], notes: [],
     });
     expect(view({ winners: [{ name: 'Paul', amountWon: 150 }] })).toMatchObject({ title: 'You win 150', line: 'Nobody called' });
   });
@@ -26,6 +26,13 @@ describe('resultView', () => {
   it('stays when the hand decided the game', () => {
     const handHistory = [record({ winners: [{ name: 'Vex', amountWon: 1 }] })];
     expect(resultView(gameWith({ status: 'GAME_OVER', handHistory }))?.title).toBe('Vex wins 1');
+  });
+
+  it('says what would surprise: chips that went back, blinds that go up', () => {
+    const over = { winners: [{ name: 'Vex', amountWon: 1 }], returned: { name: 'Paul', amount: 9_000 } };
+    expect(view(over)?.notes).toEqual(['9,000 nobody called went back to you']);
+    const eighth = gameWith({ handNumber: 8, handHistory: [record({ handNumber: 8, winners: over.winners })] });
+    expect(resultView(eighth)?.notes).toEqual(['Blinds go up to 100 / 200']);
   });
 
   it('is gone when the next hand is dealt', () => {
@@ -53,5 +60,24 @@ describe('the end of a game', () => {
   it('knows who did it', () => {
     expect(sentHomeBy(game, 'Paul')).toBe('Mara');
     expect(sentHomeBy(game, 'Mara')).toBeNull();
+  });
+});
+
+describe('runOut', () => {
+  const hand = (board: number, complete = true, folded = 0) => ({
+    board: Array(board).fill('2c'), complete,
+    players: [0, 1, 2].map((i) => ({ name: `P${i}`, holeCards: null, startingStack: 1, streetCommitted: 0, totalCommitted: 0, allIn: false, folded: i < folded })),
+  });
+
+  it('shows the cards still to come street by street, after a look at the hands', () => {
+    expect(runOut(0, hand(5))).toEqual([0, 3, 4, 5]);
+    expect(runOut(3, hand(5))).toEqual([3, 4, 5]);
+    expect(runOut(4, hand(5))).toEqual([4, 5]);
+  });
+
+  it('does nothing when no card comes or nobody has to show', () => {
+    expect(runOut(5, hand(5))).toEqual([]);
+    expect(runOut(3, hand(4, false))).toEqual([]);
+    expect(runOut(3, hand(3, true, 2))).toEqual([]);
   });
 });

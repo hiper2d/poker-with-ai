@@ -10,12 +10,12 @@ What gets built, in which order. The design and Alex's reasons are in `docs/rede
 | 1 | The newest `@hiper2d/ai-agents` | high (Alex) | done (0.56.0), check again each session |
 | 2 | Limits for free play | high (Alex) | built, needs a try with real models |
 | 3 | Context that only grows, notes, one call per bot | high (Alex) | built, needs a try with real models |
-| 4 | Play styles and relations, faces on the seats | high (Alex) | **current** |
-| 5 | The game itself: whole tournaments, the engine's open points | high (Alex) | all-ins done, the rest open |
+| 4 | Play styles and relations, faces on the seats | high (Alex) | built, needs a try with real models |
+| 5 | The game itself: whole tournaments, the engine's open points | high (Alex) | **current**, engine done, pace open |
 | 6 | Duplicate accounts | high (Alex) | open |
 | 7 | Several people at one table | high (Alex) | open |
 
-## Current: play styles and relations
+## Built: play styles and relations
 
 - [x] Five play styles, moved by big pots, wearing off (`lib/game/play-style.ts`)
 - [x] A face on each seat, the reason in the events and in the seat dialog, the style in the bot's turn
@@ -27,9 +27,9 @@ What gets built, in which order. The design and Alex's reasons are in `docs/rede
 - [x] Relations in the seat dialog, your own seat shows what they think of you, changes stand in the talk
 - [x] What a relation does in play: goes after, goes easy on, believes (in the bot's turn)
 - [x] A stand-in judge for local play (`lib/local/fake-judge.ts`), and every call goes through the spending check
-- [ ] Two or three strangers play it, then the design step on a computer and a phone
+- [x] Strangers played it (2026-12-30, one who talks, one who plays cards), then the design step on a computer and a phone
 
-## Next: the game itself
+## Current: the game itself
 
 What was dull or unclear when I played it (with stand-in models, so this says nothing about how well they talk):
 
@@ -40,8 +40,14 @@ What was dull or unclear when I played it (with stand-in models, so this says no
 - [ ] A seat says it is thinking while the game is stopped by an error or a limit.
 - [x] Going out and winning: your place, who sent you home, a new table, or watch on. Before, the game was stuck one hand after you went out.
 - [x] The new table page says at once when the day's tables are used up. The list of tables names the rivals and your chips.
-- [ ] Blinds and button after somebody is out (`startHand`, `nextActiveButton`: plain rotation today)
-- [ ] Play whole tournaments and measure how long they take
+- [x] Blinds and button after somebody is out: the dead button rule (`nextPositions` in `lib/game/flow.ts`)
+- [x] All in: everybody's cards go face up and the board comes street by street. Kickers are named, chips nobody called are
+      explained, blinds that go up are announced, and who is out can watch to the end.
+- [ ] The length of a tournament. With stand-ins (they call too much, so real ones may differ), the middle of 150 games each:
+      4 seats 87 hands and 509 moves, 6 seats 106 hands and 685 moves. With blinds up every 5 hands instead of 8: 64 and 106
+      hands. At 4 seconds a move that is well over half an hour. Measure with real models before changing the numbers.
+- [ ] You can't see that your words changed how somebody plays a hand. Say it when it happens: "Silas is bold and bets."
+- [ ] The new table form talks about "rival models" and "per-model caps". A card player wants blinds and stacks.
 
 ## Tech debt
 
@@ -83,6 +89,7 @@ What was dull or unclear when I played it (with stand-in models, so this says no
 - [ ] Limits: set `pokerFreeDailySpendUSD` to something small and play into it. Banner, chat, new table, profile.
 - [ ] A table saved before these changes: does it go on?
 - [ ] One table in two tabs: every action once
+- [ ] A tournament from start to end: how many hands, how many minutes, how many dollars?
 - [ ] A new table on each game master model: five different characters, not all of them starting the same way, and the
       reasons read well when you tap a seat
 - [ ] Do the play styles show? A reckless bot should raise far more than a scared one.

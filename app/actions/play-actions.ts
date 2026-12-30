@@ -16,7 +16,7 @@ import { WAITING, withLease } from '@/lib/game/lease';
 import { chatBudget, liveBots, shouldRouteReaction } from '@/lib/game/chat-router';
 import { routeChat } from '@/lib/ai/pit-boss';
 import { isAiCallError, isResponseFormatFailure, type AiCallError } from '@/lib/ai/errors';
-import { blindLevelForHand, nextActiveButton } from '@/lib/game/flow';
+import { blindLevelForHand, nextPositions } from '@/lib/game/flow';
 import { nextState } from '@/config/state-graph';
 import { applyAction, settleHand, startHand } from '@/lib/engine/betting';
 import type { ActionType, BettingAction, HandState } from '@/lib/engine/types';
@@ -813,7 +813,7 @@ const fromGm = (game: Game, messageType: GameMessage['messageType'], msg: string
 const actionMessage = (game: Game, action: BettingAction): NewMessage => ({
   recipientName: RECIPIENT_ALL,
   authorName: action.player,
-  msg: actionText(action.player, action),
+  msg: actionText(action.player, action, !!game.hand?.players.find((p) => p.name === action.player)?.allIn),
   messageType: 'GAME_ACTION',
   handNumber: game.handNumber,
 });
@@ -833,12 +833,16 @@ function boardMessage(game: Game, dealt: number): NewMessage[] {
 
 async function startNextHand(game: Game): Promise<void> {
   game.handNumber += 1;
+  const raised = blindLevelForHand(game.handNumber) > game.blindLevel;
   game.blindLevel = blindLevelForHand(game.handNumber);
   const { smallBlind, bigBlind } = GAME_CONFIG.blindLevels[game.blindLevel];
-  game.buttonSeat = nextActiveButton(game.seats, game.buttonSeat);
-  game.hand = startHand(game.seats, game.buttonSeat, game.handNumber, smallBlind, bigBlind);
+  const { button, small, big } = nextPositions(game.seats, game.buttonSeat, game.blindSeats ?? null);
+  const deadSmallBlind = !game.seats.some((s) => s.seatIndex === small && s.status === 'active');
+  game.buttonSeat = button;
+  game.blindSeats = { small, big };
+  game.hand = startHand(game.seats, button, game.handNumber, smallBlind, bigBlind, deadSmallBlind);
   game.status = GAME_STATES.BETTING;
-  await saveGame(game, [fromGm(game, 'GAME_ACTION', `Hand #${game.handNumber}: blinds ${smallBlind}/${bigBlind}.`), ...boardMessage(game, 0)]);
+  await saveGame(game, [fromGm(game, 'GAME_ACTION', `Hand #${game.handNumber}: ${raised ? 'the blinds go up to' : 'blinds'} ${smallBlind}/${bigBlind}.${deadSmallBlind ? ' The small blind has left the table, so nobody posts it.' : ''}`), ...boardMessage(game, 0)]);
 }
 
 /** Pay out the pot, record the hand, and queue the winner's/loser's table reactions.
@@ -846,6 +850,8 @@ async function startNextHand(game: Game): Promise<void> {
 async function settleAndRecord(game: Game): Promise<number | undefined> {
   const hand = game.hand!;
   const result = settleHand(hand);
+  // Everybody folded: the winner takes the pot that was on the table, their own last bet included.
+  if (!result.showdown && result.returned) result.winners[0].amountWon += result.returned.amount;
 
   for (const seat of game.seats) {
     const delta = result.stackDeltas[seat.name];
@@ -876,6 +882,7 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
       .filter((s) => s.eliminatedInHand === game.handNumber)
       .map((s) => s.name),
     ...(showdown ? { showdown } : {}),
+    ...(showdown && result.returned ? { returned: result.returned } : {}),
   };
   game.handHistory = [...game.handHistory, record];
   game.status = GAME_STATES.HAND_RESULTS;
@@ -894,7 +901,8 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
   const shows = (showdown ?? [])
     .filter((s) => !winnerSet.has(s.name))
     .map((s) => `${s.name} shows ${s.hand} (${s.cards.join(' ')})`);
-  const resultText = `${lines.join('; ')}.${shows.length ? ` ${shows.join('; ')}.` : ''}${busted}`;
+  const back = record.returned ? ` ${record.returned.amount.toLocaleString('en-US')} that nobody called went back to ${record.returned.name}.` : '';
+  const resultText = `${lines.join('; ')}.${shows.length ? ` ${shows.join('; ')}.` : ''}${back}${busted}`;
   await saveGame(game, [fromGm(game, 'HAND_RESULT', resultText)], (now) => ({
     styles: styleChanges(now, hand, result),
     relations: relationChanges(now, hand, result),
@@ -924,18 +932,19 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
   return queue.length;
 }
 
-function actionText(name: string, action: BettingAction): string {
+function actionText(name: string, action: BettingAction, allIn: boolean): string {
+  const end = allIn ? ' and is all in.' : '.';
   switch (action.type) {
     case 'fold':
       return `${name} folds.`;
     case 'check':
       return `${name} checks.`;
     case 'call':
-      return `${name} calls.`;
+      return `${name} calls${end}`;
     case 'bet':
-      return `${name} bets ${action.amount?.toLocaleString()}.`;
+      return `${name} bets ${action.amount?.toLocaleString()}${end}`;
     case 'raise':
-      return `${name} raises to ${action.amount?.toLocaleString()}.`;
+      return `${name} raises to ${action.amount?.toLocaleString()}${end}`;
   }
 }
 

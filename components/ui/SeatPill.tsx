@@ -64,7 +64,7 @@ export default function SeatPill({
           </div>
           <div className="seat-line text-[11px] leading-tight tabular-nums text-sage">
             {line}
-            {!folded && lastAction ? ` · ${stack.toLocaleString()}` : ''}
+            {!folded && lastAction && !lastAction.startsWith('all in') ? ` · ${stack.toLocaleString()}` : ''}
           </div>
         </div>
       </div>

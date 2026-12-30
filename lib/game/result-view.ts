@@ -1,4 +1,7 @@
 /** What a finished hand and a finished game say on the table. Pure. */
+import { GAME_CONFIG } from '@/config/game';
+import type { HandState } from '@/lib/engine/types';
+import { blindLevelForHand } from '@/lib/game/flow';
 import type { Game } from '@/models/game';
 
 const chips = (n: number) => n.toLocaleString('en-US');
@@ -10,6 +13,14 @@ export interface ResultView {
   line: string;
   /** Who went home with it. */
   out: string[];
+  /** Chips that went back, or blinds that go up: what would otherwise surprise. */
+  notes: string[];
+}
+
+/** The boards to show one after another when all bets are in and the rest comes at once. Empty when there is nothing to wait for. */
+export function runOut(before: number, hand: Pick<HandState, 'board' | 'complete' | 'players'> | null): number[] {
+  if (!hand?.complete || hand.players.filter((p) => !p.folded).length < 2 || hand.board.length <= before) return [];
+  return [before, 3, 4, 5].filter((n, i) => (i === 0 || n > before) && n <= hand.board.length);
 }
 
 /** The last hand is paid out and lies on the table: between two hands, and when the game is over. */
@@ -22,6 +33,12 @@ export function resultView(game: Pick<Game, 'handHistory' | 'handNumber' | 'stat
   const winners = [...record.winners].sort((a, b) => b.amountWon - a.amountWon);
   if (!winners.length) return null;
   const who = (name: string) => (name === game.humanPlayerName ? 'You' : name);
+  const next = blindLevelForHand(game.handNumber + 1);
+  const blinds = GAME_CONFIG.blindLevels[next];
+  const notes = [
+    ...(record.returned ? [`${chips(record.returned.amount)} nobody called went back to ${record.returned.name === game.humanPlayerName ? 'you' : record.returned.name}`] : []),
+    ...(game.status === 'HAND_RESULTS' && next > blindLevelForHand(game.handNumber) ? [`Blinds go up to ${chips(blinds.smallBlind)} / ${chips(blinds.bigBlind)}`] : []),
+  ];
   const [first, ...rest] = winners;
   const title = !rest.length
     ? `${who(first.name)} ${first.name === game.humanPlayerName ? 'win' : 'wins'} ${chips(first.amountWon)}`
@@ -30,6 +47,7 @@ export function resultView(game: Pick<Game, 'handHistory' | 'handNumber' | 'stat
     title,
     line: record.showdown ? (rest.length ? 'The pot is shared' : (first.hand ?? '')) : 'Nobody called',
     out: record.eliminated.map(who),
+    notes,
   };
 }
 

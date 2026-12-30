@@ -75,11 +75,10 @@ The order of work is in `docs/PLAN.md` since 2026-12-29. This is the older, long
 
 ## 3. Engine correctness
 
-- [ ] Dead blinds / button rule after eliminations (TODO in `startHand`; currently naive
-      rotation).
+- [x] Dead button rule after eliminations (`nextPositions` in `lib/game/flow.ts`, 2026-12-30).
 - [x] All-ins (2026-12-29): reopening after a short all-in, side pots, uncalled chips, boards dealt from the
       blinds, 2000 random hands that keep every chip.
-- [ ] Engine test: heads-up transition when the table shrinks to 2.
+- [x] Engine test: heads-up transition when the table shrinks to 2.
 - [ ] Sanity: cap raise slider / coercion against table stakes (already clamped — add tests).
 
 ## 4. UX polish
