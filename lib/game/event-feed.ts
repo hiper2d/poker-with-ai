@@ -2,7 +2,7 @@
  * What the events list shows. The log has a line for every check; the player gets one paragraph per
  * street, and the moments that matter (an all-in, a result, blinds that go up) stand out. Pure.
  */
-import { recordView, type ResultView } from '@/lib/game/result-view';
+import { cardText, recordView, type ResultView } from '@/lib/game/result-view';
 import type { Game, GameMessage } from '@/models/game';
 
 export type FeedItem =
@@ -17,16 +17,12 @@ export type FeedItem =
 /** Trace of how the table works, not something that happened in the game. */
 const HIDDEN = ['COMPACTION', 'GM_ROUTER_SELECTION'];
 const EVENTS = ['GAME_ACTION', 'BOARD', 'HAND_RESULT', ...HIDDEN];
-const SUITS: Record<string, string> = { h: '♥', d: '♦', c: '♣', s: '♠' };
 
 export const isAllIn = (m: Pick<GameMessage, 'messageType' | 'msg'>): boolean =>
   m.messageType === 'GAME_ACTION' && typeof m.msg === 'string' && m.msg.endsWith(' and is all in.');
 
 /** The moments worth another look than a check. */
 export const isBigMoment = (m: Pick<GameMessage, 'messageType' | 'msg'>): boolean => m.messageType === 'HAND_RESULT' || isAllIn(m);
-
-/** "Td" as "10♦". */
-export const cardText = (card: string): string => `${card[0] === 'T' ? '10' : card[0]}${SUITS[card[1]] ?? card[1]}`;
 
 /** Card codes in brackets, as the log writes shown hands, the way a player reads them. */
 export const withSuits = (text: string): string =>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildBotSystemPrompt } from '@/lib/ai/prompts/bot-prompts';
-import { startingStyles, styleChanges, styleOf, wordsShow, type PlayStyle } from './play-style';
+import { isWordsShowing, startingStyles, styleChanges, styleOf, wordsShow, type PlayStyle } from './play-style';
 import { gameWith } from './test-fixtures';
 
 const table = (style: PlayStyle, personaId: string, since = 0, handNumber = 4) => {
@@ -75,6 +75,8 @@ describe('words that show in a move', () => {
     expect(wordsShow(talked(), 'Vex', 'raise')).toMatchObject([
       { name: 'Vex', style: 'reckless', since: 4, shown: true, text: "Vex is reckless and raises, because Paul got under Vex's skin." },
     ]);
+    expect(isWordsShowing({ messageType: 'PLAY_STYLE', msg: wordsShow(talked(), 'Vex', 'raise')[0].text })).toBe(true);
+    expect(isWordsShowing({ messageType: 'PLAY_STYLE', msg: "Paul got under Vex's skin: Vex is bold now." })).toBe(false);
     expect(wordsShow(talked(), 'Vex', 'fold')).toEqual([]);
     expect(wordsShow(talked({ style: 'scared' }), 'Vex', 'fold')).toHaveLength(1);
   });

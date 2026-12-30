@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HandRecord } from '@/models/game';
-import { finalPlace, ordinal, resultView, runOut, sentHomeBy } from './result-view';
+import { finalPlace, lastStand, ordinal, resultView, runOut, sentHomeBy } from './result-view';
 import { gameWith } from './test-fixtures';
 
 const record = (over: Partial<HandRecord>): HandRecord => ({
@@ -60,6 +60,15 @@ describe('the end of a game', () => {
   it('knows who did it', () => {
     expect(sentHomeBy(game, 'Paul')).toBe('Mara');
     expect(sentHomeBy(game, 'Mara')).toBeNull();
+  });
+
+  it('puts both hands into the goodbye', () => {
+    const out = (over: Partial<HandRecord>) => {
+      const g = gameWith({ handHistory: [record({ winners: [{ name: 'Vex', amountWon: 9_000 }], ...over })] });
+      return lastStand({ ...g, seats: g.seats.map((s) => (s.name === 'Paul' ? { ...s, eliminatedInHand: 4 } : s)) }, 'Paul');
+    };
+    expect(out({ showdown: shown })).toBe("Vex sent you home: Pair, A's against your Pair, K's (K\u2660 K\u2666).");
+    expect(out({})).toBe('Vex sent you home.');
   });
 });
 

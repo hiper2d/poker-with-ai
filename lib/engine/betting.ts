@@ -168,15 +168,17 @@ export function livePlayers(hand: HandState): PlayerHandState[] {
 /** Settle a completed hand: winners per pot, stack deltas, shown cards. */
 export function settleHand(hand: HandState): HandResult {
   if (!hand.complete) throw new Error('Hand not complete');
-  // What nobody called goes back first. It is not won, so it makes nobody a winner.
-  const uncalled = uncalledBet(hand.players);
+  const live = livePlayers(hand);
+  const showdown = live.length > 1;
+  // At a showdown, what nobody called goes back first. It is not won, so it makes nobody a winner.
+  // When everybody else folded, the last player takes all that is on the table, their own last bet
+  // included. That can be only their big blind: the seat of the small blind may be empty.
+  const uncalled = showdown ? uncalledBet(hand.players) : null;
   const pots = buildPots(
     hand.players.map((p) =>
       p.name === uncalled?.name ? { ...p, totalCommitted: p.totalCommitted - uncalled.amount } : p,
     ),
   );
-  const live = livePlayers(hand);
-  const showdown = live.length > 1;
   const winnings: Record<string, number> = {};
 
   for (const pot of pots) {

@@ -123,7 +123,12 @@ export function styleChanges(
       style: next,
       since: game.handNumber,
       reason: `${bot.name} ${reason} in hand #${game.handNumber}.`,
-      text: `${bot.name} ${reason} and is ${next} now.`,
+      text:
+        reason !== 'calmed down'
+          ? `${bot.name} ${reason} and is ${next} now.`
+          : next === 'steady'
+            ? `${bot.name} plays a steady game again.`
+            : `${bot.name} calmed down a little, but is still ${next}.`,
     });
   }
   return changes;
@@ -137,6 +142,10 @@ const SHOWS_IN: Record<PlayStyle, Partial<Record<ActionType, string>>> = {
   bold: { bet: 'bets', raise: 'raises' },
   reckless: { bet: 'bets', raise: 'raises', call: 'calls' },
 };
+
+/** Such a move's line in the log, as `wordsShow` writes it. */
+export const isWordsShowing = (m: { messageType: string; msg: unknown }): boolean =>
+  m.messageType === 'PLAY_STYLE' && typeof m.msg === 'string' && /^\S.* is \w+ and \w+, because /.test(m.msg);
 
 /**
  * The first move that fits a style the player talked a bot into. Once per change, so that the player

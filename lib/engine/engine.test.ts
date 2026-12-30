@@ -250,11 +250,21 @@ describe('all-ins', () => {
     expect(result.stackDeltas).toEqual({ Alice: -1_000, Bob: 1_000, Cara: 0 });
   });
 
+  it('gives the big blind back as the pot when nobody posted a small one and everybody folded', () => {
+    const hand = startHand(mkSeats([1_000, 1_000, 1_000, 1_000]), 0, 1, 50, 100, true);
+    const big = hand.posted!.big;
+    while (!hand.complete) act(hand, 'fold');
+    const result = settleHand(hand);
+    expect(result.winners.map((w) => [w.name, w.amountWon])).toEqual([[big, 100]]);
+    expect(result.returned).toBeUndefined();
+    expect(Object.values(result.stackDeltas)).toEqual([0, 0, 0, 0]);
+  });
+
   it('never loses or makes a chip, whatever the players do', () => {
     for (let game = 0; game < 2_000; game++) {
       const n = 2 + Math.floor(Math.random() * 3);
       const stacks = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 1_500));
-      const hand = startHand(mkSeats(stacks), game % n, 1, 50, 100);
+      const hand = startHand(mkSeats(stacks), game % n, 1, 50, 100, n > 2 && Math.random() < 0.3);
       for (let step = 0; !hand.complete; step++) {
         expect(step).toBeLessThan(200);
         const { actions, minRaiseTo, maxRaiseTo } = legalActions(hand);

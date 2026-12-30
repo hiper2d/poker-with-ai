@@ -25,10 +25,10 @@ import { GAME_CONFIG } from '@/config/game';
 import { findModelConfig } from '@/config/models';
 import { imagesInFlight, portraitOf, sceneUrlOf } from '@/lib/images/view';
 import type { ActionType, HandState } from '@/lib/engine/types';
-import { cardText, eventFeed, isBigMoment, withSuits, type FeedItem } from '@/lib/game/event-feed';
-import { STYLE_MEANS, styleOf } from '@/lib/game/play-style';
+import { eventFeed, isBigMoment, withSuits, type FeedItem } from '@/lib/game/event-feed';
+import { isWordsShowing, STYLE_MEANS, styleOf } from '@/lib/game/play-style';
 import { feels, RELATION_MEANS, relationOf } from '@/lib/game/relations';
-import { finalPlace, isSettled, ordinal, resultView, runOut, sentHomeBy, type ResultView } from '@/lib/game/result-view';
+import { cardText, finalPlace, isSettled, lastStand, ordinal, resultView, runOut, type ResultView } from '@/lib/game/result-view';
 import { chatBudget, liveBots } from '@/lib/game/chat-router';
 import { getModelPickerOptions, type ModelPickerOption } from '@/lib/model-access';
 import type { Game, GameErrorState, Lane, GameMessage, TokenUsageTotals } from '@/models/game';
@@ -508,7 +508,7 @@ export default function GameRoom({
   const myTurn = isHumanTurn(game);
   // Stopped by an error or a limit: nobody is thinking, and the seats must not say so.
   const paused = !myTurn && !!(gameError || error);
-  const banners = messages.filter((m) => BANNER_TYPES.includes(m.messageType));
+  const banners = messages.filter((m) => BANNER_TYPES.includes(m.messageType) || isWordsShowing(m));
   const lastEvent = banners[banners.length - 1];
   // Before the first deal, show the level the next hand will be played at instead of 0 · 0.
   const { smallBlind, bigBlind } =
@@ -759,12 +759,12 @@ export default function GameRoom({
               key={lastEvent.id}
               onClick={() => setEventOpen(true)}
               title="Show the full event"
-              className={`event-banner row-in flex w-full items-center gap-3.5 rounded-2xl border bg-panel px-3.5 py-2 text-left shadow-theme transition hover:border-gold-dark sm:px-4.5 sm:py-3 ${isBigMoment(lastEvent) ? 'border-gold' : 'border-line'}`}
+              className={`event-banner row-in flex w-full items-center gap-3.5 rounded-2xl border bg-panel px-3.5 py-2 text-left shadow-theme transition hover:border-gold-dark sm:px-4.5 sm:py-3 ${isBigMoment(lastEvent) || isWordsShowing(lastEvent) ? 'border-gold' : 'border-line'}`}
             >
               <span className="h-2 w-2 flex-none rounded-full bg-gold shadow-[0_0_12px_2px_color-mix(in_srgb,var(--t-acc)_50%,transparent)]" />
               <div className="flex min-w-0 flex-col">
                 <div className="text-[10px] uppercase tracking-[0.2em] text-sage">Last event</div>
-                <div className={`truncate font-serif text-lg leading-tight text-cream sm:text-xl ${isBigMoment(lastEvent) ? '!text-gold-pale' : ''}`}>{withSuits(lastEvent.msg)}</div>
+                <div className={`truncate font-serif text-lg leading-tight text-cream sm:text-xl ${isBigMoment(lastEvent) || isWordsShowing(lastEvent) ? '!text-gold-pale' : ''}`}>{withSuits(lastEvent.msg)}</div>
               </div>
               <div className="flex-1" />
               <div className="flex-none text-[11px] tracking-[0.1em] text-sage">
@@ -902,8 +902,7 @@ function FailureBanner({
               )
             ) : retryable ? (
               <>
-                {stopped} Try again, or let another model take over
-                {failure?.actor ? ` for ${failure.actor}` : ''} just this once.
+                {stopped} {failure?.actor ? `Try again, or let another model take over for ${failure.actor} just this once.` : 'Try again.'}
               </>
             ) : (
               'Nobody was picked to speak, so there is nothing to retry. Say something else, or nudge the table, to try again.'
@@ -1340,7 +1339,8 @@ function HandOutcome({ result, size, compact = false }: { result: ResultView; si
           {outText(result.out)}
         </div>
       )}
-      {result.notes.map((note) => (
+      {/* No room for them under somebody's end. The table talk has them, too. */}
+      {!(compact && result.out.length) && result.notes.map((note) => (
         <div key={note} className="text-[11px] leading-snug text-sage">
           {note}
         </div>
@@ -1363,7 +1363,7 @@ interface EndProps {
  */
 function EndPanel({ game, acting, autoDeal, onNextHand, onAutoDeal, className }: { game: Game; className: string } & EndProps) {
   const place = finalPlace(game, game.humanPlayerName);
-  const by = sentHomeBy(game, game.humanPlayerName);
+  const how = lastStand(game, game.humanPlayerName);
   const champion = game.status === 'GAME_OVER' ? game.seats.find((s) => s.status === 'active') : undefined;
   const won = champion?.isHuman;
   return (
@@ -1374,7 +1374,7 @@ function EndPanel({ game, acting, autoDeal, onNextHand, onAutoDeal, className }:
       <div className="mt-0.5 text-[13px] text-sage">
         {won
           ? `${game.seats.length - 1} rivals outlasted in ${game.handNumber} hands.`
-          : `${champion ? `You came in ${ordinal(place ?? game.seats.length)}. ` : ''}${by ? `${by} sent you home.` : ''}`}
+          : `${champion ? `You came in ${ordinal(place ?? game.seats.length)}. ` : ''}${how ?? ''}`}
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
         {game.status === 'HAND_RESULTS' && !autoDeal && (
@@ -1742,7 +1742,7 @@ function MobileTopBar({
         <button
           key={lastEvent.id}
           onClick={onEvent}
-          className={`row-in min-w-0 flex-1 truncate text-left font-serif text-[17px] leading-tight ${isBigMoment(lastEvent) ? 'text-gold-pale' : 'text-cream'}`}
+          className={`row-in min-w-0 flex-1 text-left font-serif leading-tight ${isWordsShowing(lastEvent) ? 'line-clamp-2 text-[15px] text-gold-pale' : `truncate text-[17px] ${isBigMoment(lastEvent) ? 'text-gold-pale' : 'text-cream'}`}`}
         >
           {withSuits(lastEvent.msg)}
         </button>

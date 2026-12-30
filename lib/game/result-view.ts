@@ -72,4 +72,20 @@ export function sentHomeBy(game: Pick<Game, 'seats' | 'handHistory'>, name: stri
   return [...winners].sort((a, b) => b.amountWon - a.amountWon)[0]?.name ?? null;
 }
 
+const SUITS: Record<string, string> = { h: '♥', d: '♦', c: '♣', s: '♠' };
+
+/** "Td" as "10♦". */
+export const cardText = (card: string): string => `${card[0] === 'T' ? '10' : card[0]}${SUITS[card[1]] ?? card[1]}`;
+
+/** How a player went out, with both hands: "Silas sent you home: Two Pair, 10's & 3's against your Pair, 3's (3♠ K♦)." */
+export function lastStand(game: Pick<Game, 'seats' | 'handHistory'>, name: string): string | null {
+  const by = sentHomeBy(game, name);
+  if (!by) return null;
+  const hand = game.seats.find((s) => s.name === name)?.eliminatedInHand;
+  const showdown = game.handHistory.find((h) => h.handNumber === hand)?.showdown;
+  const [theirs, yours] = [by, name].map((n) => showdown?.find((s) => s.name === n));
+  if (!theirs || !yours) return `${by} sent you home.`;
+  return `${by} sent you home: ${theirs.hand} against your ${yours.hand} (${yours.cards.map(cardText).join(' ')}).`;
+}
+
 export const ordinal = (n: number): string => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
