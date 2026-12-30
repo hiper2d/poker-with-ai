@@ -21,7 +21,6 @@ import { nextState } from '@/config/state-graph';
 import { applyAction, settleHand, startHand } from '@/lib/engine/betting';
 import type { ActionType, BettingAction, HandState } from '@/lib/engine/types';
 import { COLLECTIONS, db, stripUndefined } from '@/lib/firebase/server';
-import { sanitizeGame } from '@/lib/game/sanitize';
 import type {
   Bot,
   ChatEvent,
@@ -68,7 +67,7 @@ export const advanceGame = gameAction(
   readAt.set(game, stepOf(game));
   if (laneBlocked(game, 'game')) {
     return {
-      game: sanitizeGame(game),
+      game: ctx.view(game),
       messages: await fetchMessages(game.id),
       progressed: false,
       gameError: laneError(game, 'game'),
@@ -108,8 +107,8 @@ export const advanceGame = gameAction(
             fresh.hand.actionLog.length === hand.actionLog.length,
           (check) => playBotTurn(game, hand, bot, check),
         );
-        if (queued === WAITING) return waitingResult(game);
-        return { game: sanitizeGame(game), messages: await fetchMessages(game.id), progressed: true, chatQueued: queued, gameError: null };
+        if (queued === WAITING) return waitingResult(ctx, game);
+        return { game: ctx.view(game), messages: await fetchMessages(game.id), progressed: true, chatQueued: queued, gameError: null };
       }
 
       case GAME_STATES.HAND_RESULTS: {
@@ -137,14 +136,14 @@ export const advanceGame = gameAction(
     }
 
   } catch (error) {
-    if (error instanceof StaleStepError) return waitingResult(game);
+    if (error instanceof StaleStepError) return waitingResult(ctx, game);
     // A failed model call is the player's decision to make, not ours to paper over: record
     // it, stop the pump, and let them retry (optionally on another model). The game is NOT
     // saved here — nothing the failed step touched gets persisted half-done.
     if (!isAiCallError(error)) throw error;
     const gameError = await ctx.recordFailure('game', aiFailure(error, 'advanceGame', true));
     return {
-      game: sanitizeGame(game),
+      game: ctx.view(game),
       messages: await fetchMessages(game.id),
       progressed: false,
       gameError,
@@ -152,7 +151,7 @@ export const advanceGame = gameAction(
   }
 
   return {
-    game: sanitizeGame(game),
+    game: ctx.view(game),
     messages: await fetchMessages(game.id),
     progressed,
     chatQueued,
@@ -248,7 +247,7 @@ export const advanceChat = gameAction(
  */
 export const sendChatMessage = gameAction(
   'sendChatMessage',
-  {},
+  { anyPlayer: true },
   async (ctx: ActionContext, text: string): Promise<ChatResult> => {
     const game = ctx.game;
     const trimmed = text.trim();
@@ -259,7 +258,7 @@ export const sendChatMessage = gameAction(
         messages: await fetchMessages(game.id),
         queue: actorsOf(game.chatQueue),
         progressed: false,
-        chatError: laneError(game, 'chat'),
+        chatError: laneError(ctx.view(game), 'chat'),
       };
     }
     // Saying something else is how the player recovers from a failed routing call, so this
@@ -273,7 +272,7 @@ export const sendChatMessage = gameAction(
         messages: await fetchMessages(game.id),
         queue: actorsOf(game.chatQueue),
         progressed: false,
-        chatError: laneError(game, 'chat'),
+        chatError: laneError(ctx.view(game), 'chat'),
         rejected: { reason: 'limit', message: error.message },
       };
     }
@@ -285,7 +284,7 @@ export const sendChatMessage = gameAction(
         messages: await fetchMessages(game.id),
         queue: actorsOf(game.chatQueue),
         progressed: false,
-        chatError: laneError(game, 'chat'),
+        chatError: laneError(ctx.view(game), 'chat'),
         rejected: { reason: screen.reason, message: screen.message ?? 'This message can\'t be sent to the AI players.' },
       };
     }
@@ -295,7 +294,7 @@ export const sendChatMessage = gameAction(
 
     await addMessageToGame(game.id, {
       recipientName: RECIPIENT_ALL,
-      authorName: game.humanPlayerName,
+      authorName: ctx.me,
       msg: trimmed,
       messageType: 'HUMAN_PLAYER_MESSAGE',
       handNumber: game.handNumber,
@@ -315,7 +314,7 @@ export const sendChatMessage = gameAction(
       return { messages, queue: actorsOf(game.chatQueue), progressed: false, chatError: null, heard };
     }
 
-    const cause: RoutingCause = { kind: 'human', author: game.humanPlayerName, text: trimmed };
+    const cause: RoutingCause = { kind: 'human', author: ctx.me, text: trimmed };
     try {
       const queue = await routeAndQueue(game, chatVisible(messages), apiKeys, cause, {
         min: Math.min(GAME_CONFIG.chatRouterMinBots, budget.remaining),
@@ -436,23 +435,23 @@ export const selectChatSpeakers = gameAction(
 /** Apply the human player's betting decision, then hand control back to the pump. */
 export const humanAction = gameAction(
   'humanAction',
-  { expectState: [GAME_STATES.BETTING] },
+  { expectState: [GAME_STATES.BETTING], anyPlayer: true },
   async (ctx: ActionContext, type: ActionType, amount?: number): Promise<PlayResult> => {
     const game = ctx.game;
     const hand = game.hand;
     if (!hand || hand.complete) throw new Error('No live betting round');
-    if (hand.toAct !== game.humanPlayerName) throw new Error('Not your turn');
+    if (hand.toAct !== ctx.me) throw new Error('Not your turn');
 
-    const action: BettingAction = { player: game.humanPlayerName, type, amount };
+    const action: BettingAction = { player: ctx.me, type, amount };
     const dealt = hand.board.length;
     readAt.set(game, stepOf(game));
     applyAction(hand, action);
     await saveGame(game, [actionMessage(game, action), ...boardMessage(game, dealt)]);
     return {
-      game: sanitizeGame(game),
+      game: ctx.view(game),
       messages: await fetchMessages(game.id),
       progressed: true,
-      gameError: laneError(game, 'game'),
+      gameError: laneError(ctx.view(game), 'game'),
     };
   },
 );
@@ -479,7 +478,7 @@ export const nextHand = gameAction(
     }
     // Otherwise it is over: leave the game untouched — the pump ends it on its next tick.
     return {
-      game: sanitizeGame(game),
+      game: ctx.view(game),
       messages: await fetchMessages(game.id),
       progressed: true,
       gameError: laneError(game, 'game'),
@@ -542,7 +541,7 @@ export const changeBotModel = gameAction(
     const game = ctx.game;
     const bot = game.bots.find((b) => b.name === botName);
     if (!bot) throw new Error(`No character named ${botName} at this table.`);
-    if (bot.aiType === modelId) return sanitizeGame(game);
+    if (bot.aiType === modelId) return ctx.view(game);
 
     const { tier } = await getTierAndKeys(ctx.userEmail);
     validateModelUsageForTier(
@@ -553,7 +552,7 @@ export const changeBotModel = gameAction(
 
     game.bots = (await updateBot(game.id, botName, () => ({ aiType: modelId }))) ?? game.bots;
     ctx.logger.info('bot model changed', { botName, modelId });
-    return sanitizeGame(game);
+    return ctx.view(game);
   },
 );
 
@@ -563,7 +562,7 @@ export const changeGmModel = gameAction(
   {},
   async (ctx: ActionContext, modelId: string): Promise<Game> => {
     const game = ctx.game;
-    if (game.gameMasterAiType === modelId) return sanitizeGame(game);
+    if (game.gameMasterAiType === modelId) return ctx.view(game);
 
     const { tier } = await getTierAndKeys(ctx.userEmail);
     validateModelUsageForTier(
@@ -575,7 +574,7 @@ export const changeGmModel = gameAction(
     await db.collection(COLLECTIONS.games).doc(game.id).update({ gameMasterAiType: modelId });
     game.gameMasterAiType = modelId;
     ctx.logger.info('gm model changed', { modelId });
-    return sanitizeGame(game);
+    return ctx.view(game);
   },
 );
 
@@ -781,9 +780,9 @@ async function playBotTurn(game: Game, hand: HandState, bot: Bot, check: () => P
 }
 
 /** Somebody else is calling this bot, or just did: the client asks again and gets the news. */
-async function waitingResult(game: Game): Promise<PlayResult> {
+async function waitingResult(ctx: ActionContext, game: Game): Promise<PlayResult> {
   const fresh = (await db.collection(COLLECTIONS.games).doc(game.id).get()).data() as Game;
-  return { game: sanitizeGame(fresh), messages: await fetchMessages(game.id), progressed: true, gameError: laneError(fresh, 'game') };
+  return { game: ctx.view(fresh), messages: await fetchMessages(game.id), progressed: true, gameError: laneError(fresh, 'game') };
 }
 
 /**
@@ -850,8 +849,6 @@ async function startNextHand(game: Game): Promise<void> {
 async function settleAndRecord(game: Game): Promise<number | undefined> {
   const hand = game.hand!;
   const result = settleHand(hand);
-  // Everybody folded: the winner takes the pot that was on the table, their own last bet included.
-  if (!result.showdown && result.returned) result.winners[0].amountWon += result.returned.amount;
 
   for (const seat of game.seats) {
     const delta = result.stackDeltas[seat.name];
@@ -882,7 +879,7 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
       .filter((s) => s.eliminatedInHand === game.handNumber)
       .map((s) => s.name),
     ...(showdown ? { showdown } : {}),
-    ...(showdown && result.returned ? { returned: result.returned } : {}),
+    ...(result.returned ? { returned: result.returned } : {}),
   };
   game.handHistory = [...game.handHistory, record];
   game.status = GAME_STATES.HAND_RESULTS;

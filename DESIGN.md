@@ -74,7 +74,7 @@ Everything is ordered by how often it changes, because providers cache an exact 
 
 - `lib/game/result-view.ts` (pure) turns the last hand record into what stands where the pot was: who won, with what, who is out,
   and what would surprise (chips that went back, blinds that go up). `/dev/table?show=result` (`out`, `won`) shows the hard cases.
-- When the betting is over and two or more are left, `sanitizeGame` sends their cards: they are face up. `present` in
+- When the betting is over and two or more are left, `viewGame` (`lib/game/players.ts`, one view per player) sends their cards: they are face up. `present` in
   `GameRoom.tsx` then lays the rest of the board street by street. Whoever folded stays hidden, always.
 - `lib/game/event-feed.ts` (pure) turns the log into the events list: one paragraph for the moves of a street, all-ins and results
   that stand out, nothing about the Pit Boss. The log itself keeps a line per move, because the bots read it.

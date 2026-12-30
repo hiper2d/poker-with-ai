@@ -44,3 +44,9 @@ export const GAME_CONFIG = {
 
   gameTtlDays: 30,
 } as const;
+
+/**
+ * Inviting friends to a table (docs/plan-multiplayer.md). Closed until a guest's page follows the game
+ * by itself and the bill is split. Open in local play, where it is being built.
+ */
+export const INVITES_OPEN = process.env.NODE_ENV === 'development' && process.env.POKER_LOCAL === '1';

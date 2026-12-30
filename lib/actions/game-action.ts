@@ -1,6 +1,7 @@
 import { auth } from '@/auth';
 import { COLLECTIONS, db } from '@/lib/firebase/server';
 import { Logger, logger } from '@/lib/logging/logger';
+import { belongsTo, isHost, seatOf, viewGame } from '@/lib/game/players';
 import { ERROR_FIELD } from '@/lib/game/retry';
 import type { Game, GameErrorState, Lane, GameState } from '@/models/game';
 import { coerceTier } from '@/models/user';
@@ -8,6 +9,10 @@ import { coerceTier } from '@/models/user';
 export interface ActionContext {
   userEmail: string;
   game: Game;
+  /** The name this person plays under. Empty when they have no seat. */
+  me: string;
+  /** What this person may see of a game. Everything that leaves an action goes through it. */
+  view: (game: Game) => Game;
   logger: Logger;
   /**
    * Persist a failure the player is expected to act on (a model call that failed) without
@@ -27,6 +32,8 @@ export interface GameActionOptions {
    * `consumeLaneError`), so a no-op call on a stopped lane can't be mistaken for recovery.
    */
   lane?: Lane;
+  /** Every player at the table may do this, not only the host. */
+  anyPlayer?: boolean;
 }
 
 export class ActionError extends Error {
@@ -66,7 +73,8 @@ export function gameAction<TArgs extends unknown[], TResult>(
     if (!snapshot.exists) throw new ActionError(`Game ${gameId} not found`, 'NOT_FOUND');
     const game = snapshot.data() as Game;
 
-    if (game.createdBy !== session.user.email) {
+    const email = session.user.email;
+    if (!(options.anyPlayer ? belongsTo(game, email) : isHost(game, email))) {
       throw new ActionError('Not your table', 'FORBIDDEN');
     }
 
@@ -74,13 +82,16 @@ export function gameAction<TArgs extends unknown[], TResult>(
     // with. Free-tier games have caps a paid game doesn't, and billing keys off the
     // user's CURRENT tier — without this, downgrading to free would keep an expensive
     // paid-tier table running on the platform's dime. (Legacy 'api' games read as free.)
+    // It is the host's tier that counts, whoever of the players acts.
     const gameTier = coerceTier(game.createdWithTier);
-    const userSnapshot = await db.collection(COLLECTIONS.users).doc(session.user.email).get();
+    const userSnapshot = await db.collection(COLLECTIONS.users).doc(game.createdBy).get();
     const userTier = coerceTier(userSnapshot.data()?.tier);
     if (gameTier !== userTier) {
       throw new ActionError(
-        `This table was opened on the ${gameTier} tier, but your account is now on ${userTier}. ` +
-          `Switch back to ${gameTier} on your profile page to keep playing it, or start a new table.`,
+        isHost(game, email)
+          ? `This table was opened on the ${gameTier} tier, but your account is now on ${userTier}. ` +
+            `Switch back to ${gameTier} on your profile page to keep playing it, or start a new table.`
+          : 'The host has changed their plan, so this table is closed for now.',
         'TIER_MISMATCH',
       );
     }
@@ -89,7 +100,7 @@ export function gameAction<TArgs extends unknown[], TResult>(
       throw new ActionError(`Expected ${options.expectState.join('|')}, got ${game.status}`, 'STALE');
     }
 
-    const log = logger.with({ action: name, gameId, user: session.user.email });
+    const log = logger.with({ action: name, gameId, user: email });
     const started = Date.now();
     const recordFailure = async (lane: Lane, state: Omit<GameErrorState, 'timestamp'>) => {
       const errorState: GameErrorState = { ...state, timestamp: Date.now() };
@@ -100,7 +111,7 @@ export function gameAction<TArgs extends unknown[], TResult>(
 
     try {
       const result = await body(
-        { userEmail: session.user.email, game, logger: log, recordFailure },
+        { userEmail: email, game, me: seatOf(game, email)?.name ?? '', view: (g) => viewGame(g, email), logger: log, recordFailure },
         ...args,
       );
       log.info('action completed', { durationMs: Date.now() - started });

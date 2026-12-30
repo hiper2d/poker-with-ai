@@ -12,3 +12,6 @@ export function isLocalPlay(env: Record<string, string | undefined> = process.en
 
 /** Who sits at the keyboard in local play. */
 export const LOCAL_USER = { email: 'player@local.test', name: 'Local Player' };
+
+/** With the cookie `local-player=Rita` a browser is somebody else, to try a table with two people. */
+export const localUser = (name: string | undefined) => (name && /^\w{1,20}$/.test(name) ? { email: `${name.toLowerCase()}@local.test`, name } : LOCAL_USER);

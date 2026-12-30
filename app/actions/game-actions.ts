@@ -16,7 +16,8 @@ import { PlayerError } from '@/lib/player-error';
 import { logger } from '@/lib/logging/logger';
 import { shuffle } from '@/lib/engine/deck';
 import { COLLECTIONS, db, stripUndefined } from '@/lib/firebase/server';
-import { sanitizeGame } from '@/lib/game/sanitize';
+import { assertDeviceSeen } from '@/lib/duplicates/check';
+import { belongsTo, viewGame } from '@/lib/game/players';
 import { gameExpiry, withoutExpiry } from '@/lib/game/ttl';
 import type { Bot, Game, GameMessage, Seat } from '@/models/game';
 import { GAME_STATES, RECIPIENT_ALL } from '@/models/game';
@@ -48,7 +49,8 @@ async function requireEmail(): Promise<string> {
  * - free: at most FREE_TIER_LIMITS.GAMES_PER_CALENDAR_DAY games since 00:00 UTC.
  * - both: room in the spending limits (lib/spend-guard.ts).
  */
-async function assertTierAllowsNewGame(email: string, tier: UserTier): Promise<void> {
+/** `checked`: false for the page's own question, which comes before the browser has been looked at. */
+async function assertTierAllowsNewGame(email: string, tier: UserTier, checked = true): Promise<void> {
   if (tier === USER_TIERS.PAID) {
     const balance = await getUserBalance(email);
     if (balance <= 0) {
@@ -59,6 +61,7 @@ async function assertTierAllowsNewGame(email: string, tier: UserTier): Promise<v
     return;
   }
   await assertCanSpend(email);
+  if (checked) await assertDeviceSeen(email);
   const startOfTodayUTC = new Date();
   startOfTodayUTC.setUTCHours(0, 0, 0, 0);
   const snapshot = await db.collection(COLLECTIONS.games).where('createdBy', '==', email).get();
@@ -77,7 +80,7 @@ export async function newTableProblem(): Promise<string | null> {
   const email = await requireEmail();
   const { tier } = await getTierAndKeys(email);
   try {
-    await assertTierAllowsNewGame(email, tier);
+    await assertTierAllowsNewGame(email, tier, false);
     return null;
   } catch (error) {
     if (error instanceof PlayerError) return error.message;
@@ -203,7 +206,7 @@ async function openTable(input: GamePreviewInput, preview: GamePreview): Promise
   const id = `${input.theme.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}-${now}`;
 
   const seats: Seat[] = [
-    { seatIndex: 0, name: input.humanPlayerName, isHuman: true, stack: GAME_CONFIG.startingStack, status: 'active' },
+    { seatIndex: 0, name: input.humanPlayerName, isHuman: true, player: email, stack: GAME_CONFIG.startingStack, status: 'active' },
     ...characters.map((c, i) => ({
       seatIndex: i + 1,
       name: c.name,
@@ -291,12 +294,13 @@ export async function deleteGame(gameId: string): Promise<void> {
 
 export async function listGames(): Promise<Game[]> {
   const email = await requireEmail();
-  const snapshot = await db
-    .collection(COLLECTIONS.games)
-    .where('createdBy', '==', email)
-    .get();
-  return snapshot.docs
-    .map((d) => sanitizeGame(d.data() as Game))
+  const games = db.collection(COLLECTIONS.games);
+  const [hosted, joined] = await Promise.all([
+    games.where('createdBy', '==', email).get(),
+    games.where('guests', 'array-contains', email).get(),
+  ]);
+  return [...hosted.docs, ...joined.docs]
+    .map((d) => viewGame(d.data() as Game, email))
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 
@@ -305,8 +309,8 @@ export async function getGame(gameId: string): Promise<Game> {
   const snapshot = await db.collection(COLLECTIONS.games).doc(gameId).get();
   if (!snapshot.exists) throw new Error(`Game ${gameId} not found`);
   const game = snapshot.data() as Game;
-  if (game.createdBy !== email) throw new Error('Not your game');
-  return sanitizeGame(game);
+  if (!belongsTo(game, email)) throw new Error('Not your game');
+  return viewGame(game, email);
 }
 
 export async function getGameMessages(gameId: string): Promise<GameMessage[]> {

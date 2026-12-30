@@ -1,7 +1,7 @@
 import NextAuth, { type Session } from 'next-auth';
 import GitHub from 'next-auth/providers/github';
 import Google from 'next-auth/providers/google';
-import { isLocalPlay, LOCAL_USER } from '@/lib/local/mode';
+import { isLocalPlay, localUser } from '@/lib/local/mode';
 
 /**
  * NextAuth v5. The session email is the user key (poker_users/{email} in Firestore),
@@ -30,8 +30,11 @@ const nextAuth = NextAuth({
 
 export const { handlers, signIn, signOut } = nextAuth;
 
-/** The session, read on the server. Local play (lib/local) is always signed in as one player. */
+/** The session, read on the server. Local play (lib/local) is always signed in. */
 export async function auth(): Promise<Session | null> {
-  if (isLocalPlay()) return { user: LOCAL_USER, expires: '2999-01-01T00:00:00.000Z' };
+  if (isLocalPlay()) {
+    const { cookies } = await import('next/headers');
+    return { user: localUser((await cookies()).get('local-player')?.value), expires: '2999-01-01T00:00:00.000Z' };
+  }
   return nextAuth.auth();
 }

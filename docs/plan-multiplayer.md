@@ -1,0 +1,47 @@
+# Several people at one table
+
+Feature 7, high (Alex): invite friends, each browser gets only its own player's view, changes appear without a reload, the bill is
+split equally. Taken over from `reference/werewolf/docs/plan-multiplayer.md`, but smaller: poker has one public room, and the only secrets
+are hole cards.
+
+## How it works
+
+**A seat can belong to a person.** `Seat.player` is the account's email, on the server only. A table without it (every old one)
+belongs to `createdBy`. `lib/game/players.ts` (pure) answers who sits where.
+
+**One view per player.** The stored game keeps everything. `viewGame(game, email)` cuts what one player may see, and every way to a browser
+ends in it. In the view the player's own seat is the one with `isHuman` and `humanPlayerName` is their name, so the page works as it
+does for one person. Other people's seats are marked `isGuest`. Nobody gets another account's email or cards. Only the host
+gets costs, models' errors and the tools to change models.
+
+**Joining.** The host opens a table as today and gets an invite link. Whoever opens it, signed in, sees the cast and takes the
+place of one character: the seat, the chips and the relations stay, the name becomes theirs, the bot goes. Possible until the first
+hand is dealt, and later between two hands, as long as a bot is left to replace. That is simpler than Werewolf's joining at the
+preview, because a poker character has no secret role to inherit.
+
+**Who runs it.** The host's page drives the bots, as today. Guests' pages only send their own moves and words. When the host is away
+for two minutes, a guest can take over. A person who doesn't act for 60 seconds while others wait is checked or folded, and sits out
+until they come back.
+
+**Live changes.** As in Werewolf: at the end of every action the server writes each player's cut view to `poker_views/{gameId}__{uid}`,
+and the browser listens to its own document only, with a Firebase custom token. Local development has no Firebase, so the listener sits
+behind one function (`watchTable`) that asks the server every second there.
+
+**The bill.** Every model call is divided equally among the people who are still in or watching. Each pays on their own account's
+terms: paid from the balance, free from their allowance. If somebody has nothing left, the table stops and says who. The pool of 5
+dollars a day counts each free share once.
+
+## Order
+
+1. [ ] Who sits where, and one view per player (`lib/game/players.ts`), used by every action. Nothing changes for one person.
+2. [ ] Invite link, the join page, taking a bot's place
+3. [ ] `watchTable`, with the local stand-in and a second local player to test with
+4. [ ] The host drives, guests only act. The clock for a person who doesn't act
+5. [ ] The split bill
+6. [ ] What two people see of each other: talk, results, going out, the host leaving
+7. [ ] Two strangers at one table, on a computer and a phone
+
+## Needed from Alex or Simona, before step 3 can go live
+
+- The public Firebase config of the shared project for poker's pages (`NEXT_PUBLIC_FIREBASE_*`, as Werewolf has it)
+- A rule for `poker_views`: a signed-in user may read documents whose `uid` field is theirs. Nobody may write.

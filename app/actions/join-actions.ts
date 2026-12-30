@@ -1,0 +1,91 @@
+'use server';
+
+import { randomBytes } from 'node:crypto';
+import { auth } from '@/auth';
+import { INVITES_OPEN } from '@/config/game';
+import { gameAction } from '@/lib/actions/game-action';
+import { writeMessages } from '@/lib/actions/messages';
+import { getTierAndKeys } from '@/lib/api-keys';
+import { COLLECTIONS, db, stripUndefined } from '@/lib/firebase/server';
+import { freePlaces, joinProblem, sitDown } from '@/lib/game/join';
+import { belongsTo, seatOf } from '@/lib/game/players';
+import { logger } from '@/lib/logging/logger';
+import { screenHumanInput } from '@/lib/screen/screen';
+import { RECIPIENT_ALL, type Game } from '@/models/game';
+
+/** The path of the host's invite link. A new link makes the old one useless. */
+export const inviteLink = gameAction('inviteLink', {}, async ({ game }, renew: boolean = false): Promise<string> => {
+  if (!INVITES_OPEN) throw new Error('Invites are not open yet');
+  const token = (!renew && game.invite) || randomBytes(12).toString('base64url');
+  if (token !== game.invite) await db.collection(COLLECTIONS.games).doc(game.id).update({ invite: token });
+  return `/games/${encodeURIComponent(game.id)}/join?key=${token}`;
+});
+
+/** What somebody with a link sees before sitting down. No cards, no emails. */
+export interface OpenTable {
+  theme: string;
+  scene: string;
+  host: string;
+  hand: number;
+  places: { name: string; story: string; chips: number }[];
+  /** Set when they already sit here. */
+  seated: boolean;
+}
+
+async function invited(gameId: string, key: string): Promise<{ email: string; game: Game } | null> {
+  const email = (await auth())?.user?.email;
+  if (!INVITES_OPEN || !email || typeof key !== 'string' || !key) return null;
+  const game = (await db.collection(COLLECTIONS.games).doc(gameId).get()).data() as Game | undefined;
+  return game?.invite === key ? { email, game } : null;
+}
+
+/** Null for a wrong or old link: which of the two is nobody's business. */
+export async function tableToJoin(gameId: string, key: string): Promise<OpenTable | null> {
+  const found = await invited(gameId, key);
+  if (!found) return null;
+  const { email, game } = found;
+  return {
+    theme: game.theme,
+    scene: game.scene,
+    host: seatOf(game, game.createdBy)?.name ?? '',
+    hand: game.handNumber,
+    places: freePlaces(game).map((name) => ({
+      name,
+      story: game.bots.find((b) => b.name === name)?.story ?? '',
+      chips: game.seats.find((s) => s.name === name)!.stack,
+    })),
+    seated: belongsTo(game, email),
+  };
+}
+
+/** Sit down in a character's place. Returns what stands in the way, or null when it worked. */
+export async function joinTable(gameId: string, key: string, wanted: { name: string; place: string }): Promise<string | null> {
+  const found = await invited(gameId, key);
+  if (!found) return 'This invite is not valid any more. Ask your friend for a new one.';
+  const { email, game } = found;
+  const who = { email, name: String(wanted.name).trim(), place: String(wanted.place) };
+  const early = joinProblem(game, who);
+  if (early) return early;
+
+  // The name goes into every character's prompt.
+  const { tier, apiKeys } = await getTierAndKeys(email);
+  const screen = await screenHumanInput({ source: 'preview', text: `Player name: ${who.name}`, userEmail: email, apiKeys, tier });
+  if (screen.blocked) return screen.message ?? 'This name can\'t be used here. Please pick another one.';
+
+  const ref = db.collection(COLLECTIONS.games).doc(gameId);
+  const problem = await db.runTransaction(async (tx) => {
+    const now = (await tx.get(ref)).data() as Game | undefined;
+    if (!now || now.invite !== key) return 'This invite is not valid any more. Ask your friend for a new one.';
+    const late = joinProblem(now, who);
+    if (late) return late;
+    const chips = now.seats.find((s) => s.name === who.place)!.stack.toLocaleString('en-US');
+    const { messageCounter } = writeMessages(tx, ref, now, [{
+      recipientName: RECIPIENT_ALL, authorName: 'GM', messageType: 'GAME_ACTION', handNumber: now.handNumber,
+      msg: `${who.name} sits down in the place of ${who.place}, with ${chips} chips.`,
+    }]);
+    tx.update(ref, { ...stripUndefined(sitDown(now, who)), messageCounter });
+    return null;
+  });
+  if (!problem) logger.info('a player joined', { gameId });
+  return problem;
+}

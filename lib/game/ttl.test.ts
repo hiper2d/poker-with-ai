@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Timestamp } from 'firebase-admin/firestore';
 import { GAME_CONFIG } from '@/config/game';
 import { expiryDate, gameExpiry, withoutExpiry } from '@/lib/game/ttl';
-import { sanitizeGame } from '@/lib/game/sanitize';
+import { viewGame } from '@/lib/game/players';
 import { gameWith } from '@/lib/game/test-fixtures';
 
 describe('table TTL', () => {
@@ -27,7 +27,7 @@ describe('table TTL', () => {
 
   it('never sends the storage-only Timestamp to the client', () => {
     const stored = { ...gameWith({}), expireAt: Timestamp.now() };
-    expect('expireAt' in sanitizeGame(stored)).toBe(false);
+    expect('expireAt' in viewGame(stored, 'u')).toBe(false);
     expect(withoutExpiry({ id: 'm', expireAt: Timestamp.now() })).toEqual({ id: 'm' });
   });
 });

@@ -46,7 +46,12 @@ export type SeatStatus = 'active' | 'eliminated';
 export interface Seat {
   seatIndex: number;
   name: string; // names are the identifiers everywhere, like in werewolf
+  /** Stored: a person sits here. In a player's view: this is their own seat (lib/game/players.ts). */
   isHuman: boolean;
+  /** The account that plays here, on the server only. A table without it belongs to its host. */
+  player?: string;
+  /** In a player's view: another person sits here. */
+  isGuest?: boolean;
   stack: number;
   status: SeatStatus;
   eliminatedInHand?: number;
@@ -195,9 +200,13 @@ export interface Game {
   theme: string;
   scene: string; // why these characters sat down at this table
   status: GameState;
-  createdBy: string; // user email
+  createdBy: string; // the host's email; empty in a guest's view
   createdWithTier: string;
   humanPlayerName: string;
+  /** The key in the host's invite link. Never in a guest's view. */
+  invite?: string;
+  /** The emails of the people who joined, for finding their tables. On the server only. */
+  guests?: string[];
   seats: Seat[];
   bots: Bot[];
   buttonSeat: number;
