@@ -4,6 +4,7 @@ import { GAME_CONFIG } from '@/config/game';
 import type { ApiKeyMap } from '@/config/models';
 import { gameAction, type ActionContext } from '@/lib/actions/game-action';
 import { screenHumanInput } from '@/lib/screen/screen';
+import { clockMove, withAway } from '@/lib/game/clock';
 import { styleChanges, wordsShow } from '@/lib/game/play-style';
 import { relationChanges } from '@/lib/game/relations';
 import { applyFeelings, type FeelingChanges, type Feelings } from '@/lib/game/feelings';
@@ -446,6 +447,7 @@ export const humanAction = gameAction(
     const dealt = hand.board.length;
     readAt.set(game, stepOf(game));
     applyAction(hand, action);
+    game.seats = withAway(game.seats, ctx.me, false);
     await saveGame(game, [actionMessage(game, action), ...boardMessage(game, dealt)]);
     return {
       game: ctx.view(game),
@@ -453,6 +455,24 @@ export const humanAction = gameAction(
       progressed: true,
       gameError: laneError(ctx.view(game), 'game'),
     };
+  },
+);
+
+/** Time is up for a person: check or fold for them. Any page at the table may ask, the server's clock decides. */
+export const passTurn = gameAction(
+  'passTurn',
+  { expectState: [GAME_STATES.BETTING], anyPlayer: true },
+  async ({ game }: ActionContext): Promise<void> => {
+    const move = clockMove(game, Date.now());
+    if (!move) return;
+    const dealt = game.hand!.board.length;
+    readAt.set(game, stepOf(game));
+    applyAction(game.hand!, move);
+    game.seats = withAway(game.seats, move.player, true);
+    await saveGame(game, [
+      fromGm(game, 'GAME_ACTION', `${move.player} is away and ${move.type}s.`),
+      ...boardMessage(game, dealt),
+    ]);
   },
 );
 
@@ -990,6 +1010,8 @@ async function saveGame(game: Game, says: NewMessage[], feel?: (now: Game) => Fe
     relations: _relations,
     ...owned
   } = game as Game & { expireAt?: unknown };
+  owned.movedAt = Date.now();
+  game.movedAt = owned.movedAt;
   const ref = db.collection(COLLECTIONS.games).doc(game.id);
   const feelings = await db.runTransaction(async (tx): Promise<Feelings> => {
     const stored = (await tx.get(ref)).data() as Game | undefined;

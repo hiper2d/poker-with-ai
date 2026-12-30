@@ -52,6 +52,8 @@ export interface Seat {
   player?: string;
   /** In a player's view: another person sits here. */
   isGuest?: boolean;
+  /** A person whose clock ran out, until they act again (lib/game/clock.ts). */
+  away?: boolean;
   stack: number;
   status: SeatStatus;
   eliminatedInHand?: number;
@@ -203,6 +205,8 @@ export interface Game {
   createdBy: string; // the host's email; empty in a guest's view
   createdWithTier: string;
   humanPlayerName: string;
+  /** When the hand last moved on. The clock for people counts from here. */
+  movedAt?: number;
   /** The key in the host's invite link. Never in a guest's view. */
   invite?: string;
   /** The emails of the people who joined, for finding their tables. On the server only. */

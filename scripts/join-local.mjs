@@ -1,10 +1,10 @@
 // Two people at one local table (POKER_LOCAL=1): the host opens it and invites, Rita takes a character's seat.
-//   node scripts/join-local.mjs http://localhost:3214 [width height]
+//   node scripts/join-local.mjs http://localhost:3214 [width height] [away]      away: Rita never acts, for 75 seconds
 import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const { open } = await import(pathToFileURL(`${process.cwd()}/browser.mjs`));
-const [base = 'http://localhost:3214', width = '1280', height = '900'] = process.argv.slice(2);
+const [base = 'http://localhost:3214', width = '1280', height = '900', manner = ''] = process.argv.slice(2);
 mkdirSync('shots', { recursive: true });
 const p = await open(`${base}/games/new`, Number(width), Number(height));
 const button = (text) => `[...document.querySelectorAll('button')].find((b) => !b.disabled && b.offsetParent && new RegExp(${JSON.stringify(text)}, 'i').test((b.innerText.trim() || b.title || b.ariaLabel || '')))`;
@@ -78,12 +78,16 @@ try {
   await rita.goto(hers + path);
   const pressIn = (page, text) => page.eval(`(() => { const b = ${button(text)}; b?.click(); return !!b })()`);
   const turns = { host: 0, rita: 0, hands: 0 };
-  for (const end = Date.now() + 25_000; Date.now() < end; await p.wait(250)) {
+  for (const end = Date.now() + (manner === 'away' ? 75_000 : 25_000); Date.now() < end; await p.wait(250)) {
     if (await press('^(check|call)')) turns.host++;
     if (await press('^deal next hand$')) turns.hands++;
+    if (manner === 'away') {
+      if (!turns.shot && (await p.eval(`/\\d+ seconds/i.test(document.body.innerText)`))) { turns.shot = true; await p.shot(`shots/join-${width}-clock.png`); }
+      continue;
+    }
     if (await pressIn(rita, '^(check|call)')) { if (!turns.rita++) await rita.shot(`shots/join-${width}-guest-turn.png`); }
   }
-  console.log(turns);
+  console.log(turns, 'passed over:', (await table()).match(/Rita is away[^.]*\./g));
   await rita.shot(`shots/join-${width}-guest.png`);
   await p.shot(`shots/join-${width}-host.png`);
   await rita.close();

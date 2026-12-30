@@ -11,6 +11,7 @@ import {
   continueChat,
   humanAction,
   nextHand,
+  passTurn,
   retryLane,
   selectChatSpeakers,
   sendChatMessage,
@@ -22,6 +23,7 @@ import { Avatar, Button, CapsLabel, ChatBubble, Pill, PlayingCard, SeatPill, Tab
 import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
 import InviteDialog from '@/components/InviteDialog';
 import { watchTable } from '@/lib/watch-table';
+import { turnEnds } from '@/lib/game/clock';
 import ShownHand from '@/components/ui/ShownHand';
 import { GAME_CONFIG } from '@/config/game';
 import { findModelConfig } from '@/config/models';
@@ -457,6 +459,17 @@ export default function GameRoom({
       pumpCancelledRef.current = true;
     };
   }, [pumpTick, present, hosting]);
+
+  // A person who lets the others wait too long is passed over. The server checks the time again.
+  const clockEnds = shared ? turnEnds(game) : null;
+  useEffect(() => {
+    if (clockEnds === null) return;
+    // Asked again until it works: this computer's clock may be ahead of the server's.
+    const timer = setInterval(() => {
+      if (Date.now() > clockEnds + 1000) void passTurn(gameRef.current.id).catch(() => {});
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [clockEnds]);
 
   // What the others do. Never over a step of this page's own that is still on its way.
   const actingRef = useRef(false);
@@ -1674,7 +1687,7 @@ function MobileTable({
                       }}
                     >
                       {acting && (
-                        <ActingBadge paused={paused} />
+                        <ActingBadge paused={paused} ends={turnEnds(game)} />
                       )}
                       <button type="button" onClick={() => onBotClick(seat.name)} className="block text-left">
                         {pill}
@@ -2229,7 +2242,7 @@ function PokerTable({
                 }}
               >
                 {acting && (
-                  <ActingBadge paused={paused} />
+                  <ActingBadge paused={paused} ends={turnEnds(game)} />
                 )}
                 {(() => {
                   const pill = (
@@ -2475,14 +2488,23 @@ function HeroBar({
 }
 
 /** Over the seat whose turn it is. */
-function ActingBadge({ paused }: { paused: boolean }) {
+function ActingBadge({ paused, ends }: { paused: boolean; /** The clock of a person others wait for. */ ends: number | null }) {
+  const [left, setLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (ends === null) return;
+    const timer = setInterval(() => setLeft(Math.max(Math.ceil((ends - Date.now()) / 1000), 0)), 500);
+    return () => {
+      clearInterval(timer);
+      setLeft(null);
+    };
+  }, [ends]);
   return (
     <div
       className={`absolute -top-[13px] left-1/2 z-[2] -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[8px] uppercase tracking-[0.22em] ${
         paused ? 'border border-line bg-panel text-sage' : 'bg-gold text-[color:var(--t-acc-ink)]'
       }`}
     >
-      {paused ? 'Paused' : 'Acting'}
+      {paused ? 'Paused' : left !== null && left <= 30 ? `${left} seconds` : 'Acting'}
     </div>
   );
 }
