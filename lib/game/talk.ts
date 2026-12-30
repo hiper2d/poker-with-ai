@@ -146,7 +146,8 @@ export function talkChanges(
     const words = STYLE_WORDS[style.push](listener, speaker);
     styles.push({
       name: listener, style: next, since: hand, talk: hand,
-      reason: `${words} in hand #${hand}.`,
+      // On the seat card "Playing steady" alone would look as if the words had done nothing.
+      reason: `${words} in hand #${hand}${next === 'steady' ? `: ${listener} is no longer ${now}` : ''}.`,
       text: `${words}: ${listener} is ${strength(next) > strength(now) ? `${next} now` : `no longer ${now}`}.`,
     });
   }
@@ -159,7 +160,7 @@ export function talkChanges(
     const words = `${listener} ${relation === 'warmer' ? 'liked' : "didn't like"} what ${speaker} said`;
     relations.push({
       name: listener, toward: speaker, relation: next, since: hand, talk: hand,
-      reason: `${words} in hand #${hand}.`,
+      reason: `${words} in hand #${hand}${next === 'neutral' ? ` and ${nowFeels(now, next, speaker)}` : ''}.`,
       text: `${words} and ${nowFeels(now, next, speaker)}.`,
     });
   }

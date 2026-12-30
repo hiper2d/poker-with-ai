@@ -61,7 +61,7 @@ describe('what is made of the answers', () => {
     const { styles, relations } = talkChanges(gameWith({}), [
       { listener: 'Vex', speaker: 'Paul', style: { push: 'provokes', probability: 0.9 }, relation: 'colder' },
     ]);
-    expect(styles[0]).toMatchObject({ text: "Paul got under Vex's skin: Vex is bold now.", talk: 4 });
+    expect(styles[0]).toMatchObject({ text: "Paul got under Vex's skin: Vex is bold now.", reason: "Paul got under Vex's skin in hand #4.", talk: 4 });
     expect(relations[0].text).toBe("Vex didn't like what Paul said and now dislikes Paul.");
   });
 
@@ -72,6 +72,9 @@ describe('what is made of the answers', () => {
     );
     expect(styles[0].text).toBe("Paul got under Vex's skin: Vex is no longer cautious.");
     expect(relations[0].text).toBe("Vex didn't like what Paul said and no longer likes Paul.");
+    // The seat card has only the reason, beside "Playing steady".
+    expect(styles[0].reason).toBe("Paul got under Vex's skin in hand #4: Vex is no longer cautious.");
+    expect(relations[0].reason).toBe("Vex didn't like what Paul said in hand #4 and no longer likes Paul.");
     const softer = talkChanges(gameWith({ relations: { Vex: { Paul: { relation: 'hates', since: 1 } } } }), [
       { listener: 'Vex', speaker: 'Paul', relation: 'warmer' },
     ]);

@@ -151,10 +151,11 @@ export const isWordsShowing = (m: { messageType: string; msg: unknown }): boolea
  * The first move that fits a style the player talked a bot into. Once per change, so that the player
  * sees what their words did. The style itself stays as it is.
  */
-export function wordsShow(game: Pick<Game, 'playStyles' | 'humanPlayerName'>, name: string, move: ActionType): StyleChange[] {
+export function wordsShow(game: Pick<Game, 'playStyles' | 'seats'>, name: string, move: ActionType): StyleChange[] {
   const state = game.playStyles?.[name];
   const did = state && SHOWS_IN[state.style][move];
-  if (!did || state.shown || state.talk !== state.since || !state.reason?.startsWith(`${game.humanPlayerName} `)) return [];
-  const why = state.reason.replace(/ in hand #\d+\.$/, '');
+  const reason = state?.reason ?? '';
+  if (!did || state.shown || state.talk !== state.since || !game.seats.some((s) => s.isHuman && reason.startsWith(`${s.name} `))) return [];
+  const why = reason.replace(/ in hand #\d+\.$/, '');
   return [{ ...state, name, shown: true, text: `${name} is ${state.style} and ${did}, because ${why}.` }];
 }

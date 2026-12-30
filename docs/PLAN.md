@@ -56,8 +56,9 @@ What was dull or unclear when I played it (with stand-in models, so this says no
       Mara's skin." (`wordsShow` in `lib/game/play-style.ts`). It is the headline over the table, too.
 - [x] Found by a player on a phone (2026-12-30): when nobody posted a small blind and everybody folded, the game stopped for good. The
       big blind wins the hand now. Tables that stopped like this go on with "Try again".
-- [ ] From the same player: after an insult the card says "Playing steady" and "has nothing against you", because the bot was cautious
-      and friendly before. The card should say what changed. Also: a long raising war is one dense paragraph in the events.
+- [x] From the same player: after an insult the card said only "Playing steady" and "has nothing against you", because the bot was cautious
+      and friendly before. The reason says what changed now.
+- [ ] A long raising war is one dense paragraph in the events.
 - [x] The new table form says how the game is played: chips, blinds, last one standing
 
 ## Built: duplicate accounts

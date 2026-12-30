@@ -42,8 +42,7 @@ dollars a day counts each free share once.
    [x] The clock for a person who doesn't act: 60 seconds, then 8 until they act again (`lib/game/clock.ts`)
    [ ] A guest takes over when the host is away. Until then the table waits for the host's page.
 5. [ ] The split bill
-6. [ ] What two people see of each other: talk, results, going out, the host leaving. Known: `wordsShow` only knows the host's words
-   (`humanPlayerName` of the stored game), and a seat taken after a showdown hides the character's open cards
+6. [ ] What two people see of each other: talk, results, going out, the host leaving. Known: a seat taken after a showdown hides the character's open cards
 7. [ ] Two strangers at one table, on a computer and a phone
 
 ## Needed from Alex or Simona, before step 3 can go live
