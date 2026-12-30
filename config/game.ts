@@ -1,4 +1,6 @@
 /** Table + tournament rules. Pure data — no logic. */
+import { isLocalPlay } from '@/lib/local/mode';
+
 export const GAME_CONFIG = {
   minPlayers: 2,
   maxPlayers: 6,
@@ -49,4 +51,4 @@ export const GAME_CONFIG = {
  * Inviting friends to a table (docs/plan-multiplayer.md). Closed until a guest's page follows the game
  * by itself and the bill is split. Open in local play, where it is being built.
  */
-export const INVITES_OPEN = process.env.NODE_ENV === 'development' && process.env.POKER_LOCAL === '1';
+export const INVITES_OPEN = isLocalPlay();
