@@ -2,7 +2,7 @@
 import { GAME_CONFIG } from '@/config/game';
 import type { HandState } from '@/lib/engine/types';
 import { blindLevelForHand } from '@/lib/game/flow';
-import type { Game } from '@/models/game';
+import type { Game, HandRecord } from '@/models/game';
 
 const chips = (n: number) => n.toLocaleString('en-US');
 
@@ -30,18 +30,23 @@ export const isSettled = (game: Pick<Game, 'status'>): boolean => game.status ==
 export function resultView(game: Pick<Game, 'handHistory' | 'handNumber' | 'status' | 'humanPlayerName'>): ResultView | null {
   const record = game.handHistory[game.handHistory.length - 1];
   if (!isSettled(game) || !record || record.handNumber !== game.handNumber) return null;
+  return recordView(record, game.humanPlayerName, game.status === 'HAND_RESULTS');
+}
+
+/** Any settled hand. `more` when another hand follows, which may have higher blinds. */
+export function recordView(record: HandRecord, you: string, more = false): ResultView | null {
   const winners = [...record.winners].sort((a, b) => b.amountWon - a.amountWon);
   if (!winners.length) return null;
-  const who = (name: string) => (name === game.humanPlayerName ? 'You' : name);
-  const next = blindLevelForHand(game.handNumber + 1);
+  const who = (name: string) => (name === you ? 'You' : name);
+  const next = blindLevelForHand(record.handNumber + 1);
   const blinds = GAME_CONFIG.blindLevels[next];
   const notes = [
-    ...(record.returned ? [`${chips(record.returned.amount)} nobody called went back to ${record.returned.name === game.humanPlayerName ? 'you' : record.returned.name}`] : []),
-    ...(game.status === 'HAND_RESULTS' && next > blindLevelForHand(game.handNumber) ? [`Blinds go up to ${chips(blinds.smallBlind)} / ${chips(blinds.bigBlind)}`] : []),
+    ...(record.returned ? [`${chips(record.returned.amount)} nobody called went back to ${record.returned.name === you ? 'you' : record.returned.name}`] : []),
+    ...(more && next > blindLevelForHand(record.handNumber) ? [`Blinds go up to ${chips(blinds.smallBlind)} / ${chips(blinds.bigBlind)}`] : []),
   ];
   const [first, ...rest] = winners;
   const title = !rest.length
-    ? `${who(first.name)} ${first.name === game.humanPlayerName ? 'win' : 'wins'} ${chips(first.amountWon)}`
+    ? `${who(first.name)} ${first.name === you ? 'win' : 'wins'} ${chips(first.amountWon)}`
     : winners.map((w) => `${who(w.name)} ${chips(w.amountWon)}`).join(' · ');
   return {
     title,

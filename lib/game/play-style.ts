@@ -6,7 +6,7 @@
  * ones scared, a big win makes anybody bold. Both ends are weaknesses a player can use. They wear
  * off, so a table can't get stuck there.
  */
-import type { HandResult, HandState } from '@/lib/engine/types';
+import type { ActionType, HandResult, HandState } from '@/lib/engine/types';
 import type { Bot, Game } from '@/models/game';
 
 export const PLAY_STYLES = ['scared', 'cautious', 'steady', 'bold', 'reckless'] as const;
@@ -20,6 +20,8 @@ export interface PlayStyleState {
   reason?: string;
   /** The last hand in which words moved it (lib/game/talk.ts allows one step per hand). */
   talk?: number;
+  /** The player's words did this, and the table has said so when it showed in a move. */
+  shown?: boolean;
 }
 
 export interface StyleChange extends PlayStyleState {
@@ -125,4 +127,25 @@ export function styleChanges(
     });
   }
   return changes;
+}
+
+/** The moves in which a style shows. A steady player's moves say nothing. */
+const SHOWS_IN: Record<PlayStyle, Partial<Record<ActionType, string>>> = {
+  scared: { fold: 'folds' },
+  cautious: { fold: 'folds' },
+  steady: {},
+  bold: { bet: 'bets', raise: 'raises' },
+  reckless: { bet: 'bets', raise: 'raises', call: 'calls' },
+};
+
+/**
+ * The first move that fits a style the player talked a bot into. Once per change, so that the player
+ * sees what their words did. The style itself stays as it is.
+ */
+export function wordsShow(game: Pick<Game, 'playStyles' | 'humanPlayerName'>, name: string, move: ActionType): StyleChange[] {
+  const state = game.playStyles?.[name];
+  const did = state && SHOWS_IN[state.style][move];
+  if (!did || state.shown || state.talk !== state.since || !state.reason?.startsWith(`${game.humanPlayerName} `)) return [];
+  const why = state.reason.replace(/ in hand #\d+\.$/, '');
+  return [{ ...state, name, shown: true, text: `${name} is ${state.style} and ${did}, because ${why}.` }];
 }

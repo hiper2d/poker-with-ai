@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, out or won). The hand waits on
+ * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, out, won or stopped). The hand waits on
  * the human, so GameRoom's pumps stop immediately and no server action ever fires.
  * Names/stacks deliberately include the longest realistic strings (model tags, five-digit
  * stacks, "raise 12,000" action lines) — this page exists to catch layout overflow.
@@ -107,22 +107,36 @@ const settled: Game = {
 };
 const without = (names: string[]) => settled.seats.map((s) => (names.includes(s.name) ? { ...s, stack: 0, status: 'eliminated' as const, eliminatedInHand: 3 } : s));
 const SHOWS: Record<string, Game> = {
+  stopped: {
+    ...game,
+    hand: { ...hand, toAct: 'Chani' },
+    gameError: { message: "Chani couldn't answer: the model call failed.", details: 'dev preview', failedAction: 'advanceGame', actor: 'Chani', model: MODELS[1], retryable: true, timestamp: 0 },
+  },
   result: settled,
   out: { ...settled, seats: without(['Paul', 'Feyd']) },
   won: { ...settled, status: 'GAME_OVER', seats: without(NAMES.slice(1)) },
 };
 
-const messages: GameMessage[] = [
-  {
-    id: 'dev-1',
-    recipientName: 'ALL',
-    authorName: 'GM',
-    msg: 'Feyd bets 900. The table holds its breath while the Harkonnen grins.',
-    messageType: 'GAME_ACTION',
-    handNumber: 3,
-    timestamp: 1755000000000,
-  },
+/** Every kind of line the talk can have, in the order of a real hand. */
+const LOG: [GameMessage['messageType'], string, string][] = [
+  ['GAME_ACTION', 'GM', 'Hand #3: the blinds go up to 100/200.'],
+  ['GAME_ACTION', 'Chani', 'Chani folds.'],
+  ['GAME_ACTION', 'Stilgar', 'Stilgar folds.'],
+  ['GAME_ACTION', 'Jessica', 'Jessica raises to 600.'],
+  ['TABLE_TALK', 'Jessica', 'You look tired, Paul.'],
+  ['HUMAN_PLAYER_MESSAGE', 'Paul', 'And you talk too much.'],
+  ['PLAY_STYLE', 'GM', "Paul got under Jessica's skin: Jessica is reckless now."],
+  ['GAME_ACTION', 'Paul', 'Paul calls.'],
+  ['BOARD', 'GM', 'Flop: 9s 3h Td.'],
+  ['GAME_ACTION', 'Jessica', 'Jessica bets 12,000 and is all in.'],
+  ['PLAY_STYLE', 'GM', "Jessica is reckless and bets, because Paul got under Jessica's skin."],
+  ['GAME_ACTION', 'Feyd', 'Feyd calls and is all in.'],
+  ['BOARD', 'GM', 'Turn: Qs. River: 8c.'],
+  ['HAND_RESULT', 'GM', 'Chani wins 42,750 with Full House (9d 9c). Feyd is out.'],
 ];
+const messages: GameMessage[] = LOG.map(([messageType, authorName, msg], i) => ({
+  id: `dev-${i}`, recipientName: 'ALL', authorName, msg, messageType, handNumber: 3, timestamp: 1755000000000 + i * 4000,
+}));
 
 export default function DevTable() {
   const params = useSearchParams();

@@ -18,8 +18,8 @@ export interface FeelingChanges {
 /** The two fields after the changes, and what the log says about them. */
 export function applyFeelings(game: Feelings & Pick<Game, 'handNumber'>, { styles, relations }: FeelingChanges): { fields: Feelings; says: NewMessage[] } {
   const playStyles = { ...game.playStyles };
-  for (const { name, style, since, reason, talk } of styles) {
-    playStyles[name] = { style, since, reason, talk: talk ?? playStyles[name]?.talk };
+  for (const { name, style, since, reason, talk, shown } of styles) {
+    playStyles[name] = { style, since, reason, talk: talk ?? playStyles[name]?.talk, shown };
   }
   const edges = { ...game.relations };
   for (const { name, toward, relation, since, reason, talk } of relations) {

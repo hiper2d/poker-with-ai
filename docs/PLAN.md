@@ -36,8 +36,8 @@ What was dull or unclear when I played it (with stand-in models, so this says no
 - [x] After you fold the others' moves follow each other without a pause. The models' own thinking time stays. Is that enough?
 - [x] Speech bubbles: none on the felt of an upright phone (the talk has its strip there, the seat gets a mark), none over shown cards
 - [x] A result stands where the pot was: who won how much with what. Every shown hand has its name.
-- [ ] The events list is noisy: every check is a line, the big moments look like the small ones.
-- [ ] A seat says it is thinking while the game is stopped by an error or a limit.
+- [x] The events list: one paragraph per street, all-ins and results stand out, no trace of the Pit Boss (`lib/game/event-feed.ts`)
+- [x] A game stopped by an error or a limit says "paused" on the seat and beside the buttons. On a phone the error box no longer hides the table.
 - [x] Going out and winning: your place, who sent you home, a new table, or watch on. Before, the game was stuck one hand after you went out.
 - [x] The new table page says at once when the day's tables are used up. The list of tables names the rivals and your chips.
 - [x] Blinds and button after somebody is out: the dead button rule (`nextPositions` in `lib/game/flow.ts`)
@@ -46,8 +46,9 @@ What was dull or unclear when I played it (with stand-in models, so this says no
 - [ ] The length of a tournament. With stand-ins (they call too much, so real ones may differ), the middle of 150 games each:
       4 seats 87 hands and 509 moves, 6 seats 106 hands and 685 moves. With blinds up every 5 hands instead of 8: 64 and 106
       hands. At 4 seconds a move that is well over half an hour. Measure with real models before changing the numbers.
-- [ ] You can't see that your words changed how somebody plays a hand. Say it when it happens: "Silas is bold and bets."
-- [ ] The new table form talks about "rival models" and "per-model caps". A card player wants blinds and stacks.
+- [x] The first move that fits a style you talked somebody into gets a line: "Mara is reckless and calls, because Alex got under
+      Mara's skin." (`wordsShow` in `lib/game/play-style.ts`)
+- [x] The new table form says how the game is played: chips, blinds, last one standing
 
 ## Tech debt
 

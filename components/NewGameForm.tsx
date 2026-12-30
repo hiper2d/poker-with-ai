@@ -27,6 +27,8 @@ const SEAT_OPTIONS = Array.from(
 // default with the union of the active chips.
 const DEFAULT_BOT_MODELS = SUPPORTED_MODELS.map((m) => m.id);
 
+const first = GAME_CONFIG.blindLevels[0];
+
 export default function NewGameForm() {
   const router = useRouter();
   const [theme, setTheme] = useState('');
@@ -73,7 +75,7 @@ export default function NewGameForm() {
   const capacity = deckCapacity(botModelIds, tier, gmModelId);
   const capacityError =
     botModelIds.length > 0 && capacity < botCount
-      ? `Selected models can cover only ${capacity === FREE_TIER_UNLIMITED ? botCount : capacity} of ${botCount} bots on the free tier — per-model caps apply. Add more models.`
+      ? `These models can play only ${capacity === FREE_TIER_UNLIMITED ? botCount : capacity} of your ${botCount} rivals, because in free play each one takes a limited number of seats. Add another model.`
       : null;
 
   const onPreview = () =>
@@ -132,7 +134,7 @@ export default function NewGameForm() {
       seen.add(key);
     }
     if (dupes.size > 0) {
-      return `Character names must be unique (including yours) — duplicated: ${[...dupes].join(', ')}.`;
+      return `Character names must be unique (including yours) - duplicated: ${[...dupes].join(', ')}.`;
     }
     return null;
   })();
@@ -149,7 +151,7 @@ export default function NewGameForm() {
         />
         <div className="mt-4 flex items-baseline justify-between gap-3">
           <CapsLabel className="mb-2">Art style</CapsLabel>
-          <span className="text-xs text-sage-dim">optional — portraits and scenes</span>
+          <span className="text-xs text-sage-dim">optional, for portraits and scenes</span>
         </div>
         <input
           value={artStyle}
@@ -184,22 +186,26 @@ export default function NewGameForm() {
             ))}
           </div>
         </div>
+        <p className="text-sm leading-relaxed text-sage md:col-span-2">
+          No-Limit Hold&apos;em, last one standing wins. Everybody starts with {GAME_CONFIG.startingStack.toLocaleString('en-US')} chips.
+          Blinds start at {first.smallBlind} / {first.bigBlind} and go up every {GAME_CONFIG.handsPerBlindLevel} hands.
+        </p>
       </Panel>
 
       <Panel className="p-5">
         <div className="mb-3.5 flex items-baseline justify-between gap-3">
-          <CapsLabel>Rival models</CapsLabel>
+          <CapsLabel>Who plays your rivals</CapsLabel>
           <div className="text-xs text-sage-dim">
             {tier === 'free'
-              ? 'free tier — per-model bot caps apply'
-              : 'dealt randomly to characters'}
+              ? 'AI models, dealt at random. Some take only one seat in free play'
+              : 'AI models, dealt at random'}
           </div>
         </div>
         <ModelSelect
           options={pickerOptions}
           selected={botModelIds}
           onChange={setBotModelIds}
-          placeholder="Select rival models…"
+          placeholder="Pick the AI models…"
         />
         {capacityError && <p className="mt-2.5 text-xs text-loss">{capacityError}</p>}
         <div className="mt-5 border-t border-line-soft pt-4">
@@ -259,7 +265,7 @@ export default function NewGameForm() {
           <div className="flex items-baseline justify-between gap-3">
             <CapsLabel>Your rivals</CapsLabel>
             <span className="text-xs text-sage-dim">
-              {preview.characters.length} rivals — {preview.characters.length + 1} at the table with you
+              {preview.characters.length + 1} at the table with you
             </span>
           </div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">

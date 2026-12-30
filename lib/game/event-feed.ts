@@ -1,0 +1,86 @@
+/**
+ * What the events list shows. The log has a line for every check; the player gets one paragraph per
+ * street, and the moments that matter (an all-in, a result, blinds that go up) stand out. Pure.
+ */
+import { recordView, type ResultView } from '@/lib/game/result-view';
+import type { Game, GameMessage } from '@/models/game';
+
+export type FeedItem =
+  /** Talk, feelings, the story: shown as it is. */
+  | { kind: 'message'; id: string; message: GameMessage }
+  | { kind: 'deal'; id: string; hand: number; text: string; raised: boolean }
+  | { kind: 'moves'; id: string; text: string }
+  | { kind: 'allIn'; id: string; text: string }
+  | { kind: 'board'; id: string; streets: { name: string; cards: string[] }[] }
+  | { kind: 'result'; id: string; result: ResultView };
+
+/** Trace of how the table works, not something that happened in the game. */
+const HIDDEN = ['COMPACTION', 'GM_ROUTER_SELECTION'];
+const EVENTS = ['GAME_ACTION', 'BOARD', 'HAND_RESULT', ...HIDDEN];
+const SUITS: Record<string, string> = { h: '♥', d: '♦', c: '♣', s: '♠' };
+
+export const isAllIn = (m: Pick<GameMessage, 'messageType' | 'msg'>): boolean =>
+  m.messageType === 'GAME_ACTION' && typeof m.msg === 'string' && m.msg.endsWith(' and is all in.');
+
+/** The moments worth another look than a check. */
+export const isBigMoment = (m: Pick<GameMessage, 'messageType' | 'msg'>): boolean => m.messageType === 'HAND_RESULT' || isAllIn(m);
+
+/** "Td" as "10♦". */
+export const cardText = (card: string): string => `${card[0] === 'T' ? '10' : card[0]}${SUITS[card[1]] ?? card[1]}`;
+
+/** Card codes in brackets, as the log writes shown hands, the way a player reads them. */
+export const withSuits = (text: string): string =>
+  text.replace(/\(([2-9TJQKA][hdcs](?: [2-9TJQKA][hdcs])*)\)/g, (_, cards: string) => `(${cards.split(' ').map(cardText).join(' ')})`);
+
+const andList = (names: string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+/** Neighbours who do the same share a sentence: "Vex and Mara check. Paul bets 400." */
+function movesText(moves: GameMessage[]): string {
+  const said: { names: string[]; text: string; did: string }[] = [];
+  for (const m of moves) {
+    const text = String(m.msg);
+    const did = text.startsWith(`${m.authorName} `) ? text.slice(m.authorName.length + 1) : '';
+    const last = said[said.length - 1];
+    if (last && ['checks.', 'folds.', 'calls.'].includes(did) && last.did === did) last.names.push(m.authorName);
+    else said.push({ names: [m.authorName], text, did });
+  }
+  return said.map((s) => (s.names.length > 1 ? `${andList(s.names)} ${s.did.replace('s.', '.')}` : s.text)).join(' ');
+}
+
+export function eventFeed(game: Pick<Game, 'handHistory' | 'humanPlayerName'>, messages: GameMessage[], withEvents: boolean): FeedItem[] {
+  const items: FeedItem[] = [];
+  let moves: GameMessage[] = [];
+  const flush = () => {
+    if (moves.length) items.push({ kind: 'moves', id: moves[0].id ?? '', text: movesText(moves) });
+    moves = [];
+  };
+  for (const m of messages) {
+    const id = m.id ?? '';
+    if (HIDDEN.includes(m.messageType)) continue;
+    if (!EVENTS.includes(m.messageType)) {
+      flush();
+      items.push({ kind: 'message', id, message: m });
+      continue;
+    }
+    if (!withEvents || typeof m.msg !== 'string') continue;
+    const text = m.msg;
+    const dealt = m.messageType === 'GAME_ACTION' && m.authorName === 'GM' ? text.match(/^Hand #\d+: (.*)$/) : null;
+    if (m.messageType === 'GAME_ACTION' && !dealt && !isAllIn(m)) {
+      moves.push(m);
+      continue;
+    }
+    flush();
+    if (dealt) {
+      items.push({ kind: 'deal', id, hand: m.handNumber, text: dealt[1][0].toUpperCase() + dealt[1].slice(1), raised: dealt[1].includes('go up') });
+    } else if (m.messageType === 'BOARD') {
+      const streets = text.split('.').map((s) => s.trim().split(': ')).filter((s) => s.length === 2);
+      items.push({ kind: 'board', id, streets: streets.map(([name, cards]) => ({ name, cards: cards.split(' ') })) });
+    } else if (m.messageType === 'HAND_RESULT') {
+      const record = game.handHistory.find((h) => h.handNumber === m.handNumber);
+      const result = record && recordView(record, game.humanPlayerName);
+      items.push({ kind: 'result', id, result: result ?? { title: withSuits(text), line: '', out: [], notes: [] } });
+    } else items.push({ kind: 'allIn', id, text });
+  }
+  flush();
+  return items;
+}

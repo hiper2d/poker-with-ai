@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildBotSystemPrompt } from '@/lib/ai/prompts/bot-prompts';
-import { startingStyles, styleChanges, styleOf, type PlayStyle } from './play-style';
+import { startingStyles, styleChanges, styleOf, wordsShow, type PlayStyle } from './play-style';
 import { gameWith } from './test-fixtures';
 
 const table = (style: PlayStyle, personaId: string, since = 0, handNumber = 4) => {
@@ -64,5 +64,25 @@ describe('play styles', () => {
     const calm = table('steady', 'rock');
     const scared = table('scared', 'rock');
     expect(buildBotSystemPrompt(scared, scared.bots[0])).toBe(buildBotSystemPrompt(calm, calm.bots[0]));
+  });
+});
+
+describe('words that show in a move', () => {
+  const talked = (over = {}) =>
+    gameWith({ playStyles: { Vex: { style: 'reckless', since: 4, talk: 4, reason: "Paul got under Vex's skin in hand #4.", ...over } } });
+
+  it('says it with the first move that fits', () => {
+    expect(wordsShow(talked(), 'Vex', 'raise')).toMatchObject([
+      { name: 'Vex', style: 'reckless', since: 4, shown: true, text: "Vex is reckless and raises, because Paul got under Vex's skin." },
+    ]);
+    expect(wordsShow(talked(), 'Vex', 'fold')).toEqual([]);
+    expect(wordsShow(talked({ style: 'scared' }), 'Vex', 'fold')).toHaveLength(1);
+  });
+
+  it('only once, and only for what the player said', () => {
+    expect(wordsShow(talked({ shown: true }), 'Vex', 'raise')).toEqual([]);
+    expect(wordsShow(talked({ reason: "Mara got under Vex's skin in hand #4." }), 'Vex', 'raise')).toEqual([]);
+    expect(wordsShow(talked({ since: 6, reason: 'Vex calmed down in hand #6.' }), 'Vex', 'raise')).toEqual([]);
+    expect(wordsShow(gameWith({}), 'Vex', 'raise')).toEqual([]);
   });
 });

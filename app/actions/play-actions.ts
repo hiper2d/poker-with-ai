@@ -4,7 +4,7 @@ import { GAME_CONFIG } from '@/config/game';
 import type { ApiKeyMap } from '@/config/models';
 import { gameAction, type ActionContext } from '@/lib/actions/game-action';
 import { screenHumanInput } from '@/lib/screen/screen';
-import { styleChanges } from '@/lib/game/play-style';
+import { styleChanges, wordsShow } from '@/lib/game/play-style';
 import { relationChanges } from '@/lib/game/relations';
 import { applyFeelings, type FeelingChanges, type Feelings } from '@/lib/game/feelings';
 import { hearWords, type Heard } from '@/lib/ai/judge';
@@ -603,7 +603,7 @@ function aiFailure(
   }
   const who = error.actor === PIT_BOSS ? 'The Pit Boss' : error.actor;
   return {
-    message: `${who} couldn't respond — the model call failed.`,
+    message: `${who} couldn't answer: the model call failed.`,
     details: error.details,
     failedAction,
     actor: error.actor,
@@ -744,7 +744,7 @@ async function playBotTurn(game: Game, hand: HandState, bot: Bot, check: () => P
       ? [{ recipientName: RECIPIENT_ALL, authorName: bot.name, msg: turn.tableTalk, messageType: 'TABLE_TALK' as const, handNumber: game.handNumber }]
       : []),
     ...boardMessage(game, dealt),
-  ]);
+  ], (now) => ({ styles: wordsShow(now, bot.name, turn.action.type), relations: [] }));
   await saveTurn(game.id, turn.turn);
   if (turn.tableTalk) {
     // A bot needling the table is a chat trigger of its own: ask the Pit Boss whether

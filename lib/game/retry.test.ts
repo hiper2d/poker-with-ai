@@ -4,7 +4,7 @@ import { gameWith } from './test-fixtures';
 import { effectiveModel, laneBlocked, laneRetry, retryNote } from './retry';
 
 const failure = (over: Partial<GameErrorState> = {}): GameErrorState => ({
-  message: "Vex couldn't respond — the model call failed.",
+  message: "Vex couldn't answer: the model call failed.",
   details: 'context length exceeded',
   failedAction: 'advanceGame',
   actor: 'Vex',

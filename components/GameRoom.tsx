@@ -25,6 +25,7 @@ import { GAME_CONFIG } from '@/config/game';
 import { findModelConfig } from '@/config/models';
 import { imagesInFlight, portraitOf, sceneUrlOf } from '@/lib/images/view';
 import type { ActionType, HandState } from '@/lib/engine/types';
+import { cardText, eventFeed, isBigMoment, withSuits, type FeedItem } from '@/lib/game/event-feed';
 import { STYLE_MEANS, styleOf } from '@/lib/game/play-style';
 import { feels, RELATION_MEANS, relationOf } from '@/lib/game/relations';
 import { finalPlace, isSettled, ordinal, resultView, runOut, sentHomeBy, type ResultView } from '@/lib/game/result-view';
@@ -44,12 +45,11 @@ const BUBBLE_MS = 15_000;
 const TALK_TYPES = ['TABLE_TALK', 'BOT_ANSWER', 'BOT_INTRO'];
 /** Shown in the "last event" banner — the Pit Boss's picks are trace, not headline news. */
 const BANNER_TYPES = ['GAME_ACTION', 'HAND_RESULT', 'COMPACTION'];
-const EVENT_TYPES = [...BANNER_TYPES, 'BOARD', 'GM_ROUTER_SELECTION'];
 /** What got to somebody, and why. Part of the conversation, so it shows even when events are hidden. */
 const FEELING_TYPES = ['PLAY_STYLE', 'RELATION'];
 /** Below this the player gets told the table is running out of things to say. */
 const LOW_BUDGET_WARNING = 3;
-/** The rail shows only the tail of the log (events included when shown) — older talk has
+/** The rail shows only the tail of the log, counted in what is on the screen. Older talk has
  *  been absorbed into bot memory. */
 const CHAT_FEED_LIMIT = 50;
 
@@ -506,6 +506,8 @@ export default function GameRoom({
   }, [autoDue, game.handNumber, onNextHand]);
 
   const myTurn = isHumanTurn(game);
+  // Stopped by an error or a limit: nobody is thinking, and the seats must not say so.
+  const paused = !myTurn && !!(gameError || error);
   const banners = messages.filter((m) => BANNER_TYPES.includes(m.messageType));
   const lastEvent = banners[banners.length - 1];
   // Before the first deal, show the level the next hand will be played at instead of 0 · 0.
@@ -530,7 +532,7 @@ export default function GameRoom({
                 {fmtTime(lastEvent.timestamp)}
               </div>
             </div>
-            <p className="font-serif text-xl leading-relaxed text-cream">{lastEvent.msg}</p>
+            <p className="font-serif text-xl leading-relaxed text-cream">{withSuits(lastEvent.msg)}</p>
             <div className="mt-4 flex justify-end">
               <button
                 onClick={() => setEventOpen(false)}
@@ -579,6 +581,7 @@ export default function GameRoom({
         onDismissBubble={(name) => setBubbles((b) => ({ ...b, [name]: '' }))}
         onBotClick={(name) => setBotDialog(name)}
         orientation={mode}
+        paused={paused}
       />
     );
     const chatProps = {
@@ -703,7 +706,9 @@ export default function GameRoom({
           <div className="flex-1" />
           {!myTurn && game.status !== 'GAME_OVER' && (
             <span className="min-w-0 truncate text-[11px] uppercase tracking-[0.2em] text-gold-pale">
-              {game.hand && !game.hand.complete && game.hand.toAct
+              {paused
+                ? 'paused'
+                : game.hand && !game.hand.complete && game.hand.toAct
                 ? `${game.hand.toAct} is thinking…`
                 : game.status === 'HAND_RESULTS'
                   ? 'hand complete'
@@ -754,12 +759,12 @@ export default function GameRoom({
               key={lastEvent.id}
               onClick={() => setEventOpen(true)}
               title="Show the full event"
-              className="event-banner row-in flex w-full items-center gap-3.5 rounded-2xl border border-line bg-panel px-3.5 py-2 text-left shadow-theme transition hover:border-gold-dark sm:px-4.5 sm:py-3"
+              className={`event-banner row-in flex w-full items-center gap-3.5 rounded-2xl border bg-panel px-3.5 py-2 text-left shadow-theme transition hover:border-gold-dark sm:px-4.5 sm:py-3 ${isBigMoment(lastEvent) ? 'border-gold' : 'border-line'}`}
             >
               <span className="h-2 w-2 flex-none rounded-full bg-gold shadow-[0_0_12px_2px_color-mix(in_srgb,var(--t-acc)_50%,transparent)]" />
               <div className="flex min-w-0 flex-col">
                 <div className="text-[10px] uppercase tracking-[0.2em] text-sage">Last event</div>
-                <div className="truncate font-serif text-lg leading-tight text-cream sm:text-xl">{lastEvent.msg}</div>
+                <div className={`truncate font-serif text-lg leading-tight text-cream sm:text-xl ${isBigMoment(lastEvent) ? '!text-gold-pale' : ''}`}>{withSuits(lastEvent.msg)}</div>
               </div>
               <div className="flex-1" />
               <div className="flex-none text-[11px] tracking-[0.1em] text-sage">
@@ -794,13 +799,14 @@ export default function GameRoom({
               bubbles={bubbles}
               onDismissBubble={(name) => setBubbles((b) => ({ ...b, [name]: '' }))}
               onBotClick={(name) => setBotDialog(name)}
+              paused={paused}
             />
           </div>
         </div>
 
         {dialogs}
 
-        <HeroBar game={game} myTurn={myTurn} acting={acting} onAction={onHumanAction} onNextHand={onNextHand} autoDeal={autoDeal} onAutoDeal={setAutoDeal} />
+        <HeroBar game={game} paused={paused} myTurn={myTurn} acting={acting} onAction={onHumanAction} onNextHand={onNextHand} autoDeal={autoDeal} onAutoDeal={setAutoDeal} />
       </div>
 
       <Rail
@@ -880,8 +886,9 @@ function FailureBanner({
         compact ? 'mx-4 mb-2 px-3 py-2.5' : 'mx-6 mt-3 px-4 py-3'
       }`}
     >
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
+      <div className={`flex flex-wrap items-start ${compact ? 'gap-2' : 'gap-3'}`}>
+        {/* On a phone the buttons go below the text, or they leave it one word per line. */}
+        <div className={compact ? 'w-full' : 'min-w-0 flex-1'}>
           <div className={`text-loss ${compact ? 'text-[12px]' : 'text-sm'}`}>
             {failure?.message ?? fallbackMessage ?? 'Something went wrong.'}
           </div>
@@ -895,15 +902,14 @@ function FailureBanner({
               )
             ) : retryable ? (
               <>
-                {stopped} Retry with the same model, or spend one call on another — that
-                won&apos;t change{failure?.actor ? ` ${failure.actor}'s` : ' anyone’s'} model for
-                the rest of the game.
+                {stopped} Try again, or let another model take over
+                {failure?.actor ? ` for ${failure.actor}` : ''} just this once.
               </>
             ) : (
               'Nobody was picked to speak, so there is nothing to retry. Say something else, or nudge the table, to try again.'
             )}
           </div>
-          {failure?.details && !limit && (
+          {failure?.details && !limit && !compact && (
             <div className="mt-1 truncate text-[11px] text-sage opacity-60" title={failure.details}>
               {failure.details}
             </div>
@@ -911,10 +917,10 @@ function FailureBanner({
         </div>
         {retryable && (
           <div className="flex flex-none items-center gap-2">
-            <Pill onClick={() => void run(() => onRetry(lane))}>{limit ? 'Play on' : 'Retry'}</Pill>
+            <Pill onClick={() => void run(() => onRetry(lane))}>{limit ? 'Play on' : 'Try again'}</Pill>
             {failure?.actor && (
               <Pill selected={picking} onClick={() => setPicking((p) => !p)}>
-                Retry with another model
+                Use another model
               </Pill>
             )}
           </div>
@@ -1174,7 +1180,7 @@ function BotModelDialog({
             onChanged(await changeBotModel(game.id, botName, modelId));
             onClose();
           }}
-          note={`Applies from ${bot.name}’s next turn — their memory and style stay; only the engine behind them changes.`}
+          note={`From ${bot.name}'s next turn. Their memory and style stay.`}
         />
       </div>
     </div>
@@ -1312,12 +1318,14 @@ function GameInfoDialog({
             onChanged(await changeGmModel(game.id, modelId));
             onClose();
           }}
-          note="The Pit Boss narrates hands, picks who speaks, and referees — a faster model here speeds up every hand."
+          note="The Pit Boss decides who speaks. A faster model here means less waiting."
         />
       </div>
     </div>
   );
 }
+
+const outText = (out: string[]) => `${out.join(' and ')} ${out.length > 1 || out[0] === 'You' ? 'are' : 'is'} out`;
 
 /** Where the pot was: who won the hand, with what, and who went home. */
 function HandOutcome({ result, size, compact = false }: { result: ResultView; size: number; /** Below shown cards, which name the hand already. */ compact?: boolean }) {
@@ -1329,7 +1337,7 @@ function HandOutcome({ result, size, compact = false }: { result: ResultView; si
       {result.line && !compact && <div className="text-[13px] leading-snug text-parchment">{result.line}</div>}
       {result.out.length > 0 && (
         <div className="mt-1 text-[12px] font-semibold uppercase tracking-[0.1em] text-loss">
-          {result.out.join(' and ')} {result.out.length > 1 || result.out[0] === 'You' ? 'are' : 'is'} out
+          {outText(result.out)}
         </div>
       )}
       {result.notes.map((note) => (
@@ -1466,12 +1474,14 @@ function MobileTable({
   onDismissBubble,
   onBotClick,
   orientation,
+  paused,
 }: {
   game: Game;
   bubbles: Record<string, string>;
   onDismissBubble: (name: string) => void;
   onBotClick: (name: string) => void;
   orientation: 'portrait' | 'landscape';
+  paused: boolean;
 }) {
   const areaRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ tw: 320, th: 198, mt: 10 });
@@ -1602,7 +1612,7 @@ function MobileTable({
                       playStyle={seat.isHuman || seat.status === 'eliminated' ? undefined : styleOf(game, seat.name)}
                       lastAction={isSettled(game) ? undefined : player?.allIn && !player.folded ? `all in ${player.totalCommitted.toLocaleString()}` : lastActionOf(seat.name)}
                       folded={player?.folded}
-                      active={acting}
+                      active={acting && !paused}
                       speaking={orientation === 'portrait' && !!bubbles[seat.name]}
                       dimmed={seat.status === 'eliminated' || player?.folded}
                       dealer={game.buttonSeat === seat.seatIndex}
@@ -1621,9 +1631,7 @@ function MobileTable({
                       }}
                     >
                       {acting && (
-                        <div className="absolute -top-[13px] left-1/2 z-[2] -translate-x-1/2 whitespace-nowrap rounded-full bg-gold px-2 py-0.5 text-[8px] uppercase tracking-[0.22em] text-[color:var(--t-acc-ink)]">
-                          Acting
-                        </div>
+                        <ActingBadge paused={paused} />
                       )}
                       <button type="button" onClick={() => onBotClick(seat.name)} className="block text-left">
                         {pill}
@@ -1734,9 +1742,9 @@ function MobileTopBar({
         <button
           key={lastEvent.id}
           onClick={onEvent}
-          className="row-in min-w-0 flex-1 truncate text-left font-serif text-[17px] leading-tight text-cream"
+          className={`row-in min-w-0 flex-1 truncate text-left font-serif text-[17px] leading-tight ${isBigMoment(lastEvent) ? 'text-gold-pale' : 'text-cream'}`}
         >
-          {lastEvent.msg}
+          {withSuits(lastEvent.msg)}
         </button>
       ) : (
         <div className="flex-1" />
@@ -1991,7 +1999,7 @@ function ActionPanel({
         </div>
       ) : legal && me.folded ? (
         <span className="text-[10px] uppercase tracking-[0.14em] text-sage-dim">
-          You folded — watching the hand
+          You folded. Watching the hand
         </span>
       ) : null}
     </div>
@@ -2003,11 +2011,13 @@ function PokerTable({
   bubbles,
   onDismissBubble,
   onBotClick,
+  paused,
 }: {
   game: Game;
   bubbles: Record<string, string>;
   onDismissBubble: (name: string) => void;
   onBotClick: (name: string) => void;
+  paused: boolean;
 }) {
   const seats = [...game.seats].sort((a, b) => a.seatIndex - b.seatIndex);
   const n = seats.length;
@@ -2171,11 +2181,7 @@ function PokerTable({
                 }}
               >
                 {acting && (
-                  <>
-                    <div className="absolute -top-[13px] left-1/2 z-[2] -translate-x-1/2 whitespace-nowrap rounded-full bg-gold px-2 py-0.5 text-[8px] uppercase tracking-[0.22em] text-[color:var(--t-acc-ink)]">
-                      Acting
-                    </div>
-                  </>
+                  <ActingBadge paused={paused} />
                 )}
                 {(() => {
                   const pill = (
@@ -2189,7 +2195,7 @@ function PokerTable({
                       tag={model?.displayName}
                       lastAction={isSettled(game) ? undefined : player?.allIn && !player.folded ? `all in ${player.totalCommitted.toLocaleString()}` : lastActionOf(seat.name)}
                       folded={player?.folded}
-                      active={acting}
+                      active={acting && !paused}
                       dimmed={seat.status === 'eliminated' || player?.folded}
                       dealer={game.buttonSeat === seat.seatIndex}
                       blind={seat.name === sbName ? 'SB' : seat.name === bbName ? 'BB' : undefined}
@@ -2260,6 +2266,7 @@ function PokerTable({
 
 function HeroBar({
   game,
+  paused,
   myTurn,
   acting,
   onAction,
@@ -2268,6 +2275,7 @@ function HeroBar({
   onAutoDeal,
 }: {
   game: Game;
+  paused: boolean;
   myTurn: boolean;
   acting: boolean;
   autoDeal: boolean;
@@ -2369,7 +2377,7 @@ function HeroBar({
             {/* narrow screens rely on the top bar's "X is thinking…" instead */}
             {!myTurn && (
               <span className="mr-1 hidden text-[11px] uppercase tracking-[0.18em] text-sage sm:inline">
-                {hand.toAct ? `Waiting for ${hand.toAct}…` : 'dealing…'}
+                {paused ? 'The game is paused' : hand.toAct ? `Waiting for ${hand.toAct}…` : 'dealing…'}
               </span>
             )}
             <Button
@@ -2410,12 +2418,72 @@ function HeroBar({
         )}
         {legal && me.folded && (
           <span className="text-[11px] uppercase tracking-[0.18em] text-sage-dim">
-            You folded — watching the hand play out
+            You folded. Watching the hand play out
           </span>
         )}
       </div>
     </div>
   );
+}
+
+/** Over the seat whose turn it is. */
+function ActingBadge({ paused }: { paused: boolean }) {
+  return (
+    <div
+      className={`absolute -top-[13px] left-1/2 z-[2] -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[8px] uppercase tracking-[0.22em] ${
+        paused ? 'border border-line bg-panel text-sage' : 'bg-gold text-[color:var(--t-acc-ink)]'
+      }`}
+    >
+      {paused ? 'Paused' : 'Acting'}
+    </div>
+  );
+}
+
+/** One entry of the events in the talk: quiet for the moves, loud for what decides a game. */
+function EventItem({ item }: { item: Exclude<FeedItem, { kind: 'message' }> }) {
+  switch (item.kind) {
+    case 'deal':
+      return (
+        <div className="row-in mt-2 flex items-center gap-2.5 text-[11px] text-sage">
+          <span className="h-px flex-1 bg-line" />
+          <span className="max-w-[80%] text-center leading-snug">
+            <span className="text-cream">Hand {item.hand}</span>{' '}
+            <span className={item.raised ? 'font-semibold text-gold' : ''}>{item.text}</span>
+          </span>
+          <span className="h-px flex-1 bg-line" />
+        </div>
+      );
+    case 'moves':
+      return <p className="row-in text-[12px] leading-snug text-sage">{item.text}</p>;
+    case 'allIn':
+      return <p className="row-in font-serif text-[16px] leading-tight text-cream">{item.text}</p>;
+    case 'board':
+      return (
+        <p className="row-in flex flex-wrap gap-x-3 text-[13px] leading-snug text-sage">
+          {item.streets.map(({ name, cards }) => (
+            <span key={name}>
+              {name}{' '}
+              {cards.map((card) => (
+                <span key={card} className={`mr-1 font-semibold tabular-nums ${/[hd]$/.test(card) ? 'text-loss' : 'text-cream'}`}>
+                  {cardText(card)}
+                </span>
+              ))}
+            </span>
+          ))}
+        </p>
+      );
+    case 'result':
+      return (
+        <div className="row-in r-sm border border-line bg-panel px-3 py-2">
+          <div className="font-serif text-[17px] leading-tight text-gold-pale">{item.result.title}</div>
+          {item.result.line && <div className="text-[12px] leading-snug text-parchment">{item.result.line}</div>}
+          {item.result.out.length > 0 && <div className="text-[12px] font-semibold leading-snug text-loss">{outText(item.result.out)}</div>}
+          {item.result.notes.map((note) => (
+            <div key={note} className="text-[12px] leading-snug text-sage">{note}</div>
+          ))}
+        </div>
+      );
+  }
 }
 
 function Rail({
@@ -2484,19 +2552,18 @@ function Rail({
     }
   };
 
-  const feed = messages
-    .filter(
-      (m) =>
-        (m.recipientName === 'ALL' || m.recipientName === game.humanPlayerName) &&
-        (eventsShown || !EVENT_TYPES.includes(m.messageType)),
-    )
-    .slice(-CHAT_FEED_LIMIT);
-  const eventCount = messages.filter((m) => EVENT_TYPES.includes(m.messageType)).length;
+  const feed = eventFeed(
+    game,
+    messages.filter((m) => m.recipientName === 'ALL' || m.recipientName === game.humanPlayerName),
+    eventsShown,
+  ).slice(-CHAT_FEED_LIMIT);
 
   // Keyed on the last id, not length — a capped feed keeps a constant length.
   // Opening the rail jumps straight to the newest message (the feed remounts at the
   // top when closed); the smooth glide is only for new talk while it's already open.
-  const lastFeedId = feed[feed.length - 1]?.id;
+  // The last paragraph of moves grows without a new id.
+  const last = feed[feed.length - 1];
+  const lastFeedId = last?.kind === 'moves' ? last.id + last.text : last?.id;
   const wasOpenRef = useRef(false);
   useEffect(() => {
     if (!open) {
@@ -2556,7 +2623,7 @@ function Rail({
                     : 'border-line text-sage hover:border-gold-dark hover:text-gold-pale'
                 }`}
               >
-                Events {eventCount}
+                Events
               </button>
               <button
                 onClick={onToggle}
@@ -2573,9 +2640,9 @@ function Rail({
                 onClick={() => setQueueOpen((o) => !o)}
                 className="flex w-full items-center gap-2 rounded-xl border border-line bg-panel px-3 py-2 text-left transition hover:border-gold-dark"
               >
-                <span className="h-2 w-2 flex-none animate-pulse rounded-full bg-gold" />
+                <span className={`h-2 w-2 flex-none rounded-full ${chatStalled ? 'bg-sage' : 'animate-pulse bg-gold'}`} />
                 <span className="min-w-0 truncate text-[12px] text-cream">
-                  {queue[0]} is talking…
+                  {chatStalled ? `${queue[0]}'s reply is waiting` : `${queue[0]} is talking…`}
                 </span>
                 <span className="flex-1" />
                 {queue.length > 1 && (
@@ -2610,7 +2677,7 @@ function Rail({
                       <span className={i === 0 ? 'text-cream' : 'text-sage'}>{name}</span>
                       {i === 0 && (
                         <span className="text-[9px] uppercase tracking-[0.2em] text-gold">
-                          talking
+                          {chatStalled ? 'waiting' : 'talking'}
                         </span>
                       )}
                     </li>
@@ -2620,7 +2687,9 @@ function Rail({
             </div>
           )}
           <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4.5 pb-3">
-            {feed.map((m, i) => {
+            {feed.map((item) => {
+              if (item.kind !== 'message') return <EventItem key={item.id} item={item} />;
+              const m = item.message;
               if (FEELING_TYPES.includes(m.messageType)) {
                 return (
                   <button
@@ -2631,26 +2700,6 @@ function Rail({
                   >
                     {typeof m.msg === 'string' ? m.msg : ''}
                   </button>
-                );
-              }
-              if (EVENT_TYPES.includes(m.messageType)) {
-                const isResult = m.messageType === 'HAND_RESULT';
-                const isHandMark = typeof m.msg === 'string' && m.msg.startsWith('Hand #');
-                return (
-                  <div
-                    key={m.id}
-                    className="row-in flex gap-2 py-px"
-                    style={{ opacity: i === feed.length - 1 ? 0.95 : 0.6 }}
-                  >
-                    <span className="flex-none pt-px text-[9px] tabular-nums text-sage opacity-60">
-                      {fmtTime(m.timestamp)}
-                    </span>
-                    <span
-                      className={`text-[11px] leading-snug tracking-[0.02em] ${isResult ? 'text-gold' : 'text-sage'}`}
-                    >
-                      {typeof m.msg === 'string' ? m.msg : ''}
-                    </span>
-                  </div>
                 );
               }
               const isSystem = m.messageType === 'GAME_STORY';
@@ -2690,7 +2739,7 @@ function Rail({
               <span className="text-[11px] leading-snug text-sage opacity-70">
                 {budget.gameExhausted
                   ? 'The table has talked itself out for this game.'
-                  : 'The table has said its piece this hand — deal on.'}
+                  : 'The table has said its piece this hand. Deal on.'}
               </span>
             ) : (
               <>
