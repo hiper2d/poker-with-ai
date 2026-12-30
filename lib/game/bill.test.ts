@@ -24,6 +24,11 @@ describe('who is on the bill', () => {
     expect([onTheBill(old), isShared(old)]).toEqual([[HOST], false]);
   });
 
+  it('the guest who runs the table while the host is gone, out of the game or not', () => {
+    expect(onTheBill({ ...table(), driver: 'bo@x.test' })).toEqual(['bo@x.test', 'rita@x.test']);
+    expect(onTheBill({ ...table({ status: 'eliminated' }), driver: 'rita@x.test' })).toEqual(['rita@x.test', 'bo@x.test']);
+  });
+
   it('not somebody with nothing left, unless nobody has anything', () => {
     expect(payersOf(table({}, [HOST]))).toEqual(['rita@x.test', 'bo@x.test']);
     expect(payersOf(table({}, [HOST, 'rita@x.test', 'bo@x.test']))).toHaveLength(3);

@@ -2,8 +2,9 @@
  * The split bill of a table with several people (docs/plan-multiplayer.md). Pure.
  *
  * What the table does (the bots, the Pit Boss, the judge of table talk) is paid in equal parts by
- * everybody on the bill, each from their own balance or free play. On it are the host, always, and
- * every guest who is still in the game and not away: who is out watches for free. Somebody with nothing
+ * everybody on the bill, each from their own balance or free play. On it are the host and every guest
+ * who is still in the game and not away: who is out watches for free. The host pays when out, too,
+ * but not while they are gone and a guest's page runs the table (lib/game/driver.ts): that guest does. Somebody with nothing
  * left plays on and the others cover them (Alex's rule for Werewolf, 2026-12-28). The table stops only
  * when nobody has anything left.
  *
@@ -11,16 +12,18 @@
  */
 import type { Game } from '@/models/game';
 
-type Billed = Pick<Game, 'createdBy' | 'seats' | 'noMoney'>;
+type Table = Pick<Game, 'createdBy' | 'seats' | 'driver'>;
+type Billed = Table & Pick<Game, 'noMoney'>;
 
 /** Has another person ever sat down here? Without one the host pays, as always. */
 export const isShared = (game: Pick<Game, 'createdBy' | 'seats'>): boolean =>
   game.seats.some((s) => s.isHuman && !!s.player && s.player !== game.createdBy);
 
-/** The accounts on the bill, with money left or not, the host first. */
-export const onTheBill = (game: Pick<Game, 'createdBy' | 'seats'>): string[] => [
-  ...new Set([game.createdBy, ...game.seats.flatMap((s) => (s.isHuman && s.player && s.status === 'active' && !s.away ? [s.player] : []))]),
-];
+/** The accounts on the bill, with money left or not, the host or who stands in for them first. */
+export function onTheBill(game: Table): string[] {
+  const guests = game.seats.flatMap((s) => (s.isHuman && s.player && s.player !== game.createdBy && s.status === 'active' && !s.away ? [s.player] : []));
+  return [...new Set([game.driver || game.createdBy, ...guests])];
+}
 
 /** Who pays now. When nobody can, it is everybody again: what was already spent has to be counted. */
 export function payersOf(game: Billed): string[] {

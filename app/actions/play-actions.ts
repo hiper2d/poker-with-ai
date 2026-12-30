@@ -5,6 +5,7 @@ import type { ApiKeyMap } from '@/config/models';
 import { gameAction, type ActionContext } from '@/lib/actions/game-action';
 import { screenHumanInput } from '@/lib/screen/screen';
 import { clockMove, withAway } from '@/lib/game/clock';
+import { canTakeOver } from '@/lib/game/driver';
 import { styleChanges, wordsShow } from '@/lib/game/play-style';
 import { relationChanges } from '@/lib/game/relations';
 import { applyFeelings, type FeelingChanges, type Feelings } from '@/lib/game/feelings';
@@ -18,7 +19,7 @@ import { chatBudget, liveBots, shouldRouteReaction } from '@/lib/game/chat-route
 import { routeChat } from '@/lib/ai/pit-boss';
 import { isAiCallError, isResponseFormatFailure, type AiCallError } from '@/lib/ai/errors';
 import { blindLevelForHand, nextPositions } from '@/lib/game/flow';
-import { isHost } from '@/lib/game/players';
+import { isHost, seatOf } from '@/lib/game/players';
 import { nextState } from '@/config/state-graph';
 import { applyAction, settleHand, startHand } from '@/lib/engine/betting';
 import type { ActionType, BettingAction, HandState } from '@/lib/engine/types';
@@ -58,7 +59,7 @@ export interface PlayResult {
  */
 export const advanceGame = gameAction(
   'advanceGame',
-  { lane: 'game' },
+  { lane: 'game', drives: true },
   async (ctx: ActionContext): Promise<PlayResult> => {
   const game = ctx.game;
   let progressed = true;
@@ -184,7 +185,7 @@ const actorsOf = (queue: ChatEvent[]): string[] => queue.map((e) => e.actor);
  */
 export const advanceChat = gameAction(
   'advanceChat',
-  { lane: 'chat' },
+  { lane: 'chat', drives: true },
   async (ctx: ActionContext): Promise<ChatResult> => {
   const game = ctx.game;
   if (laneBlocked(game, 'chat')) {
@@ -477,13 +478,27 @@ export const passTurn = gameAction(
   },
 );
 
+/** The host's page has stopped: this guest's page runs the table until the host is back. The server's clock decides. */
+export const takeOver = gameAction('takeOver', { anyPlayer: true }, async ({ game, userEmail, me }: ActionContext): Promise<boolean> => {
+  const ref = db.collection(COLLECTIONS.games).doc(game.id);
+  return db.runTransaction(async (tx) => {
+    const now = (await tx.get(ref)).data() as Game | undefined;
+    if (!now || !canTakeOver(now, userEmail, Date.now())) return false;
+    const host = seatOf(now, now.createdBy)?.name ?? 'The host';
+    const { messageCounter } = writeMessages(tx, ref, now, [fromGm(now, 'GAME_ACTION', `${host} is not here. ${me} keeps the game going.`)]);
+    // Known to be gone, so nobody waits a whole minute for their next move either.
+    tx.update(ref, { driver: userEmail, seats: stripUndefined(withAway(now.seats, host, true)), messageCounter });
+    return true;
+  });
+});
+
 /**
  * The player's "Deal next hand" click: leave HAND_RESULTS for the next deal.
  * The GAME_OVER exit never waits for this — the pump takes it on its own.
  */
 export const nextHand = gameAction(
   'nextHand',
-  { expectState: [GAME_STATES.HAND_RESULTS] },
+  { expectState: [GAME_STATES.HAND_RESULTS], drives: true },
   async (ctx: ActionContext): Promise<PlayResult> => {
     const game = ctx.game;
     readAt.set(game, stepOf(game));
@@ -1009,6 +1024,7 @@ async function saveGame(game: Game, says: NewMessage[], feel?: (now: Game) => Fe
     totalImagesCost: _totalImagesCost,
     gameMasterTokenUsage: _gameMasterTokenUsage,
     noMoney: _noMoney,
+    driver: _driver,
     paidBy: _paidBy,
     images: _images,
     playStyles: _playStyles,

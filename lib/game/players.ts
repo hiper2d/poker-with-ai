@@ -39,6 +39,8 @@ export function viewGame(game: Game, email: string): Game {
     leases: undefined,
     guests: undefined,
     noMoney: undefined,
+    driver: undefined,
+    drives: (!host && game.driver === email) || undefined,
     paidBy: undefined,
     bill: billFor(game, email),
     invite: host ? game.invite : undefined,

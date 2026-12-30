@@ -211,6 +211,10 @@ export interface Game {
   invite?: string;
   /** The emails of the people who joined, for finding their tables. On the server only. */
   guests?: string[];
+  /** The guest whose page runs the bots while the host is gone (lib/game/driver.ts). Server only. */
+  driver?: string | null;
+  /** In a guest's view: this page runs the bots now. Never stored. */
+  drives?: boolean;
   /** The emails on the bill with nothing left, as the last check found them. The others pay (lib/game/bill.ts). Server only. */
   noMoney?: string[];
   /** By email, what this table has taken from each account, in USD. Server only. */

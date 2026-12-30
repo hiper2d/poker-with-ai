@@ -1,6 +1,7 @@
 import { auth } from '@/auth';
 import { COLLECTIONS, db } from '@/lib/firebase/server';
 import { Logger, logger } from '@/lib/logging/logger';
+import { mayDrive } from '@/lib/game/driver';
 import { belongsTo, isHost, seatOf, viewGame } from '@/lib/game/players';
 import { ERROR_FIELD } from '@/lib/game/retry';
 import type { Game, GameErrorState, Lane, GameState } from '@/models/game';
@@ -32,6 +33,8 @@ export interface GameActionOptions {
    * `consumeLaneError`), so a no-op call on a stopped lane can't be mistaken for recovery.
    */
   lane?: Lane;
+  /** A step of the table itself: for the host, or the guest whose page runs it while the host is gone. */
+  drives?: boolean;
   /** Every player at the table may do this, not only the host. */
   anyPlayer?: boolean;
 }
@@ -74,7 +77,7 @@ export function gameAction<TArgs extends unknown[], TResult>(
     const game = snapshot.data() as Game;
 
     const email = session.user.email;
-    if (!(options.anyPlayer ? belongsTo(game, email) : isHost(game, email))) {
+    if (!(options.anyPlayer ? belongsTo(game, email) : options.drives ? mayDrive(game, email) : isHost(game, email))) {
       throw new ActionError('Not your table', 'FORBIDDEN');
     }
 
@@ -98,6 +101,12 @@ export function gameAction<TArgs extends unknown[], TResult>(
 
     if (options.expectState && !options.expectState.includes(game.status)) {
       throw new ActionError(`Expected ${options.expectState.join('|')}, got ${game.status}`, 'STALE');
+    }
+
+    // The host is back.
+    if (options.drives && game.driver && isHost(game, email)) {
+      await ref.update({ driver: null });
+      game.driver = null;
     }
 
     const log = logger.with({ action: name, gameId, user: email });

@@ -12,6 +12,7 @@ import {
   humanAction,
   nextHand,
   passTurn,
+  takeOver,
   retryLane,
   selectChatSpeakers,
   sendChatMessage,
@@ -24,6 +25,7 @@ import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
 import InviteDialog from '@/components/InviteDialog';
 import { watchTable } from '@/lib/watch-table';
 import { turnEnds } from '@/lib/game/clock';
+import { overdueAt } from '@/lib/game/driver';
 import ShownHand from '@/components/ui/ShownHand';
 import { GAME_CONFIG } from '@/config/game';
 import { findModelConfig } from '@/config/models';
@@ -173,6 +175,9 @@ function isWatching(game: Game): boolean {
   return !game.hand?.complete && (game.hand?.players.find((p) => p.name === game.humanPlayerName)?.folded ?? true);
 }
 
+/** May this page deal and let the bots play? */
+const runsTable = (game: Game): boolean => !!game.createdBy || !!game.drives;
+
 function isHumanTurn(game: Game): boolean {
   return (
     game.status === 'BETTING' &&
@@ -224,6 +229,8 @@ export default function GameRoom({
   // The host's page drives the bots. A guest's page only plays its own seat and follows.
   const hosting = !!initialGame.createdBy;
   const canInvite = shared && hosting;
+  /** This page runs the bots: the host's, or a guest's while the host is gone. */
+  const driving = hosting || !!game.drives;
   const [messages, setMessages] = useState(initialMessages);
   const [error, setError] = useState<string | null>(null);
   // Per-lane failures: the cards and the table talk stop and recover independently.
@@ -341,7 +348,7 @@ export default function GameRoom({
   // ref revives the surviving loop; results are applied unconditionally (a setState after a
   // real unmount is a no-op).
   useEffect(() => {
-    if (!hosting) return;
+    if (!driving) return;
     chatCancelledRef.current = false;
     const run = async () => {
       if (chatInFlightRef.current) return;
@@ -366,7 +373,7 @@ export default function GameRoom({
     return () => {
       chatCancelledRef.current = true;
     };
-  }, [chatTick, hosting]);
+  }, [chatTick, driving]);
 
   const onSendChat = useCallback(async (text: string): Promise<string | void> => {
     // Optimistic echo: the server persists the message before the Pit Boss routing call,
@@ -425,7 +432,7 @@ export default function GameRoom({
   // break (HAND_RESULTS waits for "Deal next hand"), or game over.
   // Shared cancel ref for the same StrictMode reason as the chat pump above.
   useEffect(() => {
-    if (!hosting) return;
+    if (!driving) return;
     pumpCancelledRef.current = false;
     const run = async () => {
       if (inFlightRef.current) return;
@@ -458,7 +465,7 @@ export default function GameRoom({
     return () => {
       pumpCancelledRef.current = true;
     };
-  }, [pumpTick, present, hosting]);
+  }, [pumpTick, present, driving]);
 
   // A person who lets the others wait too long is passed over. The server checks the time again.
   const clockEnds = shared ? turnEnds(game) : null;
@@ -470,6 +477,16 @@ export default function GameRoom({
     }, 2000);
     return () => clearInterval(timer);
   }, [clockEnds]);
+
+  // The host's page is gone: a guest's takes over. Asked again, because a model may still be at work.
+  const overdue = shared && !driving ? overdueAt(game) : null;
+  useEffect(() => {
+    if (overdue === null) return;
+    const timer = setInterval(() => {
+      if (Date.now() > overdue + 1000) void takeOver(gameRef.current.id).catch(() => {});
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [overdue]);
 
   // What the others do. Never over a step of this page's own that is still on its way.
   const actingRef = useRef(false);
@@ -1460,12 +1477,12 @@ function EndPanel({ game, acting, autoDeal, onNextHand, onAutoDeal, className }:
           : `${champion ? `You came in ${ordinal(place ?? game.seats.length)}. ` : ''}${how ?? ''}`}
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
-        {game.createdBy && game.status === 'HAND_RESULTS' && !autoDeal && (
+        {runsTable(game) && game.status === 'HAND_RESULTS' && !autoDeal && (
           <Button variant="moss" size="lg" onClick={onNextHand} disabled={acting}>
             {acting ? 'Dealing...' : 'Watch the next hand'}
           </Button>
         )}
-        {game.createdBy && game.status !== 'GAME_OVER' && (
+        {runsTable(game) && game.status !== 'GAME_OVER' && (
           <Button variant="dark" size="lg" onClick={() => onAutoDeal(!autoDeal)}>
             {autoDeal ? 'Stop after this hand' : 'Watch to the end'}
           </Button>
@@ -2051,8 +2068,8 @@ function ActionPanel({
       )}
 
       {game.status === 'HAND_RESULTS' ? (
-        <Button variant="gold" size="lg" onClick={onNextHand} disabled={acting || !game.createdBy} className="w-full uppercase tracking-[0.08em]">
-          {!game.createdBy ? 'The host deals next' : acting ? 'Dealing…' : 'Deal next hand'}
+        <Button variant="gold" size="lg" onClick={onNextHand} disabled={acting || !runsTable(game)} className="w-full uppercase tracking-[0.08em]">
+          {!runsTable(game) ? 'The host deals next' : acting ? 'Dealing…' : 'Deal next hand'}
         </Button>
       ) : legal && !me.folded ? (
         <div className={rail ? 'flex flex-col gap-2' : 'flex gap-2'}>
@@ -2452,10 +2469,10 @@ function HeroBar({
             variant="gold"
             size="lg"
             onClick={onNextHand}
-            disabled={acting || !game.createdBy}
+            disabled={acting || !runsTable(game)}
             className="uppercase tracking-[0.08em]"
           >
-            {!game.createdBy ? 'The host deals next' : acting ? 'Dealing…' : 'Deal next hand'}
+            {!runsTable(game) ? 'The host deals next' : acting ? 'Dealing…' : 'Deal next hand'}
           </Button>
         )}
         {/* Always visible while a hand runs — disabled until it's your turn, so the game

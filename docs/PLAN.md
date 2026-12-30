@@ -13,7 +13,7 @@ What gets built, in which order. The design and Alex's reasons are in `docs/rede
 | 4 | Play styles and relations, faces on the seats | high (Alex) | built, needs a try with real models |
 | 5 | The game itself: whole tournaments, the engine's open points | high (Alex) | built, the length waits for real models |
 | 6 | Duplicate accounts | high (Alex) | built, needs setup and a try with real accounts |
-| 7 | Several people at one table | high (Alex) | **being built**, steps 1 to 5 of 7 work in local play (3 and 4 not completely), closed in production |
+| 7 | Several people at one table | high (Alex) | **being built**, steps 1 to 5 of 7 work in local play (3 without the real listener), closed in production |
 
 ## Now: several people at one table
 

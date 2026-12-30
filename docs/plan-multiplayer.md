@@ -20,8 +20,9 @@ not pass to them. Possible between two hands, as long as a bot is left to replac
 the host can make a new one, and the old one stops working. That is simpler than Werewolf's joining at the
 preview, because a poker character has no secret role to inherit.
 
-**Who runs it.** The host's page drives the bots, as today. Guests' pages only send their own moves and words. When the host is away
-for two minutes, a guest can take over. A person who doesn't act for 60 seconds while others wait is checked or folded, and sits out
+**Who runs it.** The host's page drives the bots, as today. Guests' pages only send their own moves and words. When a bot's turn or
+a payout has waited 30 seconds, or the next deal 60, the host is gone and a guest's page takes over by itself (`lib/game/driver.ts`). It keeps
+the table until the host's page makes a step again. Meanwhile the host is off the bill and that guest is on it. A person who doesn't act for 60 seconds while others wait is checked or folded, and sits out
 until they come back.
 
 **Live changes.** As in Werewolf: at the end of every action the server writes each player's cut view to `poker_views/{gameId}__{uid}`,
@@ -29,7 +30,7 @@ and the browser listens to its own document only, with a Firebase custom token. 
 behind one function (`watchTable`) that asks the server every second there.
 
 **The bill** (`lib/game/bill.ts`, pure). What the table does is divided equally: bots, Pit Boss, the judge of table talk. On the bill are the
-host, always, and every guest who is in the game and not away. Who is out watches for free, as in Werewolf. Each pays on their own
+host (unless a guest's page stands in for them) and every guest who is in the game and not away. Who is out watches for free, as in Werewolf. Each pays on their own
 account's terms: paid from the balance with the markup, free from their allowance. The pool of 5 dollars a day counts each free share
 once. Pictures are the host's, the check of a typed message is its author's.
 
@@ -48,7 +49,7 @@ A guest on free play needs the device check, like somebody who opens a free tabl
    [ ] The real one: views written after each action, the token, the listener
 4. [x] The host's page drives, guests only act and talk
    [x] The clock for a person who doesn't act: 60 seconds, then 8 until they act again (`lib/game/clock.ts`)
-   [ ] A guest takes over when the host is away. Until then the table waits for the host's page.
+   [x] A guest takes over when the host is gone (`node scripts/join-local.mjs <url> 1280 900 gone`)
 5. [x] The split bill
 6. [ ] What two people see of each other: talk, results, going out, the host leaving. Known: a seat taken after a showdown hides the character's open cards
 7. [ ] Two strangers at one table, on a computer and a phone
