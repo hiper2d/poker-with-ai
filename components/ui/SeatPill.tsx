@@ -24,6 +24,8 @@ export interface SeatPillProps {
   portrait?: AvatarProps['portrait'];
   /** how a bot is playing right now, as a small face */
   playStyle?: PlayStyle;
+  /** just said something */
+  speaking?: boolean;
 }
 
 /** A player at the table — themed seat plate. Position it absolutely from the parent. */
@@ -40,6 +42,7 @@ export default function SeatPill({
   blind,
   portrait,
   playStyle,
+  speaking = false,
 }: SeatPillProps) {
   const line = folded ? 'folded' : lastAction || stack.toLocaleString();
   return (
@@ -68,6 +71,13 @@ export default function SeatPill({
       {playStyle && (
         <span key={playStyle} className={`mood-pop absolute -bottom-1.5 -right-1.5 ${dimmed ? 'opacity-50' : ''}`}>
           <PlayStyleFace style={playStyle} />
+        </span>
+      )}
+      {speaking && (
+        <span className="chip-rise absolute -bottom-2 left-1 flex gap-0.5 rounded-full border border-line bg-cream px-1.5 py-1" aria-label="speaking">
+          {[0, 1, 2].map((dot) => (
+            <span key={dot} className="h-1 w-1 rounded-full bg-black/70" />
+          ))}
         </span>
       )}
       {dealer && (

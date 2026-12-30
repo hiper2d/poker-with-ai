@@ -49,6 +49,15 @@ const PLAY: Record<PlayStyle, string> = {
     'You are reckless right now. You want your chips back or the whole table on its knees: play far too many hands, raise when you should call, and refuse to be pushed out.',
 };
 
+/** What it means for the player, for the seat dialog. */
+export const STYLE_MEANS: Record<PlayStyle, string> = {
+  scared: 'Folds when pushed. A good time to bluff.',
+  cautious: 'Thinks twice about big bets.',
+  steady: 'Plays their normal game.',
+  bold: 'Plays more hands, bets bigger and bluffs more.',
+  reckless: 'Plays nearly anything and hates to fold. Wait for a good hand.',
+};
+
 export const STYLE_REASON_MAX_LENGTH = 200;
 
 /** The styles that story generation picked. Anything it made up is steady. */

@@ -49,9 +49,20 @@ const FEELS: Record<Relation, (name: string) => string> = {
 /** "hates Paul", to follow the bot's name. */
 export const feels = (relation: Relation, toward: string): string => FEELS[relation](toward);
 
-/** What changed, to follow the bot's name: "now likes Paul", or "no longer likes Paul" on the way back to neutral. */
+const strength = (relation: Relation): number => Math.abs(RELATIONS.indexOf(relation) - 2);
+
+/** What changed, to follow the bot's name: "now likes Paul", or "no longer hates Paul" on the way back to neutral. */
 export const nowFeels = (before: Relation, after: Relation, toward: string): string =>
-  after !== 'neutral' ? `now ${feels(after, toward)}` : `no longer ${before === 'likes' ? 'likes' : 'dislikes'} ${toward}`;
+  strength(after) > strength(before) ? `now ${feels(after, toward)}` : `no longer ${feels(before, toward)}`;
+
+/** What it means for the player, for the seat dialog. */
+export const RELATION_MEANS: Record<Relation, string> = {
+  hates: 'Comes after you and believes nothing you say.',
+  dislikes: 'Would rather take your chips than anybody else\'s.',
+  neutral: '',
+  likes: 'Tends to believe you and seldom bluffs you.',
+  'close friend': 'Goes easy on you and takes your word for it.',
+};
 
 export const relationOf = (game: Pick<Game, 'relations'>, name: string, toward: string): Relation =>
   game.relations?.[name]?.[toward]?.relation ?? 'neutral';

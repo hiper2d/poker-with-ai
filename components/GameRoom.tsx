@@ -20,18 +20,22 @@ import { ensurePortraits, getGame } from '@/app/actions/game-actions';
 import ModelSelect from '@/components/ModelSelect';
 import { Avatar, Button, CapsLabel, ChatBubble, Pill, PlayingCard, SeatPill, TableFelt } from '@/components/ui';
 import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
+import ShownHand from '@/components/ui/ShownHand';
 import { GAME_CONFIG } from '@/config/game';
 import { findModelConfig } from '@/config/models';
 import { imagesInFlight, portraitOf, sceneUrlOf } from '@/lib/images/view';
 import type { ActionType, HandState } from '@/lib/engine/types';
-import { styleOf } from '@/lib/game/play-style';
-import { feels, relationOf } from '@/lib/game/relations';
+import { STYLE_MEANS, styleOf } from '@/lib/game/play-style';
+import { feels, RELATION_MEANS, relationOf } from '@/lib/game/relations';
+import { finalPlace, isSettled, ordinal, resultView, sentHomeBy, type ResultView } from '@/lib/game/result-view';
 import { chatBudget, liveBots } from '@/lib/game/chat-router';
 import { getModelPickerOptions, type ModelPickerOption } from '@/lib/model-access';
 import type { Game, GameErrorState, Lane, GameMessage, TokenUsageTotals } from '@/models/game';
 
 const AVATAR_COLORS = ['#5c8f7b', '#8d6a3f', '#a35f6d', '#4f6f8f', '#96608f', '#6f8f4f', '#8f7b4f'];
 const PUMP_DELAY_MS = 600;
+/** Between steps of a hand the player is out of: nothing to decide, so nothing to wait for. */
+const WATCHING_DELAY_MS = 150;
 const BUBBLE_MS = 15_000;
 const TALK_TYPES = ['TABLE_TALK', 'BOT_ANSWER', 'BOT_INTRO'];
 /** Shown in the "last event" banner — the Pit Boss's picks are trace, not headline news. */
@@ -54,6 +58,12 @@ function potOf(game: Game): number {
   const settled = game.hand?.complete && game.handHistory.find((h) => h.handNumber === game.handNumber);
   if (settled) return settled.potSize;
   return game.hand?.players.reduce((sum, p) => sum + p.totalCommitted, 0) ?? 0;
+}
+
+/** What a player has left. Once the hand is settled the seats hold the truth, the pot included. */
+function chipsOf(game: Game, name: string): number {
+  const player = isSettled(game) ? undefined : game.hand?.players.find((p) => p.name === name);
+  return player ? player.startingStack - player.totalCommitted : (game.seats.find((s) => s.name === name)?.stack ?? 0);
 }
 
 function avatarColor(game: Game, name: string): string {
@@ -126,6 +136,23 @@ const RING: Record<'portrait' | 'landscape', Record<number, [number, number, 'c'
   },
 };
 
+/** Whose seat a line about a mood belongs to. */
+function feelingOf(game: Game, m: GameMessage): string {
+  const text = String(m.msg);
+  const about = game.bots.find((b) => text.startsWith(`${b.name} `) && m.messageType === 'RELATION') ?? game.bots.find((b) => text.includes(`: ${b.name} is `));
+  return (about ?? game.bots.find((b) => text.startsWith(`${b.name} `)) ?? game.bots[0]).name;
+}
+
+/** Nothing left to play for: the game is over, or the player went out. */
+function isOut(game: Game): boolean {
+  return game.status === 'GAME_OVER' || game.seats.some((s) => s.isHuman && s.status === 'eliminated');
+}
+
+/** The player has folded or is out, and the others play on. */
+function isWatching(game: Game): boolean {
+  return !game.hand?.complete && (game.hand?.players.find((p) => p.name === game.humanPlayerName)?.folded ?? true);
+}
+
 function isHumanTurn(game: Game): boolean {
   return (
     game.status === 'BETTING' &&
@@ -183,6 +210,8 @@ export default function GameRoom({
   const railOpen = railPref ?? isDesktop;
   const [pumpTick, setPumpTick] = useState(0);
   const [chatTick, setChatTick] = useState(0);
+  // Bots whom the last message would have moved if words hadn't already in this hand.
+  const [heardEnough, setHeardEnough] = useState<string[]>([]);
   const [bubbles, setBubbles] = useState<Record<string, string>>({});
   // Who is queued to speak, in order — [0] is talking now. Mirrors the server's chatQueue.
   const [chatQueue, setChatQueue] = useState<string[]>(initialGame.chatQueue.map((e) => e.actor));
@@ -326,7 +355,8 @@ export default function GameRoom({
       setChatQueue(res.queue);
       setMessages(res.messages);
       setChatError(res.chatError);
-      if (res.feelings) setGame((g) => ({ ...g, ...res.feelings }));
+      if (res.heard) setGame((g) => ({ ...g, ...res.heard!.feelings }));
+      setHeardEnough(res.heard?.enough ?? []);
       setChatTick((t) => t + 1);
     } catch (e) {
       setMessages((prev) => prev.filter((m) => m.id !== echo.id));
@@ -363,7 +393,9 @@ export default function GameRoom({
       try {
         while (!pumpCancelledRef.current) {
           const g = gameRef.current;
-          if (isHumanTurn(g) || g.status === 'GAME_OVER') break;
+          // A result waits for the player's click, unless it decided the game.
+          const lingering = g.status === 'HAND_RESULTS' && g.seats.filter((s) => s.status === 'active').length > 1;
+          if (isHumanTurn(g) || lingering || g.status === 'GAME_OVER') break;
           const res = await advanceGame(g.id);
           setGame(res.game);
           setChatQueue(res.game.chatQueue.map((e) => e.actor));
@@ -375,7 +407,7 @@ export default function GameRoom({
             setChatTick((t) => t + 1);
           }
           if (!res.progressed) break;
-          await new Promise((r) => setTimeout(r, PUMP_DELAY_MS));
+          await new Promise((r) => setTimeout(r, isWatching(res.game) ? WATCHING_DELAY_MS : PUMP_DELAY_MS));
         }
       } catch (e) {
         setError(String(e instanceof Error ? e.message : e));
@@ -427,6 +459,7 @@ export default function GameRoom({
     setError(null);
     try {
       const res = await nextHand(gameRef.current.id);
+      setHeardEnough([]);
       setGame(res.game);
       setMessages(res.messages);
       setPumpTick((t) => t + 1);
@@ -523,6 +556,8 @@ export default function GameRoom({
       onPickSpeaker,
       chatError,
       onRetry,
+      heardEnough,
+      onFeeling: setBotDialog,
       open: true,
       overlay: false,
       onToggle: () => setTalkOpen(false),
@@ -742,6 +777,8 @@ export default function GameRoom({
         onPickSpeaker={onPickSpeaker}
         chatError={chatError}
         onRetry={onRetry}
+        heardEnough={heardEnough}
+        onFeeling={setBotDialog}
       />
     </div>
   );
@@ -995,6 +1032,7 @@ function RelationRow({ game, from, toward }: { game: Game; from: string; toward:
         <div className="text-[13px] leading-tight text-cream">
           {from} {feels(relation, you ? 'you' : toward)}
         </div>
+        {you && relation !== 'neutral' && <div className="text-[12px] leading-snug text-parchment">{RELATION_MEANS[relation]}</div>}
         {reason && <div className="text-[12px] leading-snug text-sage">{reason}</div>}
       </div>
     </div>
@@ -1076,6 +1114,7 @@ function BotModelDialog({
           <PlayStyleFace style={styleOf(game, bot.name)} size={28} />
           <div>
             <div className="text-[13px] text-cream">Playing {styleOf(game, bot.name)}</div>
+            <div className="text-[12px] text-parchment">{STYLE_MEANS[styleOf(game, bot.name)]}</div>
             <div className="text-[12px] text-sage">
               {game.playStyles?.[bot.name]?.reason ?? 'Nothing has got to them yet.'}
             </div>
@@ -1181,7 +1220,7 @@ function GameInfoDialog({
             const bot = game.bots.find((b) => b.name === seat.name);
             const model = bot && findModelConfig(bot.aiType);
             const player = hand?.players.find((p) => p.name === seat.name);
-            const behind = player ? player.startingStack - player.totalCommitted : seat.stack;
+            const behind = chipsOf(game, seat.name);
             const folded = player?.folded || seat.status === 'eliminated';
             const acting = !hand?.complete && hand?.toAct === seat.name;
             const row = (
@@ -1237,6 +1276,56 @@ function GameInfoDialog({
           }}
           note="The Pit Boss narrates hands, picks who speaks, and referees — a faster model here speeds up every hand."
         />
+      </div>
+    </div>
+  );
+}
+
+/** Where the pot was: who won the hand, with what, and who went home. */
+function HandOutcome({ result, size, compact = false }: { result: ResultView; size: number; /** Below shown cards, which name the hand already. */ compact?: boolean }) {
+  return (
+    <div className={`chip-rise text-center ${compact ? 'mt-6' : ''}`}>
+      <div className="font-serif leading-tight tabular-nums text-gold-pale" style={{ fontSize: size }}>
+        {result.title}
+      </div>
+      {result.line && !compact && <div className="text-[13px] leading-snug text-parchment">{result.line}</div>}
+      {result.out.length > 0 && (
+        <div className="mt-1 text-[12px] font-semibold uppercase tracking-[0.1em] text-loss">
+          {result.out.join(' and ')} {result.out.length > 1 || result.out[0] === 'You' ? 'are' : 'is'} out
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The player's own end: won, or sent home. After going out they can leave or watch the others, one
+ * hand at a time, because every hand costs model calls.
+ */
+function EndPanel({ game, acting, onNextHand, className }: { game: Game; acting: boolean; onNextHand: () => void; className: string }) {
+  const place = finalPlace(game, game.humanPlayerName);
+  const by = sentHomeBy(game, game.humanPlayerName);
+  const champion = game.status === 'GAME_OVER' ? game.seats.find((s) => s.status === 'active') : undefined;
+  const won = champion?.isHuman;
+  return (
+    <div className={`${className} text-center`}>
+      <div className="font-serif text-2xl leading-tight text-gold-pale">
+        {won ? 'You take it all' : champion ? `${champion.name} takes it all` : `You are out in ${ordinal(place ?? game.seats.length)} place`}
+      </div>
+      <div className="mt-0.5 text-[13px] text-sage">
+        {won
+          ? `${game.seats.length - 1} rivals outlasted in ${game.handNumber} hands.`
+          : `${champion ? `You came in ${ordinal(place ?? game.seats.length)}. ` : ''}${by ? `${by} sent you home.` : ''}`}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
+        {game.status === 'HAND_RESULTS' && (
+          <Button variant="moss" size="lg" onClick={onNextHand} disabled={acting}>
+            {acting ? 'Dealing...' : 'Watch the next hand'}
+          </Button>
+        )}
+        <Link href="/games/new" className="btn-gold inline-flex min-h-[46px] items-center px-5 text-[13px]">
+          New table
+        </Link>
       </div>
     </div>
   );
@@ -1353,10 +1442,11 @@ function MobileTable({
   const humanIdx = Math.max(0, seats.findIndex((s) => s.isHuman));
   const ring = RING[orientation][Math.min(6, Math.max(2, n))] ?? RING[orientation][6];
   const slotFor = (i: number) => ring[(i - humanIdx + n) % n] ?? ring[0];
-  const k = Math.min(0.92, Math.max(0.52, box.tw / 620));
+  const k = Math.min(0.92, Math.max(orientation === 'portrait' ? 0.72 : 0.52, box.tw / 620));
   const pot = potOf(game);
+  const result = resultView(game);
   const potPx = Math.round(Math.min(44, Math.max(26, box.tw / 8)));
-  const boardScale = Math.min(1, Math.max(0.6, (box.tw - 40) / 320));
+  const boardScale = Math.min(orientation === 'portrait' ? 0.84 : 0.8, Math.max(0.6, (box.tw - 40) / 320));
 
   const handPlayers = game.hand && !game.hand.complete ? game.hand.players : null;
   const headsUp = handPlayers?.length === 2;
@@ -1374,13 +1464,20 @@ function MobileTable({
   };
   const lastRecord = game.handHistory[game.handHistory.length - 1];
   const showdownCards =
-    game.status === 'HAND_RESULTS' && lastRecord?.handNumber === game.handNumber
-      ? new Map((lastRecord.showdown ?? []).map((s) => [s.name, s.cards]))
+    isSettled(game) && lastRecord?.handNumber === game.handNumber
+      ? new Map((lastRecord.showdown ?? []).map((s) => [s.name, { ...s, won: lastRecord.winners.some((w) => w.name === s.name) }]))
       : null;
+  // Shown hands hang under their seat: the middle of a phone's felt is full. The player's own cards are
+  // at the bottom of the screen already, so only their worth is said.
+  const shownPos = (i: number) => {
+    const [x, y, a] = slotFor(i);
+    if (seats[i].isHuman) return { left: x, top: y - 17 };
+    return { left: a === 'l' ? Math.max(x, 12) : a === 'r' ? Math.min(x, 88) : x, top: y + 27 };
+  };
   // bet chips sit between seat and pot, closer to the seat than on desktop
   const stackPos = (i: number) => {
     const [x, y] = slotFor(i);
-    return { left: x + (50 - x) * 0.6, top: y + (50 - y) * 0.5 };
+    return { left: x + (50 - x) * 0.45, top: y + (50 - y) * 0.5 };
   };
 
   return (
@@ -1421,25 +1518,23 @@ function MobileTable({
                   })}
                 {showdownCards &&
                   seats.map((seat, i) => {
-                    const cards = showdownCards.get(seat.name);
-                    if (!cards?.length) return null;
-                    const pos = stackPos(i);
+                    const shown = showdownCards.get(seat.name);
+                    if (!shown) return null;
+                    const pos = shownPos(i);
                     return (
                       <div
                         key={`show-${seat.name}`}
-                        className="chip-pop absolute z-[13] flex -translate-x-1/2 -translate-y-1/2 gap-1"
+                        className="absolute z-[21]"
                         style={{ left: `${pos.left}%`, top: `${pos.top}%`, transform: `translate(-50%,-50%) scale(${k})` }}
                       >
-                        {cards.map((card) => (
-                          <PlayingCard key={card} card={card} />
-                        ))}
+                        <ShownHand {...shown} cards={seat.isHuman ? [] : shown.cards} />
                       </div>
                     );
                   })}
                 {seats.map((seat, i) => {
                   const [x, y, a] = slotFor(i);
                   const player = game.hand?.players.find((p) => p.name === seat.name);
-                  const behind = player ? player.startingStack - player.totalCommitted : seat.stack;
+                  const behind = chipsOf(game, seat.name);
                   const acting = !game.hand?.complete && game.hand?.toAct === seat.name;
                   const tx = a === 'c' ? '-50%' : a === 'l' ? '0%' : '-100%';
                   const origin = a === 'c' ? 'center' : a === 'l' ? 'left center' : 'right center';
@@ -1451,9 +1546,10 @@ function MobileTable({
                       portrait={portraitOf(game, seat.name)}
                       isHuman={seat.isHuman}
                       playStyle={seat.isHuman || seat.status === 'eliminated' ? undefined : styleOf(game, seat.name)}
-                      lastAction={lastActionOf(seat.name)}
+                      lastAction={isSettled(game) ? undefined : lastActionOf(seat.name)}
                       folded={player?.folded}
                       active={acting}
+                      speaking={orientation === 'portrait' && !!bubbles[seat.name]}
                       dimmed={seat.status === 'eliminated' || player?.folded}
                       dealer={game.buttonSeat === seat.seatIndex}
                       blind={seat.name === sbName ? 'SB' : seat.name === bbName ? 'BB' : undefined}
@@ -1482,7 +1578,8 @@ function MobileTable({
                   );
                 })}
                 {seats.map((seat, i) => {
-                  const bubble = bubbles[seat.name];
+                  // Portrait shows the talk in its own strip under the felt: there a mark on the seat is enough.
+                  const bubble = orientation === 'landscape' && !showdownCards?.size && bubbles[seat.name];
                   if (!bubble) return null;
                   const [x, y] = slotFor(i);
                   return (
@@ -1500,12 +1597,16 @@ function MobileTable({
               </>
             }
           >
-            <div className="text-center">
-              <div className="text-[9px] uppercase tracking-[0.24em] text-sage">Pot</div>
-              <div key={pot} className="pot-pulse font-serif leading-none tabular-nums text-parchment" style={{ fontSize: potPx }}>
-                {pot.toLocaleString()}
+            {result ? (
+              <HandOutcome result={result} size={showdownCards?.size ? 20 : 26} compact={!!showdownCards?.size} />
+            ) : (
+              <div className="text-center">
+                <div className="text-[9px] uppercase tracking-[0.24em] text-sage">Pot</div>
+                <div key={pot} className="pot-pulse font-serif leading-none tabular-nums text-parchment" style={{ fontSize: potPx }}>
+                  {pot.toLocaleString()}
+                </div>
               </div>
-            </div>
+            )}
             <div
               className="relative z-10 flex min-h-0 items-center gap-1.5"
               style={{ transform: `scale(${boardScale})`, transformOrigin: 'center top' }}
@@ -1674,7 +1775,7 @@ function TalkPreview({
   onOpen: () => void;
 }) {
   const talk = messages
-    .filter((m) => TALK_TYPES.includes(m.messageType) || m.messageType === 'HUMAN_PLAYER_MESSAGE')
+    .filter((m) => [...TALK_TYPES, ...FEELING_TYPES, 'HUMAN_PLAYER_MESSAGE'].includes(m.messageType))
     .slice(-3);
   return (
     <button onClick={onOpen} className="flex h-[152px] flex-none flex-col overflow-hidden px-3 text-left">
@@ -1683,16 +1784,22 @@ function TalkPreview({
         <span className="text-[9px] uppercase tracking-[0.1em] text-sage-dim">Tap to open</span>
       </div>
       <div className="flex min-h-0 flex-1 flex-col justify-end gap-1.5 overflow-hidden pt-1.5">
-        {talk.map((m) => (
-          <ChatBubble
-            key={m.id}
-            author={m.authorName}
-            authorColor={avatarColor(game, m.authorName)}
-            mine={m.authorName === game.humanPlayerName}
-          >
-            {typeof m.msg === 'string' ? m.msg : ''}
-          </ChatBubble>
-        ))}
+        {talk.map((m) =>
+          FEELING_TYPES.includes(m.messageType) ? (
+            <div key={m.id} className="border-l-2 border-gold py-0.5 pl-2.5 text-[12px] leading-snug text-gold-pale">
+              {String(m.msg)}
+            </div>
+          ) : (
+            <ChatBubble
+              key={m.id}
+              author={m.authorName}
+              authorColor={avatarColor(game, m.authorName)}
+              mine={m.authorName === game.humanPlayerName}
+            >
+              {typeof m.msg === 'string' ? m.msg : ''}
+            </ChatBubble>
+          ),
+        )}
         {talk.length === 0 && <span className="pb-2 text-[12px] text-sage-dim">Quiet table, for now.</span>}
       </div>
     </button>
@@ -1733,19 +1840,9 @@ function ActionPanel({
     ? 'flex w-[168px] flex-none flex-col justify-center gap-3 overflow-y-auto border-l border-line py-2 pl-3.5 pr-3'
     : 'flex flex-none flex-col gap-2.5 border-t border-line px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2';
 
-  if (game.status === 'GAME_OVER') {
-    const champion = game.seats.find((s) => s.status === 'active');
-    return (
-      <div className={`${shell} text-center`}>
-        <CapsLabel>Game over</CapsLabel>
-        <div className="font-serif text-xl text-gold-pale">
-          {champion ? `${champion.name} takes it all` : 'The table is empty'}
-        </div>
-      </div>
-    );
-  }
+  if (isOut(game)) return <EndPanel game={game} acting={acting} onNextHand={onNextHand} className={shell} />;
   if (!hand || !me) return <div className={rail ? 'w-[168px] flex-none border-l border-line' : 'h-3 flex-none'} />;
-  const behind = me.startingStack - me.totalCommitted;
+  const behind = chipsOf(game, me.name);
   const presets = legal
     ? [
         ['Min', legal.minRaiseTo],
@@ -1858,6 +1955,7 @@ function PokerTable({
   const n = seats.length;
   const humanIdx = seats.findIndex((s) => s.isHuman);
   const pot = potOf(game);
+  const result = resultView(game);
   const [flights, setFlights] = useState<ChipFlight[]>([]);
   const flightIdRef = useRef(0);
   const prevRef = useRef<{ street: string | null; committed: Record<string, number> }>({
@@ -1876,6 +1974,12 @@ function PokerTable({
   const stackPos = (i: number) => {
     const p = seatPos(i);
     return { left: p.left + (50 - p.left) * 0.42, top: p.top + (50 - p.top) * 0.4 };
+  };
+
+  // Shown hands lie right in front of their seat, clear of the middle, where the result is.
+  const shownPos = (i: number) => {
+    const { left, top } = seatPos(i);
+    return Math.abs(left - 50) < 35 ? { left, top: top + (50 - top) * 0.42 } : { left: left + (50 - left) * 0.46, top };
   };
 
   // Detect bets (chips fly seat → stack) and street changes (stacks sweep → pot).
@@ -1936,8 +2040,8 @@ function PokerTable({
   // During the between-hands pause, everyone who reached showdown has their cards on the felt.
   const lastRecord = game.handHistory[game.handHistory.length - 1];
   const showdownCards =
-    game.status === 'HAND_RESULTS' && lastRecord?.handNumber === game.handNumber
-      ? new Map((lastRecord.showdown ?? []).map((s) => [s.name, s.cards]))
+    isSettled(game) && lastRecord?.handNumber === game.handNumber
+      ? new Map((lastRecord.showdown ?? []).map((s) => [s.name, { ...s, won: lastRecord.winners.some((w) => w.name === s.name) }]))
       : null;
 
   return (
@@ -1978,18 +2082,16 @@ function PokerTable({
           {/* showdown reveal — cards fan out where each player's chips sat */}
           {showdownCards &&
             seats.map((seat, i) => {
-              const cards = showdownCards.get(seat.name);
-              if (!cards?.length) return null;
-              const pos = stackPos(i);
+              const shown = showdownCards.get(seat.name);
+              if (!shown) return null;
+              const pos = shownPos(i);
               return (
                 <div
                   key={`show-${seat.name}`}
-                  className="chip-pop absolute z-[13] flex gap-1"
+                  className="absolute z-[13] -translate-x-1/2 -translate-y-1/2"
                   style={{ left: `${pos.left}%`, top: `${pos.top}%` }}
                 >
-                  {cards.map((card) => (
-                    <PlayingCard key={card} card={card} />
-                  ))}
+                  <ShownHand {...shown} />
                 </div>
               );
             })}
@@ -1998,7 +2100,7 @@ function PokerTable({
             const bot = game.bots.find((b) => b.name === seat.name);
             const model = bot && findModelConfig(bot.aiType);
             const player = game.hand?.players.find((p) => p.name === seat.name);
-            const behind = player ? player.startingStack - player.totalCommitted : seat.stack;
+            const behind = chipsOf(game, seat.name);
             const acting = !game.hand?.complete && game.hand?.toAct === seat.name;
             return (
               <div
@@ -2029,7 +2131,7 @@ function PokerTable({
                       isHuman={seat.isHuman}
                       playStyle={seat.isHuman || seat.status === 'eliminated' ? undefined : styleOf(game, seat.name)}
                       tag={model?.displayName}
-                      lastAction={lastActionOf(seat.name)}
+                      lastAction={isSettled(game) ? undefined : lastActionOf(seat.name)}
                       folded={player?.folded}
                       active={acting}
                       dimmed={seat.status === 'eliminated' || player?.folded}
@@ -2054,7 +2156,8 @@ function PokerTable({
           {/* speech bubbles — their own felt-level layer, clamped to the container so
               they can never leave the screen, and draggable out of the way */}
           {seats.map((seat, i) => {
-            const bubble = bubbles[seat.name];
+            // The cards on the felt matter more than the gloating, which is in the talk, too.
+            const bubble = !showdownCards?.size && bubbles[seat.name];
             if (!bubble) return null;
             const { left, top } = seatPos(i);
             return (
@@ -2072,15 +2175,19 @@ function PokerTable({
         </>
       }
     >
-      <div className="pot-block text-center">
-        <div className="pot-label text-[10px] uppercase tracking-[0.24em] text-sage">Pot</div>
-        <div
-          key={pot}
-          className="pot-amount pot-pulse font-serif text-4xl leading-none tabular-nums text-parchment"
-        >
-          {pot.toLocaleString()}
+      {result ? (
+        <HandOutcome result={result} size={28} />
+      ) : (
+        <div className="pot-block text-center">
+          <div className="pot-label text-[10px] uppercase tracking-[0.24em] text-sage">Pot</div>
+          <div
+            key={pot}
+            className="pot-amount pot-pulse font-serif text-4xl leading-none tabular-nums text-parchment"
+          >
+            {pot.toLocaleString()}
+          </div>
         </div>
-      </div>
+      )}
       <div className="flex min-h-[76px] items-center gap-2">
         {(game.hand?.board ?? []).map((card) => (
           <PlayingCard key={card} card={card} />
@@ -2120,16 +2227,8 @@ function HeroBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hand?.street, hand?.currentBet, myTurn]);
 
-  if (game.status === 'GAME_OVER') {
-    const champion = game.seats.find((s) => s.status === 'active');
-    return (
-      <div className="mx-6 mb-5 flex-none r-md shadow-theme border border-line bg-panel p-5 text-center">
-        <CapsLabel className="mb-1">Game over</CapsLabel>
-        <div className="font-serif text-3xl text-gold-pale">
-          {champion ? `${champion.name} takes it all` : 'The table is empty'}
-        </div>
-      </div>
-    );
+  if (isOut(game)) {
+    return <EndPanel game={game} acting={acting} onNextHand={onNextHand} className="mx-6 mb-5 mt-5 flex-none r-md shadow-theme border border-line bg-panel p-4" />;
   }
   if (!hand || !me) return <div className="h-5 flex-none" />;
 
@@ -2172,7 +2271,7 @@ function HeroBar({
       )}
       {/* narrow screens: the stack rides above so cards and buttons share one row */}
       <div className="mb-1 text-sm tabular-nums text-gold sm:hidden">
-        {(me.startingStack - me.totalCommitted).toLocaleString()}
+        {chipsOf(game, me.name).toLocaleString()}
       </div>
       {/* overflow-x-auto: worst-case (big call amounts on a tiny screen) scrolls, never wraps */}
       <div className="flex flex-nowrap items-center gap-2.5 overflow-x-auto sm:gap-3.5">
@@ -2186,7 +2285,7 @@ function HeroBar({
           <div className="ml-1 hidden sm:block">
             <div className="font-serif text-lg leading-tight text-cream">{game.humanPlayerName}</div>
             <div className="text-sm tabular-nums text-gold">
-              {(me.startingStack - me.totalCommitted).toLocaleString()}
+              {chipsOf(game, me.name).toLocaleString()}
             </div>
           </div>
         </div>
@@ -2271,8 +2370,14 @@ function Rail({
   onPickSpeaker,
   chatError,
   onRetry,
+  heardEnough,
+  onFeeling,
   variant = 'desktop',
 }: {
+  /** Named under the composer: words count once per hand. */
+  heardEnough: string[];
+  /** A line about somebody's mood was tapped. */
+  onFeeling: (name: string) => void;
   game: Game;
   messages: GameMessage[];
   open: boolean;
@@ -2458,9 +2563,14 @@ function Rail({
             {feed.map((m, i) => {
               if (FEELING_TYPES.includes(m.messageType)) {
                 return (
-                  <div key={m.id} className="row-in border-l-2 border-gold py-0.5 pl-2.5 text-[12px] leading-snug text-gold-pale">
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => onFeeling(feelingOf(game, m))}
+                    className="row-in border-l-2 border-gold py-0.5 pl-2.5 text-left text-[12px] leading-snug text-gold-pale hover:text-cream"
+                  >
                     {typeof m.msg === 'string' ? m.msg : ''}
-                  </div>
+                  </button>
                 );
               }
               if (EVENT_TYPES.includes(m.messageType)) {
@@ -2548,12 +2658,17 @@ function Rail({
                 ))}
                 {budget.remaining <= LOW_BUDGET_WARNING && (
                   <span className="text-[10px] uppercase tracking-[0.14em] text-sage opacity-60">
-                    {budget.remaining} left
+                    {budget.remaining} {budget.remaining === 1 ? 'reply' : 'replies'} left {budget.gameLimit - budget.gameUsed <= budget.remaining ? 'in this game' : 'this hand'}
                   </span>
                 )}
               </>
             )}
           </div>
+          {heardEnough.length > 0 && (
+            <p className="flex-none px-4 pt-2 text-[12px] leading-snug text-sage">
+              {heardEnough.join(' and ')} heard you, but words move somebody only once in a hand. Try again in the next.
+            </p>
+          )}
           {notice && (
             <p role="alert" className="flex-none px-4 pt-2 text-[11px] leading-snug text-loss">
               {notice}

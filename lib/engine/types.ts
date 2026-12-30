@@ -67,6 +67,8 @@ export interface HandState {
 
 export interface HandResult {
   winners: { name: string; amountWon: number; hand?: string; shownCards?: Card[] }[];
+  /** Everybody who had to show, with what they had. Absent when nobody called. */
+  showdown?: { name: string; cards: Card[]; hand: string }[];
   /** Stack deltas to apply to seats. */
   stackDeltas: Record<string, number>;
 }

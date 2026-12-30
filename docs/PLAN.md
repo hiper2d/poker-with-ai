@@ -33,12 +33,13 @@ What gets built, in which order. The design and Alex's reasons are in `docs/rede
 
 What was dull or unclear when I played it (with stand-in models, so this says nothing about how well they talk):
 
-- [ ] After you fold you only watch. Let the hand finish quickly, or give you something to do.
-- [ ] Speech bubbles lie over the pot and the seats on a phone.
-- [ ] At a showdown you read the cards in the log. The table should show who beat whom with what.
+- [x] After you fold the others' moves follow each other without a pause. The models' own thinking time stays. Is that enough?
+- [x] Speech bubbles: none on the felt of an upright phone (the talk has its strip there, the seat gets a mark), none over shown cards
+- [x] A result stands where the pot was: who won how much with what. Every shown hand has its name.
 - [ ] The events list is noisy: every check is a line, the big moments look like the small ones.
 - [ ] A seat says it is thinking while the game is stopped by an error or a limit.
-- [ ] Going out and winning have no moment of their own.
+- [x] Going out and winning: your place, who sent you home, a new table, or watch on. Before, the game was stuck one hand after you went out.
+- [x] The new table page says at once when the day's tables are used up. The list of tables names the rivals and your chips.
 - [ ] Blinds and button after somebody is out (`startHand`, `nextActiveButton`: plain rotation today)
 - [ ] Play whole tournaments and measure how long they take
 

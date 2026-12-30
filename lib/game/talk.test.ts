@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readAnswers, talkCase, talkChanges, type Nudge } from './talk';
+import { heardEnough, readAnswers, talkCase, talkChanges, type Nudge } from './talk';
 import type { PlayStyle } from './play-style';
 import { gameWith, msg } from './test-fixtures';
 
@@ -72,6 +72,10 @@ describe('what is made of the answers', () => {
     );
     expect(styles[0].text).toBe("Paul got under Vex's skin: Vex is no longer cautious.");
     expect(relations[0].text).toBe("Vex didn't like what Paul said and no longer likes Paul.");
+    const softer = talkChanges(gameWith({ relations: { Vex: { Paul: { relation: 'hates', since: 1 } } } }), [
+      { listener: 'Vex', speaker: 'Paul', relation: 'warmer' },
+    ]);
+    expect(softer.relations[0].text).toBe('Vex liked what Paul said and no longer hates Paul.');
   });
 
   it('once per hand, and the clearest words win', () => {
@@ -81,6 +85,8 @@ describe('what is made of the answers', () => {
       relations: { Vex: { Paul: { relation: 'dislikes', since: 4, talk: 4 } } },
     });
     expect(talkChanges(done, [nudge])).toEqual({ styles: [], relations: [] });
+    expect(heardEnough(done, [nudge])).toEqual(['Vex']);
+    expect(heardEnough(gameWith({}), [nudge])).toEqual([]);
     done.handNumber = 5;
     expect(talkChanges(done, [nudge]).relations[0].relation).toBe('hates');
     const two = talkChanges(three(), [nudge, { listener: 'Vex', speaker: 'Mara', style: { push: 'frightens', probability: 0.95 } }]);

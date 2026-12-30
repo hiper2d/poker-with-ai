@@ -7,7 +7,7 @@ import { screenHumanInput } from '@/lib/screen/screen';
 import { styleChanges } from '@/lib/game/play-style';
 import { relationChanges } from '@/lib/game/relations';
 import { applyFeelings, type FeelingChanges, type Feelings } from '@/lib/game/feelings';
-import { hearWords } from '@/lib/ai/judge';
+import { hearWords, type Heard } from '@/lib/ai/judge';
 import { addMessageToGame, fetchMessages, writeMessages, type NewMessage } from '@/lib/actions/messages';
 import { decideBotAction, speak, tidyMemory, type BotLog } from '@/lib/ai/bot-player';
 import { memoryStep } from '@/lib/ai/context/memory';
@@ -171,7 +171,7 @@ export interface ChatResult {
   /** Set when the content screen rejected the player's message: nothing was saved. */
   rejected?: { reason: string | null; message: string };
   /** What the player's words did to the bots, when they were judged. */
-  feelings?: Feelings;
+  heard?: Heard;
 }
 
 const actorsOf = (queue: ChatEvent[]): string[] => queue.map((e) => e.actor);
@@ -307,12 +307,12 @@ export const sendChatMessage = gameAction(
     const hearing = hearWords(game, messages.slice(said, said + 1), messages.slice(0, said), apiKeys);
     const budget = chatBudget(game, messages);
     if (budget.remaining === 0) {
-      const feelings = (await hearing) ?? undefined;
+      const heard = (await hearing) ?? undefined;
       messages = await fetchMessages(game.id);
       // Out of chat budget: the message still lands (bots read it as context on their
       // next turn), the table just doesn't answer. The UI explains the silence.
       ctx.logger.info('chat budget exhausted — no responders queued', { budget });
-      return { messages, queue: actorsOf(game.chatQueue), progressed: false, chatError: null, feelings };
+      return { messages, queue: actorsOf(game.chatQueue), progressed: false, chatError: null, heard };
     }
 
     const cause: RoutingCause = { kind: 'human', author: game.humanPlayerName, text: trimmed };
@@ -321,24 +321,24 @@ export const sendChatMessage = gameAction(
         min: Math.min(GAME_CONFIG.chatRouterMinBots, budget.remaining),
         max: Math.min(GAME_CONFIG.chatRouterMaxBots, budget.remaining),
       }, 'router');
-      const feelings = (await hearing) ?? undefined;
+      const heard = (await hearing) ?? undefined;
       return {
         messages: await fetchMessages(game.id),
         queue: actorsOf(queue),
         progressed: true,
         chatError: null,
-        feelings,
+        heard,
       };
     } catch (error) {
       // The player's message is already saved — only the routing failed, so Retry replays
       // the routing alone rather than posting the message a second time.
       if (!isAiCallError(error)) throw error;
-      const feelings = (await hearing) ?? undefined;
+      const heard = (await hearing) ?? undefined;
       return {
         messages: await fetchMessages(game.id),
         queue: actorsOf(game.chatQueue),
         progressed: false,
-        feelings,
+        heard,
         chatError: await ctx.recordFailure('chat', aiFailure(error, 'sendChatMessage', game.chatQueue.length > 0)),
       };
     }
@@ -857,11 +857,7 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
   }
 
   // A showdown shows every live hand, winners and losers alike — folded pots show nothing.
-  const live = hand.players.filter((p) => !p.folded && p.holeCards);
-  const showdown =
-    live.length > 1
-      ? live.map((p) => ({ name: p.name, cards: [...(p.holeCards ?? [])] }))
-      : undefined;
+  const { showdown } = result;
 
   const record: HandRecord = {
     handNumber: game.handNumber,
@@ -869,6 +865,7 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
       name: w.name,
       amountWon: w.amountWon,
       shownCards: w.shownCards ? [...w.shownCards] : undefined,
+      hand: w.hand,
     })),
     potSize: result.winners.reduce((sum, w) => sum + w.amountWon, 0),
     board: [...hand.board],
@@ -896,7 +893,7 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
   const winnerSet = new Set(result.winners.map((w) => w.name));
   const shows = (showdown ?? [])
     .filter((s) => !winnerSet.has(s.name))
-    .map((s) => `${s.name} shows (${s.cards.join(' ')})`);
+    .map((s) => `${s.name} shows ${s.hand} (${s.cards.join(' ')})`);
   const resultText = `${lines.join('; ')}.${shows.length ? ` ${shows.join('; ')}.` : ''}${busted}`;
   await saveGame(game, [fromGm(game, 'HAND_RESULT', resultText)], (now) => ({
     styles: styleChanges(now, hand, result),

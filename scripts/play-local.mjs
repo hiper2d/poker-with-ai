@@ -1,11 +1,11 @@
 // Plays the local game (POKER_LOCAL=1, lib/local) through the real pages for about a minute and
 // says how the time went. Needs browser.mjs and its headless Chrome.
-//   node scripts/play-local.mjs http://localhost:3211 [seconds] [seats] [width height]
+//   node scripts/play-local.mjs http://localhost:3211 [seconds] [seats] [width height] [allin]
 import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const { open } = await import(pathToFileURL(`${process.cwd()}/browser.mjs`));
-const [base = 'http://localhost:3211', seconds = '45', seats = '4', width = '1280', height = '900'] = process.argv.slice(2);
+const [base = 'http://localhost:3211', seconds = '45', seats = '4', width = '1280', height = '900', manner = ''] = process.argv.slice(2);
 mkdirSync('shots', { recursive: true });
 
 const p = await open(`${base}/games/new`, Number(width), Number(height));
@@ -36,15 +36,21 @@ let hands = 0, actions = 0, shot = 0, since = Date.now();
 const end = Date.now() + Number(seconds) * 1000;
 while (Date.now() < end) {
   const text = await p.eval('document.body.innerText');
-  if (/takes it all/.test(text)) { console.log('game over'); break; }
-  if (await press('^deal next hand$')) { hands++; await p.shot(`shots/result-${hands}.png`); await p.wait(300); since = Date.now(); continue; }
+  if (/takes? it all/.test(text)) { console.log('game over'); break; }
+  if (/You are out in/.test(text)) await p.shot('shots/out.png');
+  if (await press('^(deal|watch the) next hand$')) { hands++; await p.shot(`shots/result-${hands}.png`); await p.wait(300); since = Date.now(); continue; }
   const my = await p.eval(`!!${buttonAt('^(check|call)')} && !!${buttonAt('^fold')}`);
   if (my) {
     waits.push(Date.now() - since);
     if (shot++ < 2) await p.shot(`shots/turn-${shot}.png`);
     // Mostly calls, sometimes folds or raises.
     const roll = Math.random();
-    await press(roll < 0.2 ? '^fold' : roll < 0.35 ? '^(raise|bet)' : '^(check|call)');
+    if (manner === 'allin' && (await press('^(raise|bet)'))) {
+      await p.wait(120);
+      await press('^all in$');
+      await p.wait(120);
+      await press('^(raise|bet) ');
+    } else await press(roll < 0.2 ? '^fold' : roll < 0.35 ? '^(raise|bet)' : '^(check|call)');
     actions++; await p.wait(400); since = Date.now();
   }
   await p.wait(80);

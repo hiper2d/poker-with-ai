@@ -76,14 +76,14 @@ export interface TokenUsageTotals {
 
 export interface HandRecord {
   handNumber: number;
-  winners: { name: string; amountWon: number; shownCards?: string[] }[];
+  winners: { name: string; amountWon: number; shownCards?: string[]; hand?: string }[];
   potSize: number;
   board: string[];
   /** compact engine-written line, e.g. "Vex raised pre, c-bet flop, Duchess folded river" */
   keyActions: string;
   eliminated: string[];
   /** Everyone who reached showdown and their cards — absent when the pot was folded to. */
-  showdown?: { name: string; cards: string[] }[];
+  showdown?: { name: string; cards: string[]; hand?: string }[];
 }
 
 // ---- Message system (werewolf-style recipient targeting) ----

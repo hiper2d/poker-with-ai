@@ -72,6 +72,19 @@ async function assertTierAllowsNewGame(email: string, tier: UserTier): Promise<v
   }
 }
 
+/** Why this player can't open a table right now, for the page to say before the form is filled in. */
+export async function newTableProblem(): Promise<string | null> {
+  const email = await requireEmail();
+  const { tier } = await getTierAndKeys(email);
+  try {
+    await assertTierAllowsNewGame(email, tier);
+    return null;
+  } catch (error) {
+    if (error instanceof PlayerError) return error.message;
+    throw error;
+  }
+}
+
 /** What the form gets back. A thrown message never reaches the player in production, this does. */
 export type Answer<T> = { ok: true; value: T } | { ok: false; message: string };
 

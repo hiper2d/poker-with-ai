@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Mock game for the dev-only /dev/table preview (?theme=neon etc.). The hand waits on
+ * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, out or won). The hand waits on
  * the human, so GameRoom's pumps stop immediately and no server action ever fires.
  * Names/stacks deliberately include the longest realistic strings (model tags, five-digit
  * stacks, "raise 12,000" action lines) — this page exists to catch layout overflow.
@@ -84,6 +84,34 @@ const game: Game = {
   createdAt: 0,
 };
 
+/** Everybody shows, with the longest names a hand can have. */
+const SHOWN = [
+  { name: 'Paul', cards: ['Qd', '3s'], hand: "Two Pair, Q's & 3's" },
+  { name: 'Chani', cards: ['9d', '9c'], hand: "Full House, 9's over Q's" },
+  { name: 'Stilgar', cards: ['Ah', 'Kh'], hand: 'A High' },
+  { name: 'Jessica', cards: ['Js', 'Ts'], hand: 'Straight, Q High' },
+  { name: 'Gurney', cards: ['7c', '7h'], hand: "Three of a Kind, 7's" },
+  { name: 'Feyd', cards: ['Qc', 'Jc'], hand: "Pair, Q's" },
+];
+const settled: Game = {
+  ...game,
+  status: 'HAND_RESULTS',
+  hand: { ...hand, complete: true, toAct: null, board: ['9s', '3h', '7d', 'Qs', '8c'], players: hand.players.map((p) => ({ ...p, folded: false })) },
+  handHistory: [
+    { handNumber: 3, winners: [{ name: 'Chani', amountWon: 42_750, hand: SHOWN[1].hand }], potSize: 42_750, board: [], keyActions: '', eliminated: ['Feyd'], showdown: SHOWN },
+  ],
+  playStyles: {
+    Chani: { style: 'bold', since: 3 }, Stilgar: { style: 'cautious', since: 1 }, Jessica: { style: 'reckless', since: 2 }, Gurney: { style: 'scared', since: 2 },
+  },
+  seats: game.seats.map((s) => (s.name === 'Feyd' ? { ...s, stack: 0, status: 'eliminated', eliminatedInHand: 3 } : s)),
+};
+const without = (names: string[]) => settled.seats.map((s) => (names.includes(s.name) ? { ...s, stack: 0, status: 'eliminated' as const, eliminatedInHand: 3 } : s));
+const SHOWS: Record<string, Game> = {
+  result: settled,
+  out: { ...settled, seats: without(['Paul', 'Feyd']) },
+  won: { ...settled, status: 'GAME_OVER', seats: without(NAMES.slice(1)) },
+};
+
 const messages: GameMessage[] = [
   {
     id: 'dev-1',
@@ -102,5 +130,5 @@ export default function DevTable() {
   useEffect(() => {
     if (theme) document.documentElement.dataset.theme = theme;
   }, [theme]);
-  return <GameRoom game={game} messages={messages} />;
+  return <GameRoom game={SHOWS[params.get('show') ?? ''] ?? game} messages={messages} />;
 }

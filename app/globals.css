@@ -542,6 +542,13 @@ html {
 }
 .row-in { animation: rowIn 0.3s ease both; }
 
+/* the result of a hand, where the pot was */
+@keyframes chipRise {
+  from { opacity: 0; transform: translateY(10px) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+.chip-rise { animation: chipRise 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+
 /* a seat's face when its mood changed */
 @keyframes moodPop {
   0% { transform: scale(0.4); }

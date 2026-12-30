@@ -8,7 +8,7 @@
  */
 import type { ChoiceAnswer, ChoiceQuestion } from '@hiper2d/ai-agents/decisions';
 import { PERSONAS } from '@/config/personas';
-import { PLAY_STYLES, stepStyle, styleOf, type StyleChange } from '@/lib/game/play-style';
+import { PLAY_STYLES, stepStyle, styleOf, type PlayStyle, type StyleChange } from '@/lib/game/play-style';
 import { feels, nowFeels, relationOf, stepRelation, type RelationChange } from '@/lib/game/relations';
 import type { Game, GameMessage } from '@/models/game';
 
@@ -111,6 +111,16 @@ const STYLE_WORDS: Record<NonNullable<Nudge['style']>['push'], (listener: string
   calms: (l, s) => `${s} talked ${l} down`,
 };
 
+/** Who was touched by the words but has already been moved by words in this hand. The player is told, or it looks ignored. */
+export function heardEnough(game: Pick<Game, 'playStyles' | 'relations' | 'handNumber'>, nudges: Nudge[]): string[] {
+  const full = nudges.filter(
+    (n) =>
+      (n.style && game.playStyles?.[n.listener]?.talk === game.handNumber) ||
+      (n.relation && game.relations?.[n.listener]?.[n.speaker]?.talk === game.handNumber),
+  );
+  return [...new Set(full.map((n) => n.listener))];
+}
+
 /** The steps that come of it, against the game as it is now. */
 export function talkChanges(
   game: Pick<Game, 'playStyles' | 'relations' | 'seats' | 'handNumber'>,
@@ -118,6 +128,7 @@ export function talkChanges(
 ): { styles: StyleChange[]; relations: RelationChange[] } {
   const here = (name: string) => game.seats.find((s) => s.name === name)?.status === 'active';
   const hand = game.handNumber;
+  const strength = (style: PlayStyle) => Math.abs(PLAY_STYLES.indexOf(style) - 2);
   const styles: StyleChange[] = [];
   const relations: RelationChange[] = [];
 
@@ -136,7 +147,7 @@ export function talkChanges(
     styles.push({
       name: listener, style: next, since: hand, talk: hand,
       reason: `${words} in hand #${hand}.`,
-      text: `${words}: ${listener} is ${next === 'steady' ? `no longer ${now}` : `${next} now`}.`,
+      text: `${words}: ${listener} is ${strength(next) > strength(now) ? `${next} now` : `no longer ${now}`}.`,
     });
   }
 

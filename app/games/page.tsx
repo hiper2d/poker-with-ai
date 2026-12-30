@@ -55,7 +55,10 @@ export default async function GamesPage() {
                     </span>
                     <DeleteGameButton gameId={game.id} theme={game.theme} />
                   </div>
-                  <div className="mt-1 truncate text-xs text-sage-dim">{game.scene}</div>
+                  <div className="mt-1 truncate text-xs text-sage">
+                    with {game.bots.map((b) => b.name).join(', ')}
+                  </div>
+                  <div className="mt-0.5 truncate text-xs text-sage-dim">{game.scene}</div>
                 </div>
                 <div className="grid grid-cols-3 gap-2.5 px-4.5 pb-4">
                   <div>
@@ -69,9 +72,9 @@ export default async function GamesPage() {
                     <div className="text-[15px] tabular-nums text-parchment">#{game.handNumber}</div>
                   </div>
                   <div>
-                    <div className="text-[9px] uppercase tracking-[0.2em] text-olive">Opened</div>
-                    <div className="text-[15px] text-body">
-                      {new Date(game.createdAt).toLocaleDateString()}
+                    <div className="text-[9px] uppercase tracking-[0.2em] text-olive">Your chips</div>
+                    <div className="text-[15px] tabular-nums text-parchment">
+                      {(game.seats.find((s) => s.isHuman)?.stack ?? 0).toLocaleString('en-US')}
                     </div>
                   </div>
                 </div>

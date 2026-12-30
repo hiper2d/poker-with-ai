@@ -209,6 +209,15 @@ export function settleHand(hand: HandState): HandResult {
         hand: evaluated.find((e) => e.name === name)?.description,
         shownCards: showdown ? (live.find((p) => p.name === name)?.holeCards ?? undefined) : undefined,
       })),
+    ...(showdown
+      ? {
+          showdown: live.map((p) => ({
+            name: p.name,
+            cards: [...p.holeCards!],
+            hand: evaluated.find((e) => e.name === p.name)!.description,
+          })),
+        }
+      : {}),
     stackDeltas: Object.fromEntries(
       hand.players.map((p) => [
         p.name,

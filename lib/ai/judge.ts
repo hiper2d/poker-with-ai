@@ -8,7 +8,7 @@ import { decide, DECISION_MODELS, type ChoiceAnswer, type DecisionModelId } from
 import type { ApiKeyMap } from '@/config/models';
 import { recordScreenUsage } from '@/lib/cost-tracking';
 import { updateFeelings, type Feelings } from '@/lib/game/feelings';
-import { readAnswers, talkCase, talkChanges, type TalkCase } from '@/lib/game/talk';
+import { heardEnough, readAnswers, talkCase, talkChanges, type TalkCase } from '@/lib/game/talk';
 import { fakeAnswers } from '@/lib/local/fake-judge';
 import { isLocalPlay } from '@/lib/local/mode';
 import { logger } from '@/lib/logging/logger';
@@ -33,10 +33,14 @@ async function askJudge(game: Game, talk: TalkCase, apiKeys: ApiKeyMap): Promise
         timeoutMs: TIMEOUT_MS,
         optionalQuestions: Object.keys(talk.questions),
       });
-      await recordScreenUsage(game, result.model, apiKeyName, {
-        inputTokens: result.inputTokens, outputTokens: 0, totalTokens: result.inputTokens,
-        costUSD: result.costUSD, durationMs: result.durationMs,
-      }, 'judge');
+      try {
+        await recordScreenUsage(game, result.model, apiKeyName, {
+          inputTokens: result.inputTokens, outputTokens: 0, totalTokens: result.inputTokens,
+          costUSD: result.costUSD, durationMs: result.durationMs,
+        }, 'judge');
+      } catch (error) {
+        logger.warn('talk judge not billed', { gameId: game.id, judge, error: String(error) });
+      }
       return result.answers;
     } catch (error) {
       logger.warn('talk judge failed', { gameId: game.id, judge, error: String(error) });
@@ -45,17 +49,28 @@ async function askJudge(game: Game, talk: TalkCase, apiKeys: ApiKeyMap): Promise
   return null;
 }
 
-/** Judge `said` and move the bots. Returns the feelings as stored afterwards, or null when nothing was judged. */
-export async function hearWords(game: Game, said: GameMessage[], earlier: GameMessage[], apiKeys: ApiKeyMap): Promise<Feelings | null> {
+export interface Heard {
+  /** As stored afterwards. */
+  feelings: Feelings;
+  /** Bots whom these words would have moved, but words already did in this hand. */
+  enough: string[];
+}
+
+/** Judge `said` and move the bots. Null when nothing was judged. */
+export async function hearWords(game: Game, said: GameMessage[], earlier: GameMessage[], apiKeys: ApiKeyMap): Promise<Heard | null> {
   try {
     const talk = talkCase(game, said, earlier);
     const answers = talk && (await askJudge(game, talk, apiKeys));
     if (!answers) return null;
     const nudges = readAnswers(talk.pairs, answers);
     // The words belong to their hand. If the table has moved on, they come too late.
-    return await updateFeelings(game.id, (fresh) =>
-      fresh.handNumber === game.handNumber ? talkChanges(fresh, nudges) : { styles: [], relations: [] },
-    );
+    let enough: string[] = [];
+    const feelings = await updateFeelings(game.id, (fresh) => {
+      if (fresh.handNumber !== game.handNumber) return { styles: [], relations: [] };
+      enough = heardEnough(fresh, nudges);
+      return talkChanges(fresh, nudges);
+    });
+    return { feelings, enough };
   } catch (error) {
     logger.warn('table talk not judged', { gameId: game.id, error: String(error) });
     return null;
