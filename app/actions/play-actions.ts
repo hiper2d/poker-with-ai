@@ -18,6 +18,7 @@ import { chatBudget, liveBots, shouldRouteReaction } from '@/lib/game/chat-route
 import { routeChat } from '@/lib/ai/pit-boss';
 import { isAiCallError, isResponseFormatFailure, type AiCallError } from '@/lib/ai/errors';
 import { blindLevelForHand, nextPositions } from '@/lib/game/flow';
+import { isHost } from '@/lib/game/players';
 import { nextState } from '@/config/state-graph';
 import { applyAction, settleHand, startHand } from '@/lib/engine/betting';
 import type { ActionType, BettingAction, HandState } from '@/lib/engine/types';
@@ -37,7 +38,7 @@ import { GAME_STATES, PIT_BOSS, RECIPIENT_ALL } from '@/models/game';
 import { ERROR_FIELD, laneBlocked, laneError, RETRY_FIELD } from '@/lib/game/retry';
 import { getApiKeysForUser, getTierAndKeys } from '@/lib/api-keys';
 import { validateModelUsageForTier } from '@/lib/model-access';
-import { assertCanSpend } from '@/lib/spend-guard';
+import { assertTableCanPay } from '@/lib/spend-guard';
 import { SpendLimitError } from '@/lib/spend-limits';
 
 export interface PlayResult {
@@ -266,7 +267,7 @@ export const sendChatMessage = gameAction(
     // clears a non-retryable error rather than refusing to run.
     // Out of play for today: say so and leave the text in the box, before anything is spent on it.
     try {
-      await assertCanSpend(game.createdBy);
+      await assertTableCanPay(game.id, game.createdBy);
     } catch (error) {
       if (!(error instanceof SpendLimitError)) throw error;
       return {
@@ -514,11 +515,13 @@ export const nextHand = gameAction(
  */
 export const retryLane = gameAction(
   'retryLane',
-  {},
+  // A guest, too: it may be the one who has just added funds.
+  { anyPlayer: true },
   async (ctx: ActionContext, lane: Lane, model?: string): Promise<GameErrorState | null> => {
     const game = ctx.game;
     const error = laneError(game, lane);
     if (!error) return null; // already cleared by another tab — nothing to do
+    if (model && !isHost(game, ctx.userEmail)) throw new Error('Only the host changes models');
 
     if (model && error.actor) {
       // A one-shot model must still obey the tier's rules, so substitute it into the
@@ -1005,6 +1008,8 @@ async function saveGame(game: Game, says: NewMessage[], feel?: (now: Game) => Fe
     totalGameCost: _totalGameCost,
     totalImagesCost: _totalImagesCost,
     gameMasterTokenUsage: _gameMasterTokenUsage,
+    noMoney: _noMoney,
+    paidBy: _paidBy,
     images: _images,
     playStyles: _playStyles,
     relations: _relations,

@@ -11,10 +11,10 @@ vi.mock('@/lib/firebase/server', async () => {
 });
 vi.mock('@/lib/logging/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-import { chargeUsageOutsideGame, recordBotUsage } from '@/lib/cost-tracking';
+import { chargeUsageOutsideGame, recordBotUsage, recordImageUsage, recordScreenUsage } from '@/lib/cost-tracking';
 import { db as realDb } from '@/lib/firebase/server';
 import { gameWith } from '@/lib/game/test-fixtures';
-import { assertCanSpend } from '@/lib/spend-guard';
+import { assertCanSpend, assertTableCanPay } from '@/lib/spend-guard';
 
 const db = realDb as unknown as MemoryDb;
 const usage = (costUSD: number) => ({ inputTokens: 10, outputTokens: 5, totalTokens: 15, costUSD });
@@ -71,5 +71,73 @@ describe('paid play', () => {
     expect((await at('poker_users', email)).balance).toBe(8.7);
     expect(await at('poker_ledgers', 'freePlay')).toBeUndefined();
     await assertCanSpend(email);
+  });
+});
+
+describe('a table with a guest', () => {
+  const seat = (name: string, player: string, over = {}) => ({ seatIndex: 0, name, isHuman: true, player, stack: 1, status: 'active' as const, ...over });
+  const user = (who: string) => at('poker_users', who);
+  const stored = () => at('poker_games', game.id);
+  let rita = '';
+  const sit = async (over = {}) => {
+    rita = `rita${n}@x.test`;
+    game = { ...game, seats: [seat('Paul', email), seat('Rita', rita, over)], totalGameCost: 1 };
+    await db.collection('poker_games').doc(game.id).set(game as never);
+  };
+
+  it('splits a bot\'s call, each on their own terms, and the pool counts the free part once', async () => {
+    await sit();
+    await db.collection('poker_users').doc(rita).set({ tier: 'paid', balance: 10 });
+    await recordBotUsage(game, 'Vex', 'gpt-mini', usage(2));
+    expect((await user(rita)).balance).toBe(8.7);
+    expect((await user(email)).dailySpend).toMatchObject({ totalUSD: 1 });
+    expect((await at('poker_ledgers', 'freePlay')).dailySpend).toMatchObject({ totalUSD: 1 });
+    // The host had paid a dollar before anybody joined.
+    expect(await stored()).toMatchObject({ totalGameCost: 3, paidBy: { [email]: 2, [rita]: 1.3 } });
+  });
+
+  it('counts both free parts in the pool', async () => {
+    await sit();
+    await recordBotUsage(game, 'Vex', 'gpt-mini', usage(2));
+    expect((await at('poker_ledgers', 'freePlay')).dailySpend).toMatchObject({ totalUSD: 2 });
+  });
+
+  it('goes on when one has nothing left: the other pays all of it, until there is money again', async () => {
+    await sit();
+    await chargeUsageOutsideGame(rita, 'free', 3);
+    await assertTableCanPay(game.id, email);
+    expect((await stored()).noMoney).toEqual([rita]);
+    await recordBotUsage(game, 'Vex', 'gpt-mini', usage(1));
+    expect((await user(email)).dailySpend).toMatchObject({ totalUSD: 1 });
+    expect((await user(rita)).dailySpend).toMatchObject({ totalUSD: 3 });
+    await db.collection('poker_users').doc(rita).set({ tier: 'paid', balance: 5 });
+    await assertTableCanPay(game.id, email);
+    expect((await stored()).noMoney).toEqual([]);
+  });
+
+  it('stops when nobody can pay', async () => {
+    await sit();
+    await db.collection('poker_users').doc(email).set({ tier: 'paid', balance: 0 });
+    await chargeUsageOutsideGame(rita, 'free', 3);
+    await expect(assertTableCanPay(game.id, email)).rejects.toMatchObject({ scope: 'day', message: expect.stringContaining('Nobody who shares') });
+  });
+
+  it('leaves out a guest who is out, but not what they typed or the host\'s pictures', async () => {
+    await sit({ status: 'eliminated' });
+    await recordBotUsage(game, 'Vex', 'gpt-mini', usage(1));
+    expect(await user(rita)).toBeUndefined();
+    await recordScreenUsage(game, 'jev', 'K', usage(0.5), 'screen', rita);
+    await recordImageUsage(game, 0.25);
+    expect((await user(rita)).dailySpend).toMatchObject({ totalUSD: 0.5 });
+    expect((await user(email)).dailySpend).toMatchObject({ totalUSD: 1.25 });
+  });
+
+  it('charges no balance for a table that was deleted meanwhile', async () => {
+    await sit();
+    await db.collection('poker_users').doc(rita).set({ tier: 'paid', balance: 10 });
+    await db.collection('poker_games').doc(game.id).delete();
+    await recordBotUsage(game, 'Vex', 'gpt-mini', usage(2));
+    expect((await user(rita)).balance).toBe(10);
+    expect((await user(email)).dailySpend).toMatchObject({ totalUSD: 1 });
   });
 });

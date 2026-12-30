@@ -78,7 +78,7 @@ try {
   await rita.goto(hers + path);
   const pressIn = (page, text) => page.eval(`(() => { const b = ${button(text)}; b?.click(); return !!b })()`);
   const turns = { host: 0, rita: 0, hands: 0 };
-  for (const end = Date.now() + (manner === 'away' ? 75_000 : 25_000); Date.now() < end; await p.wait(250)) {
+  for (const end = Date.now() + (manner === 'away' ? 75_000 : 15_000); Date.now() < end; await p.wait(250)) {
     if (await press('^(check|call)')) turns.host++;
     if (await press('^deal next hand$')) turns.hands++;
     if (manner === 'away') {
@@ -90,6 +90,13 @@ try {
   console.log(turns, 'passed over:', (await table()).match(/Rita is away[^.]*\./g));
   await rita.shot(`shots/join-${width}-guest.png`);
   await p.shot(`shots/join-${width}-host.png`);
+  // Who pays: the dialog behind the table's name (the hand's chip on a phone).
+  for (const [who, page] of [['host', p], ['guest', rita]]) {
+    await page.eval(`[...document.querySelectorAll('button')].find((b) => b.offsetParent && (b.title === 'Game cost & Pit Boss model' || /#\\d+\\s*$/.test(b.innerText)))?.click()`);
+    await page.wait(400);
+    console.log(`${who}'s bill:`, await page.eval(`document.body.innerText.match(/(game cost|your share) so far[\\s\\S]{0,160}/i)?.[0].replace(/\\s+/g, ' ')`));
+    await page.shot(`shots/join-${width}-${who}-bill.png`);
+  }
   await rita.close();
 } finally {
   await be('');

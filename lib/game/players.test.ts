@@ -26,6 +26,8 @@ const table = (complete = false, ...folded: string[]): Game =>
       complete, deck: ['2c'], board: [],
     } as unknown as HandState,
     totalGameCost: 7,
+    noMoney: [GUEST],
+    paidBy: { [HOST]: 6, [GUEST]: 1 },
     gameError: { message: 'Vex is stuck', details: 'key abc', failedAction: 'x', model: 'claude', retryable: true, timestamp: 0 },
   });
 const shown = (game: Game, email: string) => viewGame(game, email).hand!.players.filter((p) => p.holeCards).map((p) => p.name);

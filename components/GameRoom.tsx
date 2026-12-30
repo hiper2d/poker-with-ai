@@ -917,6 +917,8 @@ function FailureBanner({
 
   const model = failure?.model ? findModelConfig(failure.model) : undefined;
   const limit = failure?.limit;
+  // A guest's view names no model: changing it is the host's business.
+  const switchable = !!failure?.actor && !!failure.model;
 
   const run = async (attempt: () => Promise<void>) => {
     setBusy(true);
@@ -958,7 +960,7 @@ function FailureBanner({
               )
             ) : retryable ? (
               <>
-                {stopped} {failure?.actor ? `Try again, or let another model take over for ${failure.actor} just this once.` : 'Try again.'}
+                {stopped} {switchable ? `Try again, or let another model take over for ${failure!.actor} just this once.` : 'Try again.'}
               </>
             ) : (
               'Nobody was picked to speak, so there is nothing to retry. Say something else, or nudge the table, to try again.'
@@ -973,7 +975,7 @@ function FailureBanner({
         {retryable && (
           <div className="flex flex-none items-center gap-2">
             <Pill onClick={() => void run(() => onRetry(lane))}>{limit ? 'Play on' : 'Try again'}</Pill>
-            {failure?.actor && (
+            {switchable && (
               <Pill selected={picking} onClick={() => setPicking((p) => !p)}>
                 Use another model
               </Pill>
@@ -1228,15 +1230,19 @@ function BotModelDialog({
               <RelationRow key={s.name} game={game} from={bot.name} toward={s.name} />
             ))}
         </div>
-        <SpendRow label="Spent this game" usage={bot.tokenUsage} />
-        <ModelSwitcher
-          current={bot.aiType}
-          onPick={async (modelId) => {
-            onChanged(await changeBotModel(game.id, botName, modelId));
-            onClose();
-          }}
-          note={`From ${bot.name}'s next turn. Their memory and style stay.`}
-        />
+        {game.createdBy && (
+          <>
+            <SpendRow label="Spent this game" usage={bot.tokenUsage} />
+            <ModelSwitcher
+              current={bot.aiType}
+              onPick={async (modelId) => {
+                onChanged(await changeBotModel(game.id, botName, modelId));
+                onClose();
+              }}
+              note={`From ${bot.name}'s next turn. Their memory and style stay.`}
+            />
+          </>
+        )}
       </div>
     </div>
   );
@@ -1260,6 +1266,7 @@ function GameInfoDialog({
   onSelectBot?: (name: string) => void;
 }) {
   const gmModel = findModelConfig(game.gameMasterAiType);
+  const hosting = !!game.createdBy;
   const botsCost = game.bots.reduce((sum, b) => sum + (b.tokenUsage?.costUsd ?? 0), 0);
   const hand = game.hand;
   const pot = potOf(game);
@@ -1356,27 +1363,47 @@ function GameInfoDialog({
         </div>
 
         <div className="mt-4 flex items-baseline justify-between gap-3 rounded-xl border border-line px-3.5 py-2.5">
-          <CapsLabel>Game cost so far</CapsLabel>
+          <CapsLabel>{hosting ? 'Game cost so far' : 'Your share so far'}</CapsLabel>
           <div className="text-right">
             <div className="font-serif text-lg tabular-nums text-gold-pale">
-              {fmtUsd(game.totalGameCost ?? 0)}
+              {fmtUsd((hosting ? game.totalGameCost : game.bill?.mine) ?? 0)}
             </div>
-            <div className="text-[11px] tabular-nums text-sage">
-              characters {fmtUsd(botsCost)} · pit boss {fmtUsd(game.gameMasterTokenUsage?.costUsd ?? 0)}
-            </div>
+            {hosting && (
+              <div className="text-[11px] tabular-nums text-sage">
+                characters {fmtUsd(botsCost)} · pit boss {fmtUsd(game.gameMasterTokenUsage?.costUsd ?? 0)}
+              </div>
+            )}
           </div>
         </div>
-        <SpendRow label="Pit Boss spend" usage={game.gameMasterTokenUsage} />
-        <ModelSwitcher
-          current={game.gameMasterAiType}
-          onPick={async (modelId) => {
-            onChanged(await changeGmModel(game.id, modelId));
-            onClose();
-          }}
-          note="The Pit Boss decides who speaks. A faster model here means less waiting."
-        />
+        {game.bill && <BillLines bill={game.bill} me={game.humanPlayerName} hosting={hosting} />}
+        {hosting && (
+          <>
+            <SpendRow label="Pit Boss spend" usage={game.gameMasterTokenUsage} />
+            <ModelSwitcher
+              current={game.gameMasterAiType}
+              onPick={async (modelId) => {
+                onChanged(await changeGmModel(game.id, modelId));
+                onClose();
+              }}
+              note="The Pit Boss decides who speaks. A faster model here means less waiting."
+            />
+          </>
+        )}
       </div>
     </div>
+  );
+}
+
+/** Who pays for a table with several people. */
+function BillLines({ bill, me, hosting }: { bill: NonNullable<Game['bill']>; me: string; hosting: boolean }) {
+  const list = (names: string[]) => names.map((n) => (n === me ? 'you' : n)).join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const { pays, covered } = bill;
+  return (
+    <p className="mt-2 px-1 text-[13px] leading-snug text-sage">
+      {pays.length > 1 ? `Shared equally by ${list(pays)}.` : pays.length === 1 ? `Paid by ${list(pays)} at the moment.` : 'Nobody here can pay at the moment.'}
+      {covered.length > 0 && pays.length > 0 && ` Nothing left: ${list(covered)}. The others cover it.`}
+      {hosting && ` Your share so far: ${fmtUsd(bill.mine)}.`}
+    </p>
   );
 }
 

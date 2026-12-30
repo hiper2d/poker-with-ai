@@ -6,12 +6,15 @@ import { INVITES_OPEN } from '@/config/game';
 import { gameAction } from '@/lib/actions/game-action';
 import { fetchMessages, writeMessages } from '@/lib/actions/messages';
 import { getTierAndKeys } from '@/lib/api-keys';
+import { assertDeviceSeen } from '@/lib/duplicates/check';
 import { COLLECTIONS, db, stripUndefined } from '@/lib/firebase/server';
 import { freePlaces, joinProblem, sitDown } from '@/lib/game/join';
 import { belongsTo, seatOf, viewGame } from '@/lib/game/players';
 import { logger } from '@/lib/logging/logger';
+import { PlayerError } from '@/lib/player-error';
 import { screenHumanInput } from '@/lib/screen/screen';
 import { RECIPIENT_ALL, type Game, type GameMessage } from '@/models/game';
+import { USER_TIERS } from '@/models/user';
 
 /** The path of the host's invite link. A new link makes the old one useless. */
 export const inviteLink = gameAction('inviteLink', {}, async ({ game }, renew: boolean = false): Promise<string> => {
@@ -28,6 +31,8 @@ export interface OpenTable {
   host: string;
   hand: number;
   places: { name: string; story: string; chips: number }[];
+  /** Their share of the cost comes from a balance, not from free play. */
+  paid: boolean;
   /** Set when they already sit here. */
   seated: boolean;
 }
@@ -54,6 +59,7 @@ export async function tableToJoin(gameId: string, key: string): Promise<OpenTabl
       story: game.bots.find((b) => b.name === name)?.story ?? '',
       chips: game.seats.find((s) => s.name === name)!.stack,
     })),
+    paid: (await getTierAndKeys(email)).tier === USER_TIERS.PAID,
     seated: belongsTo(game, email),
   };
 }
@@ -67,8 +73,17 @@ export async function joinTable(gameId: string, key: string, wanted: { name: str
   const early = joinProblem(game, who);
   if (early) return early;
 
-  // The name goes into every character's prompt.
   const { tier, apiKeys } = await getTierAndKeys(email);
+  // A guest's free play pays for a part of the table, so it needs the same check as a table of their own.
+  if (tier === USER_TIERS.FREE) {
+    try {
+      await assertDeviceSeen(email);
+    } catch (error) {
+      if (error instanceof PlayerError) return error.message;
+      throw error;
+    }
+  }
+  // The name goes into every character's prompt.
   const screen = await screenHumanInput({ source: 'preview', text: `Player name: ${who.name}`, userEmail: email, apiKeys, tier });
   if (screen.blocked) return screen.message ?? 'This name can\'t be used here. Please pick another one.';
 

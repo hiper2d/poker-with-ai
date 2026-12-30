@@ -44,6 +44,7 @@ export default function InviteDialog({ gameId, onClose }: { gameId: string; onCl
         <h2 className="font-serif text-2xl leading-tight text-cream">Invite a friend</h2>
         <p className="mt-2 text-[14px] leading-relaxed text-sage">
           Your friend takes the place of one of the characters, with the chips that are there. They can sit down between two hands.
+          From then on you share what the characters cost in equal parts, each from your own balance or free play.
         </p>
         <input
           readOnly

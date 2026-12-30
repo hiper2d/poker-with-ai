@@ -24,7 +24,7 @@ export default async function JoinPage({ params, searchParams }: { params: Promi
   if (!session?.user) {
     const back = `/games/${encodeURIComponent(id)}/join?key=${encodeURIComponent(key)}`;
     return (
-      <Notice title="A friend has kept you a seat" text="Sign in to see the table and pick your place. It costs nothing to sit down.">
+      <Notice title="A friend has kept you a seat" text="Sign in to see the table and pick your place. What the AI characters cost is shared equally by the players, and a free account has free play every day.">
         <div className="flex flex-wrap gap-3">
           {(['google', 'github'] as const).map((provider) => (
             <form key={provider} action={async () => { 'use server'; await signIn(provider, { redirectTo: back }); }}>
@@ -54,7 +54,7 @@ export default async function JoinPage({ params, searchParams }: { params: Promi
       <p className="mb-1.5 text-[13px] text-sage">{table.host} invites you to</p>
       <h1 className="font-serif text-4xl leading-tight text-cream md:text-5xl">{table.theme}</h1>
       <p className="mt-4 max-w-[62ch] font-serif text-lg italic leading-relaxed text-body">{table.scene}</p>
-      <JoinForm gameId={id} inviteKey={key} places={table.places} />
+      <JoinForm gameId={id} inviteKey={key} places={table.places} paid={table.paid} />
     </main>
   );
 }

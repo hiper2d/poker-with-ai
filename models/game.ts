@@ -211,6 +211,12 @@ export interface Game {
   invite?: string;
   /** The emails of the people who joined, for finding their tables. On the server only. */
   guests?: string[];
+  /** The emails on the bill with nothing left, as the last check found them. The others pay (lib/game/bill.ts). Server only. */
+  noMoney?: string[];
+  /** By email, what this table has taken from each account, in USD. Server only. */
+  paidBy?: Record<string, number>;
+  /** In the view of a table with several people: who shares the cost, whom the others cover, and one's own sum. Never stored. */
+  bill?: { pays: string[]; covered: string[]; mine: number };
   seats: Seat[];
   bots: Bot[];
   buttonSeat: number;

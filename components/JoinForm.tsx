@@ -7,7 +7,7 @@ import { Avatar, Button } from '@/components/ui';
 import { NAME_MAX_LENGTH } from '@/lib/game/join';
 
 /** Pick a character, say who you are, sit down in their place. */
-export default function JoinForm({ gameId, inviteKey, places }: { gameId: string; inviteKey: string; places: OpenTable['places'] }) {
+export default function JoinForm({ gameId, inviteKey, places, paid }: { gameId: string; inviteKey: string } & Pick<OpenTable, 'places' | 'paid'>) {
   const router = useRouter();
   const [place, setPlace] = useState(places[0].name);
   const [name, setName] = useState('');
@@ -66,6 +66,10 @@ export default function JoinForm({ gameId, inviteKey, places }: { gameId: string
           className="r-sm w-full max-w-sm border border-line bg-transparent px-4 py-2.5 text-[16px] text-cream outline-none placeholder:text-sage focus:border-gold"
         />
       </div>
+      <p className="max-w-[58ch] text-[14px] leading-relaxed text-sage">
+        The players share what the AI characters cost in equal parts. Your part comes from {paid ? 'your balance' : 'your free play'}, as long as
+        you are in the game. Somebody with nothing left plays on, and the others cover it.
+      </p>
       {problem && <p role="alert" className="text-[14px] text-loss">{problem}</p>}
       <Button type="submit" variant="gold" size="lg" disabled={busy || !name.trim()} className="self-start">
         {busy ? 'Sitting down...' : `Sit down for ${place}`}

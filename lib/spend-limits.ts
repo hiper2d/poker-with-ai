@@ -110,3 +110,15 @@ export function reachedLimit(
   }
   return null;
 }
+
+/** Why a table with several people stops: everybody on its bill has reached a limit. Every player reads it, so it is about nobody in particular. */
+export function tableLimit(reached: SpendLimitError[]): SpendLimitError {
+  const pool = reached.find((r) => r.scope === 'pool');
+  if (pool && reached.every((r) => r.scope === 'pool')) return pool;
+  const next = reached.filter((r) => r.resetsAt).sort((a, b) => a.resetsAt! - b.resetsAt!)[0];
+  return new SpendLimitError(
+    next?.scope ?? 'balance',
+    `Nobody who shares the cost of this table has free play or balance left. It goes on when one of you adds funds${next ? ' or gets new free play' : ''}.`,
+    next?.resetsAt,
+  );
+}

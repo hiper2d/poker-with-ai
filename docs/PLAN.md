@@ -13,12 +13,12 @@ What gets built, in which order. The design and Alex's reasons are in `docs/rede
 | 4 | Play styles and relations, faces on the seats | high (Alex) | built, needs a try with real models |
 | 5 | The game itself: whole tournaments, the engine's open points | high (Alex) | built, the length waits for real models |
 | 6 | Duplicate accounts | high (Alex) | built, needs setup and a try with real accounts |
-| 7 | Several people at one table | high (Alex) | **being built**, steps 1 to 3 of 7 work in local play, closed in production |
+| 7 | Several people at one table | high (Alex) | **being built**, steps 1 to 5 of 7 work in local play (3 and 4 not completely), closed in production |
 
 ## Now: several people at one table
 
 The design and the seven steps are in `docs/plan-multiplayer.md`. Nobody can invite in production yet: `INVITES_OPEN` in
-`config/game.ts` opens only in local play, until the bill is split and the browser can listen to Firestore.
+`config/game.ts` opens only in local play, until the browser can listen to Firestore.
 `node scripts/join-local.mjs` plays two people at one local table.
 
 ## Built: play styles and relations
@@ -101,6 +101,9 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
    you delete accounts by hand when asked. The logs hold the email address and what players typed; the page says so. When an account is
    deleted, its email has to go from other people's `sharesWith`, too.
 
+5. A free guest at a paid host's table pays their part of the paid models from their free play, as in Werewolf. So a free account can meet
+   dearer models as a guest, within its 3 dollars and the pool of 5. Is that all right? If not, the paid players could cover the free ones.
+
 ## To set up before a merge (Alex or Simona)
 
 - A Firestore TTL policy on `expireAt` for `poker_devices` (180 days, /privacy promises it). Also check that the ones on `poker_games`,
@@ -142,4 +145,6 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
       second browser on the same computer. And a private window on a phone, which should not link.
 - [ ] Chrome, Firefox and Safari on one computer: do they name the same graphics card? If not, the computer sign is weaker than planned.
 - [ ] Say something that moves a bot, then play on: a line says when it shows in a move
+- [ ] Two accounts of two different people at one table, once invites are open: both profiles count half of each hand. One paid and one free: the paid
+      one pays with the markup. Use one up and play on: the other pays all of it, and the dialog behind the table's name says so.
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away

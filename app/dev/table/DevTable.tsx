@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, out, won or stopped). The hand waits on
+ * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, out, won, stopped or bill). The hand waits on
  * the human, so GameRoom's pumps stop immediately and no server action ever fires.
  * Names/stacks deliberately include the longest realistic strings (model tags, five-digit
  * stacks, "raise 12,000" action lines) — this page exists to catch layout overflow.
@@ -107,6 +107,8 @@ const settled: Game = {
 };
 const without = (names: string[]) => settled.seats.map((s) => (names.includes(s.name) ? { ...s, stack: 0, status: 'eliminated' as const, eliminatedInHand: 3 } : s));
 const SHOWS: Record<string, Game> = {
+  // Click the table's name.
+  bill: { ...game, bill: { pays: ['Paul', 'Chani'], covered: ['Stilgar'], mine: 0.21 } },
   stopped: {
     ...game,
     hand: { ...hand, toAct: 'Chani' },

@@ -13,6 +13,10 @@
  *   and in the pool all free players share, which is what lib/spend-guard.ts checks
  *   before the next call.
  *
+ * At a table with several people the cost of what the table does is split (lib/game/bill.ts), and
+ * all of them are charged in the same transaction. Pictures are the host's, and the check of
+ * what somebody typed is theirs.
+ *
  * Callers pass the in-memory Game so its usage totals can be synced with what the
  * transaction committed — play-actions saves the whole game doc afterwards, and a stale
  * in-memory copy would clobber the transaction's writes.
@@ -26,6 +30,7 @@ import { DEFAULT_IMAGE_MODEL } from '@hiper2d/ai-agents/images';
 import { PAID_TIER_MARKUP } from '@/config/pricing';
 import { findModelConfig, resolveModelId } from '@/config/models';
 import { COLLECTIONS, db, FREE_POOL_DOC } from '@/lib/firebase/server';
+import { isShared, payersOf, shareOut } from '@/lib/game/bill';
 import { PlayerError } from '@/lib/player-error';
 import { addFreeDailySpend, applySpending, formatPeriod } from '@/lib/spending';
 import type { Bot, Game, TokenUsageTotals } from '@/models/game';
@@ -41,6 +46,8 @@ interface StatContext {
   botName?: string;
   /** For calls outside the model catalog (the content-screen judges), which carry their own key name. */
   apiKeyName?: string;
+  /** The one account that pays. Without it, the table's bill does. */
+  payer?: string;
 }
 
 function buildRequestStatDoc(
@@ -52,6 +59,7 @@ function buildRequestStatDoc(
   usage: TokenUsage,
   costUsd: number,
   timestamp: number,
+  payers: number,
 ): Record<string, unknown> {
   const config = findModelConfig(modelId);
   return {
@@ -69,6 +77,7 @@ function buildRequestStatDoc(
     outputTokens: usage.outputTokens,
     reasoningTokens: usage.reasoningTokens ?? 0,
     costUsd,
+    ...(payers > 1 ? { payers } : {}),
     durationMs: usage.durationMs ?? 0,
     status: 'ok',
     createdAt: new Date(timestamp),
@@ -85,7 +94,7 @@ function addTotals(current: TokenUsageTotals | undefined, usage: TokenUsage, cos
 }
 
 /**
- * Charge the user AND commit the game cost in a single transaction. `buildGameUpdate`
+ * Charge whoever pays AND commit the game cost in a single transaction. `buildGameUpdate`
  * inspects the freshly-read game doc and returns the field map to write, or null to
  * abort cleanly (game/bot missing) without charging anything.
  */
@@ -102,7 +111,6 @@ async function commitUsageAtomically(
   const timestamp = Date.now();
 
   const gameRef = db.collection(COLLECTIONS.games).doc(game.id);
-  const userRef = db.collection(COLLECTIONS.users).doc(game.createdBy);
   // Pre-allocated so the write can join the transaction (refs can't be created inside).
   const statRef = db.collection(COLLECTIONS.requestStats).doc();
   const poolRef = db.collection(COLLECTIONS.ledgers).doc(FREE_POOL_DOC);
@@ -112,49 +120,58 @@ async function commitUsageAtomically(
     committedUpdate = null;
     // ---- all reads first (Firestore requires reads before writes) ----
     const gameSnap = await transaction.get(gameRef);
-    const gameUpdate = gameSnap.exists ? buildGameUpdate(gameSnap.data() as Game) : null;
-
-    const userSnap = await transaction.get(userRef);
+    const fresh = gameSnap.data() as Game | undefined;
+    const gameUpdate = fresh ? buildGameUpdate(fresh) : null;
+    const accounts = context.payer ? [context.payer] : payersOf(fresh ?? game);
+    const userSnaps = await Promise.all(accounts.map((email) => transaction.get(db.collection(COLLECTIONS.users).doc(email))));
     const poolSnap = await transaction.get(poolRef);
-    const userData = userSnap.data() ?? {};
-    // Bills by the user's tier NOW, not the game's creation tier; a stray legacy tier
-    // string (the retired 'api') bills as free so its spend lands in a bucket.
-    const billedTier = coerceTier(userData.tier);
-    // The table was deleted while the model was thinking. The call still cost money, so it
-    // counts against free play; a paid player isn't charged for a table that is gone.
-    if (!gameUpdate && billedTier === USER_TIERS.PAID) return;
 
-    let recordedAmount = costUsd;
-    const userUpdate: Record<string, unknown> = {};
-    if (billedTier === USER_TIERS.PAID && costUsd > 0) {
-      const chargedAmount = to6dp(costUsd * (1 + PAID_TIER_MARKUP));
-      const balance = Number(userData.balance) || 0;
-      if (balance < chargedAmount) {
-        throw new PlayerError('Insufficient balance. Please add funds on your profile page to continue playing.');
-      }
-      userUpdate.balance = to6dp(balance - chargedAmount);
-      recordedAmount = chargedAmount;
-    }
-    userUpdate.spendings = applySpending(userData.spendings, formatPeriod(timestamp), recordedAmount, billedTier);
-    if (billedTier === USER_TIERS.FREE) {
-      userUpdate.dailySpend = addFreeDailySpend(userData.dailySpend, costUsd, timestamp);
+    // Bills by each user's tier NOW, not the game's creation tier; a stray legacy tier
+    // string (the retired 'api') bills as free so its spend lands in a bucket.
+    const tiers = userSnaps.map((snap) => coerceTier(snap.data()?.tier));
+    const purses = userSnaps.map((snap, i) => ({ paid: tiers[i] === USER_TIERS.PAID, balance: Number(snap.data()?.balance) || 0 }));
+    const shares = shareOut(costUsd, purses, PAID_TIER_MARKUP);
+    if (!shares) {
+      // The table was deleted while the model was thinking: nobody is charged for it any more.
+      if (!gameUpdate) return;
+      throw new PlayerError('Insufficient balance. Please add funds on your profile page to continue playing.');
     }
 
     // ---- writes ----
-    if (userSnap.exists) {
-      transaction.update(userRef, userUpdate);
-    } else {
-      transaction.set(userRef, userUpdate, { merge: true });
+    let freeUsd = 0;
+    let counted = false;
+    const paidBy = { ...(fresh?.paidBy ?? { [game.createdBy]: fresh?.totalGameCost ?? 0 }) };
+    userSnaps.forEach((snap, i) => {
+      // Such a call still cost money, so it counts against free play; a paid player isn't
+      // charged for a table that is gone.
+      if (!gameUpdate && purses[i].paid) return;
+      counted = true;
+      const { costUsd: cost, chargedUsd } = shares[i];
+      const user = snap.data() ?? {};
+      const update: Record<string, unknown> = {
+        spendings: applySpending(user.spendings, formatPeriod(timestamp), chargedUsd, tiers[i]),
+      };
+      if (purses[i].paid) {
+        if (chargedUsd > 0) update.balance = to6dp(purses[i].balance - chargedUsd);
+      } else {
+        update.dailySpend = addFreeDailySpend(user.dailySpend, cost, timestamp);
+        freeUsd += cost;
+      }
+      paidBy[accounts[i]] = to6dp((paidBy[accounts[i]] ?? 0) + chargedUsd);
+      if (snap.exists) transaction.update(snap.ref, update);
+      else transaction.set(snap.ref, update, { merge: true });
+    });
+    if (!counted) return;
+    if (purses.some((p) => !p.paid)) {
+      transaction.set(poolRef, { dailySpend: addFreeDailySpend(poolSnap.data()?.dailySpend, to6dp(freeUsd), timestamp) });
     }
-    if (billedTier === USER_TIERS.FREE) {
-      transaction.set(poolRef, { dailySpend: addFreeDailySpend(poolSnap.data()?.dailySpend, costUsd, timestamp) });
-    }
-    if (gameUpdate) transaction.update(gameRef, gameUpdate);
+    if (gameUpdate) transaction.update(gameRef, { ...gameUpdate, ...(fresh && isShared(fresh) ? { paidBy } : {}) });
     transaction.set(
       statRef,
       buildRequestStatDoc(
-        game.id, game.createdBy, billedTier, modelId, context,
-        usage, costUsd, timestamp,
+        // The first payer stands for all: the host, unless the others are covering them.
+        game.id, accounts[0], tiers[0], modelId, context,
+        usage, costUsd, timestamp, accounts.length,
       ),
     );
     committedUpdate = gameUpdate;
@@ -167,7 +184,7 @@ async function commitUsageAtomically(
   if (committedUpdate) syncInMemory(game, committedUpdate);
 }
 
-/** Record one bot model call: accumulate on the bot and the game, bill the owner. */
+/** Record one bot model call: accumulate on the bot and the game, bill the table. */
 export async function recordBotUsage(
   game: Game,
   botName: string,
@@ -235,12 +252,14 @@ export async function recordScreenUsage(
   apiKeyName: string,
   usage: TokenUsage,
   actor: 'screen' | 'judge' = 'screen',
+  /** Whose words were checked. The judge's cost is the table's. */
+  payer?: string,
 ): Promise<void> {
   const costUsd = to6dp(usage.costUSD);
   await commitUsageAtomically(
     game,
     model,
-    { actor, apiKeyName },
+    { actor, apiKeyName, payer },
     usage,
     (fresh) => ({ totalGameCost: to6dp((fresh.totalGameCost ?? 0) + costUsd) }),
     (inMemory, committed) => {
@@ -261,7 +280,7 @@ export async function recordImageUsage(game: Game, costUSD: number): Promise<voi
   await commitUsageAtomically(
     game,
     DEFAULT_IMAGE_MODEL,
-    { actor: 'image', apiKeyName: API_KEY_CONSTANTS.GOOGLE },
+    { actor: 'image', apiKeyName: API_KEY_CONSTANTS.GOOGLE, payer: game.createdBy },
     usage,
     (fresh) => ({
       totalGameCost: to6dp((fresh.totalGameCost ?? 0) + costUsd),

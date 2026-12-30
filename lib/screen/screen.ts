@@ -265,7 +265,7 @@ async function billJudge(input: ScreenInput, attempt: ScreenAttempt): Promise<vo
     costUSD: result.costUSD, durationMs: result.durationMs,
   };
   try {
-    if (input.game) await recordScreenUsage(input.game, result.model, attempt.judge.apiKeyName, usage);
+    if (input.game) await recordScreenUsage(input.game, result.model, attempt.judge.apiKeyName, usage, 'screen', input.userEmail);
     else if (input.tier) await chargeUsageOutsideGame(input.userEmail, input.tier, usage.costUSD);
   } catch (error) {
     logger.warn('screen call not billed', { gameId: input.game?.id, source: input.source, error: String(error) });

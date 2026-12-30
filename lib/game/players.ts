@@ -5,6 +5,7 @@
  * browser ends in `viewGame`. In a view, the seat with `isHuman` and `humanPlayerName` are the
  * viewer's own, so the page doesn't have to know how many people sit at the table.
  */
+import { billFor } from '@/lib/game/bill';
 import { withoutExpiry } from '@/lib/game/ttl';
 import type { Game, Seat } from '@/models/game';
 
@@ -37,6 +38,9 @@ export function viewGame(game: Game, email: string): Game {
     ...withoutExpiry(game),
     leases: undefined,
     guests: undefined,
+    noMoney: undefined,
+    paidBy: undefined,
+    bill: billFor(game, email),
     invite: host ? game.invite : undefined,
     createdBy: host ? email : '',
     humanPlayerName: mine?.name ?? '',

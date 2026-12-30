@@ -63,7 +63,7 @@ export default function PrivacyPage() {
         </p>
         <p>
           <b>When it runs.</b> While you are signed in with a free account: once a day in each browser, and when you go to open
-          a new table. If you are not signed in, nothing below is read or stored. A free table can&apos;t be opened without it.
+          a new table or follow a friend&apos;s invite. If you are not signed in, nothing below is read or stored. Without it you can&apos;t open a free table or join a friend&apos;s table.
         </p>
         <div>
           <p className="mb-2"><b>What it reads.</b></p>

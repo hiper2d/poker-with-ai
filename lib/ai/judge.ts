@@ -13,7 +13,7 @@ import { fakeAnswers } from '@/lib/local/fake-judge';
 import { isLocalPlay } from '@/lib/local/mode';
 import { logger } from '@/lib/logging/logger';
 import { getJevApiKey, JEV_API_KEY_NAME } from '@/lib/screen/jev-client';
-import { assertCanSpend } from '@/lib/spend-guard';
+import { assertTableCanPay } from '@/lib/spend-guard';
 import type { Game, GameMessage } from '@/models/game';
 
 /** The second one is asked when the first has no key or fails. */
@@ -22,7 +22,7 @@ const JUDGES: DecisionModelId[] = ['jev', 'openai-decisions'];
 const TIMEOUT_MS = 2_500;
 
 async function askJudge(game: Game, talk: TalkCase, apiKeys: ApiKeyMap): Promise<Record<string, ChoiceAnswer | undefined> | null> {
-  await assertCanSpend(game.createdBy);
+  await assertTableCanPay(game.id, game.createdBy);
   if (isLocalPlay()) return fakeAnswers(talk);
   const keys = { ...apiKeys, [JEV_API_KEY_NAME]: getJevApiKey(apiKeys) ?? undefined } as ApiKeyMap;
   for (const judge of JUDGES) {

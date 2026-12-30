@@ -3,7 +3,7 @@ import { ENV_KEY_FALLBACKS, getModelConfig, type ApiKeyMap, type ApiKeyName } fr
 import { createFakeAgent } from '@/lib/local/fake-agent';
 import { isLocalPlay } from '@/lib/local/mode';
 import { llmLogger } from '@/lib/logging/llm-logger';
-import { assertCanSpend } from '@/lib/spend-guard';
+import { assertTableCanPay } from '@/lib/spend-guard';
 
 // Route the library's agent-activity logging through the app's logging pipeline.
 // Module-load side effect: every agent-creation path goes through this factory, so the
@@ -11,12 +11,12 @@ import { assertCanSpend } from '@/lib/spend-guard';
 setLlmLogger(llmLogger);
 
 // The spending limits stand in front of every ask of every agent, whoever makes it.
-setBeforeAskHook((agent) => assertCanSpend(agent.userId));
+setBeforeAskHook((agent) => assertTableCanPay(agent.gameId, agent.userId));
 
 export interface AgentContext {
-  /** Who the call is billed to. The spending limits are checked for this player. */
+  /** The host, or whoever makes a new table. Others at the table share the cost (lib/game/bill.ts). */
   userId: string;
-  /** Stamped on the agent so the library's request/response logs carry the game. */
+  /** The table the call is for: the check before it asks who shares its bill. Also in the library's logs. */
   gameId?: string;
 }
 
@@ -34,7 +34,7 @@ export function createAgent(
   context: AgentContext,
 ): AbstractAgent {
   const config = getModelConfig(modelId);
-  if (isLocalPlay()) return createFakeAgent(botName, () => assertCanSpend(context.userId));
+  if (isLocalPlay()) return createFakeAgent(botName, () => assertTableCanPay(context.gameId, context.userId));
   if (!apiKeys[config.apiKeyName]) {
     const envVar = ENV_KEY_FALLBACKS[config.apiKeyName as ApiKeyName];
     throw new Error(`Missing ${config.apiKeyName} for model ${config.id} (env ${envVar})`);

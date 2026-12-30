@@ -28,9 +28,17 @@ until they come back.
 and the browser listens to its own document only, with a Firebase custom token. Local development has no Firebase, so the listener sits
 behind one function (`watchTable`) that asks the server every second there.
 
-**The bill.** Every model call is divided equally among the people who are still in or watching. Each pays on their own account's
-terms: paid from the balance, free from their allowance. If somebody has nothing left, the table stops and says who. The pool of 5
-dollars a day counts each free share once.
+**The bill** (`lib/game/bill.ts`, pure). What the table does is divided equally: bots, Pit Boss, the judge of table talk. On the bill are the
+host, always, and every guest who is in the game and not away. Who is out watches for free, as in Werewolf. Each pays on their own
+account's terms: paid from the balance with the markup, free from their allowance. The pool of 5 dollars a day counts each free share
+once. Pictures are the host's, the check of a typed message is its author's.
+
+Somebody with nothing left plays on and the others cover them; the table stops only when nobody has anything left. That is Alex's rule for
+Werewolf of 2026-12-28 and replaces "the table stops and says who", which stood here first. `assertTableCanPay` looks at every account
+on the bill before each call and writes `noMoney`; the charge is one transaction over all payers and keeps `paidBy`. Both hold emails and
+never leave the server: a view has `bill` with names and one's own sum.
+
+A guest on free play needs the device check, like somebody who opens a free table.
 
 ## Order
 
@@ -41,7 +49,7 @@ dollars a day counts each free share once.
 4. [x] The host's page drives, guests only act and talk
    [x] The clock for a person who doesn't act: 60 seconds, then 8 until they act again (`lib/game/clock.ts`)
    [ ] A guest takes over when the host is away. Until then the table waits for the host's page.
-5. [ ] The split bill
+5. [x] The split bill
 6. [ ] What two people see of each other: talk, results, going out, the host leaving. Known: a seat taken after a showdown hides the character's open cards
 7. [ ] Two strangers at one table, on a computer and a phone
 
