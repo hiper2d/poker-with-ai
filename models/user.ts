@@ -41,7 +41,9 @@ export interface PokerUser {
   /** The oldest account of the same person. The two share one free allowance (lib/duplicates/check.ts). */
   sharesWith?: string | null;
   sharesSince?: number;
-  /** Set by hand after a wrong link: this account is never linked again. */
+  /** The last device check. A free table needs a recent one. */
+  deviceSeenAt?: number;
+  /** Set by hand after a wrong link: this account counts for itself. */
   sharesWithNobody?: boolean;
   createdAt: number;
 }

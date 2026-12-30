@@ -15,7 +15,7 @@ vi.mock('@/lib/logging/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(),
 import { db as realDb } from '@/lib/firebase/server';
 import { assertCanSpend } from '@/lib/spend-guard';
 import { updateUserMonthlySpending } from '@/lib/user-balance';
-import { noteDevice, sharedWith } from './check';
+import { assertDeviceSeen, noteDevice, withSharers } from './check';
 
 const db = realDb as unknown as MemoryDb;
 const PC = { gpu: 'NVIDIA RTX 4070', screenW: 2560, screenH: 1440, timezone: 'Europe/Berlin', platform: 'Windows' };
@@ -62,7 +62,7 @@ describe('two accounts of one person', () => {
     expect(await owner(p('dora'))).toBe(p('bea'));
     await visit('dora', 'b2');
     expect(await Promise.all(['ada', 'bea', 'cleo', 'dora'].map((n) => owner(p(n))))).toEqual([null, p('ada'), p('ada'), p('ada')]);
-    expect(await sharedWith(p('cleo'))).toHaveLength(3);
+    expect((await withSharers(p('cleo'))).others).toHaveLength(3);
   });
 
   it('are found in another browser of the same computer at home', async () => {
@@ -78,6 +78,39 @@ describe('two accounts of one person', () => {
     await visit('bea', 'b1');
     await visit('ada', 'b1');
     expect([await owner(p('ada')), await owner(p('bea'))]).toEqual([null, null]);
+  });
+});
+
+describe('a wrong link', () => {
+  it('is undone with one field, on the oldest account as well as on the younger', async () => {
+    for (const name of ['ada', 'bea', 'cleo']) await visit(name, 'b1');
+    await updateUserMonthlySpending(p('bea'), 3, 'free');
+    await expect(assertCanSpend(p('ada'))).rejects.toMatchObject({ scope: 'day' });
+    await db.collection('poker_users').doc(p('ada')).update({ sharesWithNobody: true });
+    await assertCanSpend(p('ada'));
+    await expect(assertCanSpend(p('cleo'))).rejects.toMatchObject({ scope: 'day' });
+
+    await visit('cleo', 'b1');
+    expect([await owner(p('ada')), await owner(p('bea')), await owner(p('cleo'))]).toEqual([null, null, p('bea')]);
+    await assertCanSpend(p('ada'));
+  });
+});
+
+describe('checks at the same moment', () => {
+  it('leave one group and no chain', async () => {
+    await visit('ada', 'b1');
+    await visit('bea', 'b2');
+    await Promise.all([visit('bea', 'b1'), visit('cleo', 'b2')]);
+    expect([await owner(p('bea')), await owner(p('cleo'))]).toEqual([p('ada'), p('ada')]);
+  });
+});
+
+describe('a free table', () => {
+  it('needs a recent check', async () => {
+    await expect(assertDeviceSeen(p('ada'))).rejects.toThrow('device check');
+    await visit('ada', 'b1');
+    await assertDeviceSeen(p('ada'));
+    await expect(assertDeviceSeen(p('ada'), Date.now() + 3 * 86_400_000)).rejects.toThrow('device check');
   });
 });
 

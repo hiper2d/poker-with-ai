@@ -7,11 +7,10 @@
  * It fails closed: when the ledgers cannot be read, the call is not made.
  */
 import type { SpendLedger } from '@hiper2d/ai-agents';
-import { sharedWith } from '@/lib/duplicates/check';
+import { withSharers } from '@/lib/duplicates/check';
 import { COLLECTIONS, db, FREE_POOL_DOC } from '@/lib/firebase/server';
 import { logger } from '@/lib/logging/logger';
-import { DEFAULT_SPEND_LIMITS, limitsFromConfig, reachedLimit, type SpendingUser, type SpendLimits } from '@/lib/spend-limits';
-import { coerceTier, USER_TIERS } from '@/models/user';
+import { DEFAULT_SPEND_LIMITS, limitsFromConfig, reachedLimit, type SpendLimits } from '@/lib/spend-limits';
 
 const CACHE_MS = 60_000;
 let cache: { limits: SpendLimits; expiresAt: number } | null = null;
@@ -31,15 +30,13 @@ export async function getSpendLimits(): Promise<SpendLimits> {
 /** Throws SpendLimitError when this player's next model call is not covered. */
 export async function assertCanSpend(email: string | undefined): Promise<void> {
   if (!email) throw new Error('A model call without a player to bill');
-  const [user, pool, limits] = await Promise.all([
-    db.collection(COLLECTIONS.users).doc(email).get(),
+  const [{ user, others }, pool, limits] = await Promise.all([
+    withSharers(email),
     db.collection(COLLECTIONS.ledgers).doc(FREE_POOL_DOC).get(),
     getSpendLimits(),
   ]);
-  const player = user.data() as SpendingUser | undefined;
-  const others = coerceTier(player?.tier) === USER_TIERS.FREE ? await sharedWith(email) : [];
   const reached = reachedLimit(
-    player,
+    user,
     pool.data()?.dailySpend as Partial<SpendLedger> | undefined,
     limits,
     Date.now(),

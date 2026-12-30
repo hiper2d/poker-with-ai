@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { checkDevice } from '@/app/actions/device-actions';
 import { collectSignals } from '@/lib/duplicates/collect';
@@ -7,21 +8,33 @@ import { collectSignals } from '@/lib/duplicates/collect';
 const ID = 'poker-device';
 const DONE = 'poker-device-checked';
 
+/** The browser may refuse its storage. The check then runs on the cookie alone. */
+function stored(key: string, value?: string): string | null {
+  try {
+    if (value !== undefined) localStorage.setItem(key, value);
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Runs the device check for a signed-in free player, once a day per browser and account. Visitors who
- * only read are never checked, and /privacy says so. It shows nothing and never gets in the way.
+ * Runs the device check for a signed-in free player: once a day per browser and account, and whenever
+ * the page for a new table opens, because the server wants a recent check there. Visitors who only
+ * read are never checked, and /privacy says so. It shows nothing.
  */
 export default function DeviceCheck({ account }: { /** Any value that differs between accounts. */ account: string }) {
+  const opening = usePathname() === '/games/new';
   useEffect(() => {
-    const run = async () => {
-      const today = `${new Date().toISOString().slice(0, 10)} ${account}`;
-      if (localStorage.getItem(ID) && localStorage.getItem(DONE) === today) return;
-      const id = await checkDevice(localStorage.getItem(ID), collectSignals());
-      if (!id) return;
-      localStorage.setItem(ID, id);
-      localStorage.setItem(DONE, today);
-    };
-    run().catch(() => {}); // storage blocked, or offline: the limits hold without it
-  }, [account]);
+    const today = `${new Date().toISOString().slice(0, 10)} ${account}`;
+    if (!opening && stored(ID) && stored(DONE) === today) return;
+    checkDevice(stored(ID), collectSignals())
+      .then((id) => {
+        if (!id) return;
+        stored(ID, id);
+        stored(DONE, today);
+      })
+      .catch(() => {}); // offline: asked again on the next page
+  }, [account, opening]);
   return null;
 }

@@ -13,18 +13,13 @@ function graphicsCard(): string | undefined {
 }
 
 export function collectSignals(): BrowserSignals {
-  const nav = navigator as Navigator & { deviceMemory?: number; userAgentData?: { mobile?: boolean } };
+  const nav = navigator as Navigator & { userAgentData?: { mobile?: boolean } };
   return {
     gpu: graphicsCard(),
     screenW: window.screen?.width,
     screenH: window.screen?.height,
-    dpr: window.devicePixelRatio,
-    colorDepth: window.screen?.colorDepth,
     platform: systemOf(nav.userAgent),
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    languages: [...(nav.languages ?? [])],
-    cores: nav.hardwareConcurrency,
-    memory: nav.deviceMemory,
     touchPoints: nav.maxTouchPoints,
     mobile: nav.userAgentData?.mobile ?? /Mobi|Android|iPhone|iPad/i.test(nav.userAgent),
   };

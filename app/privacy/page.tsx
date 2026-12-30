@@ -62,29 +62,29 @@ export default function PrivacyPage() {
           the same person.
         </p>
         <p>
-          <b>When it runs.</b> At most once a day in each browser, while you are signed in with a free account. If you only
-          read the public pages, nothing below is read or stored.
+          <b>When it runs.</b> While you are signed in with a free account: once a day in each browser, and when you go to open
+          a new table. If you are not signed in, nothing below is read or stored. A free table can&apos;t be opened without it.
         </p>
         <div>
           <p className="mb-2"><b>What it reads.</b></p>
           <ul>
             <li><b>A random browser id,</b> which it puts in a cookie for up to 400 days and in the browser&apos;s storage.</li>
             <li>
-              <b>Your computer:</b> graphics card, screen size, pixel ratio and colour depth, operating system, timezone,
-              languages, number of processor cores, memory, touch points, and whether it is a phone.
+              <b>Your computer:</b> graphics card, screen size, operating system, timezone, touch points, and whether it is a
+              phone.
             </li>
             <li><b>Your IP address.</b></li>
           </ul>
         </div>
         <p>
-          <b>What it keeps.</b> For each browser id: the accounts that used it, the operating system, the timezone, whether it
+          <b>What it keeps.</b> With your account, the time of the last check. For each browser id: the accounts that used it, the operating system, the timezone, whether it
           is a phone, when it was last seen, and two scrambled codes, one made of the computer&apos;s details and one of the IP address. The details
           and the address themselves are not kept. All of it is deleted 180 days after the browser was last seen.
         </p>
         <p>
           <b>What follows from it.</b> Two accounts count as one person when they used the same browser, or when two signs
-          agree: the same computer, the same address within a week, or email names that differ only in the number at the
-          end. They then share one free allowance, and the account remembers which other one it shares with. Nobody is locked
+          agree: the same kind of computer, the same address within a week, or email names that differ only in the number at
+          the end. They then share one free allowance, and the account remembers which other one it shares with. Nobody is locked
           out. If you share a computer and this is wrong for you, write to us and we will separate the accounts.
         </p>
         <p>
@@ -97,7 +97,11 @@ export default function PrivacyPage() {
         <ul>
           <li><b>AI providers</b> (OpenAI, Anthropic, Google and the others on the Models page) get the talk and the state of the table, to play the characters and draw them.</li>
           <li><b>typesafe.ai and OpenAI</b> check what you type and judge what it does to the characters.</li>
-          <li><b>Google Cloud</b> holds the database, <b>Vercel</b> runs the site, <b>BetterStack</b> keeps its technical logs for a short time.</li>
+          <li><b>Google Cloud</b> holds the database and <b>Vercel</b> runs the site.</li>
+          <li>
+            <b>BetterStack</b> keeps the technical logs, to find out what went wrong. They contain your email address, what you
+            did, and what was sent to the characters and came back, so also what you typed.
+          </li>
           <li><b>Google Fonts</b> delivers the lettering, so Google sees your IP address when a page loads.</li>
           <li><b>Stripe</b> handles payments. <Out href="https://stripe.com/privacy">Its privacy policy</Out></li>
         </ul>

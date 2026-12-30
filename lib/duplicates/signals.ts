@@ -1,33 +1,29 @@
 /**
- * What a browser says about the computer it runs on, and the key made of it. Taken over from
- * werewolf (`browser-signals.ts`) without the parts its data showed to be useless here: the drawn
- * canvas, versions, fonts. Shared by the page and the server, so no DOM and no Node here.
+ * What a browser says about the computer it runs on, and the key made of it. Shared by the page and the
+ * server, so no DOM and no Node here.
  *
- * It comes from the client, so it is cleaned and never trusted. The raw values are not stored:
- * the server keeps a hash of the machine key, the system and the timezone (lib/duplicates/check.ts).
- * What is read here has to be listed on /privacy.
+ * Only what two browsers on one computer agree on: memory, pixel ratio, languages, cores and the
+ * drawn canvas that werewolf reads differ between Chrome, Firefox and Safari, or change with the zoom.
+ * Such a key is shared by many computers, so it never links anybody alone (rules.ts).
+ *
+ * It comes from the client, so it is cleaned and never trusted. The values are not stored, except the
+ * system and the timezone. What is read here has to be listed on /privacy.
  */
 export interface BrowserSignals {
   /** The graphics card, as the driver names it. */
   gpu?: string;
   screenW?: number;
   screenH?: number;
-  /** devicePixelRatio, two decimals. */
-  dpr?: number;
-  colorDepth?: number;
   /** The family of the operating system, without its version. */
   platform?: string;
   /** The computer's own timezone, which a VPN doesn't change. */
   timezone?: string;
-  languages?: string[];
-  cores?: number;
-  memory?: number;
   touchPoints?: number;
   mobile?: boolean;
 }
 
 const TEXTS = ['gpu', 'platform', 'timezone'] as const;
-const NUMBERS = ['screenW', 'screenH', 'dpr', 'colorDepth', 'cores', 'memory', 'touchPoints'] as const;
+const NUMBERS = ['screenW', 'screenH', 'touchPoints'] as const;
 
 export function cleanSignals(raw: unknown): BrowserSignals {
   if (!raw || typeof raw !== 'object') return {};
@@ -39,19 +35,27 @@ export function cleanSignals(raw: unknown): BrowserSignals {
   }
   for (const key of NUMBERS) {
     const value = input[key];
-    if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100_000) out[key] = Math.round(value * 100) / 100;
-  }
-  if (Array.isArray(input.languages)) {
-    out.languages = input.languages.filter((l): l is string => typeof l === 'string').slice(0, 8).map((l) => l.slice(0, 20));
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100_000) out[key] = Math.round(value);
   }
   if (typeof input.mobile === 'boolean') out.mobile = input.mobile;
   return out as BrowserSignals;
 }
 
+/** The model alone: "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 (0x2786) Direct3D11 ...)" and "GeForce RTX 4070/PCIe/SSE2" are one card. */
+export function cardModel(gpu: string | undefined): string | null {
+  if (!gpu) return null;
+  if (/apple/i.test(gpu)) return 'apple';
+  const model = gpu.match(/(geforce|radeon|quadro|rtx|gtx|arc|uhd|iris|hd graphics|adreno|mali)[^,()/]*/i)?.[0] ?? gpu;
+  return model.toLowerCase().replace(/ (direct3d|opengl|or similar|0x).*$/, '').replace(/\s+/g, ' ').trim();
+}
+
 /** The same for two browsers on one computer. Null when too little is known to tell computers apart. */
 export function machineKey(s: BrowserSignals): string | null {
-  if (!s.gpu || !s.screenW || !s.screenH || !s.timezone) return null;
-  return [s.gpu, s.screenW, s.screenH, s.dpr, s.colorDepth, s.platform, s.timezone, s.languages?.join(','), s.cores, s.memory, s.touchPoints, s.mobile].join('|');
+  const card = cardModel(s.gpu);
+  if (!card || !s.screenW || !s.screenH || !s.timezone) return null;
+  // A turned phone swaps the two.
+  const screen = [s.screenW, s.screenH].sort((a, b) => a - b).join('x');
+  return [card, screen, s.platform, s.timezone].join('|');
 }
 
 /**

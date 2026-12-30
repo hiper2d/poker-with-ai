@@ -131,12 +131,19 @@ export class MemoryDb {
 
 class MemoryTransaction {
   private seen = new Map<string, number>();
+  private asked: { query: MemoryQuery; found: string }[] = [];
   private writes: Write[] = [];
 
   constructor(private db: MemoryDb) {}
 
-  async get(ref: MemoryDoc): Promise<MemorySnapshot> {
+  async get(ref: MemoryDoc): Promise<MemorySnapshot>;
+  async get(ref: MemoryQuery): ReturnType<MemoryQuery['get']>;
+  async get(ref: MemoryDoc | MemoryQuery): Promise<unknown> {
     if (this.writes.length) throw new Error('Firestore transactions require all reads to be executed before all writes.');
+    if (ref instanceof MemoryQuery) {
+      this.asked.push({ query: ref, found: ref.fingerprint() });
+      return ref.get();
+    }
     this.seen.set(ref.path, this.db.version(ref.path));
     return ref.get();
   }
@@ -152,9 +159,10 @@ class MemoryTransaction {
     this.writes.push(() => this.db.remove(ref.path));
     return this;
   }
-  /** False when a document it read has changed since: the caller runs the body again. */
+  /** False when a document it read, or what a query finds, has changed since: the caller runs the body again. */
   commit(): boolean {
     for (const [path, version] of this.seen) if (this.db.version(path) !== version) return false;
+    if (this.asked.some(({ query, found }) => query.fingerprint() !== found)) return false;
     this.writes.forEach((write) => write());
     return true;
   }
@@ -196,7 +204,7 @@ class MemoryDoc {
 }
 
 class MemoryQuery {
-  constructor(private db: MemoryDb, private path: string, private filters: [string, unknown][] = []) {}
+  constructor(private db: MemoryDb, private path: string, private filters: [string, unknown, boolean?][] = [], private most = Infinity) {}
   doc(id: string = crypto.randomUUID()): MemoryDoc {
     return new MemoryDoc(this.db, `${this.path}/${id}`);
   }
@@ -206,18 +214,32 @@ class MemoryQuery {
     return ref;
   }
   where(field: string, op: string, value: unknown): MemoryQuery {
+    if (op === 'array-contains') return new MemoryQuery(this.db, this.path, [...this.filters, [field, value, true]], this.most);
     if (op !== '==') throw new Error(`The local database has no "${op}" query yet`);
-    return new MemoryQuery(this.db, this.path, [...this.filters, [field, value]]);
+    return new MemoryQuery(this.db, this.path, [...this.filters, [field, value]], this.most);
+  }
+  limit(most: number): MemoryQuery {
+    return new MemoryQuery(this.db, this.path, this.filters, most);
+  }
+  /** Changes when the result would. */
+  fingerprint(): string {
+    return this.found().map((path) => `${path}@${this.db.version(path)}`).join();
+  }
+  private found(): string[] {
+    return this.db
+      .list(this.path)
+      .filter((path) => this.filters.every(([field, value, inside]) => {
+        const stored = this.db.read(path)?.[field];
+        return inside ? Array.isArray(stored) && stored.includes(value) : stored === value;
+      }))
+      .slice(0, this.most);
   }
   orderBy(field: string): MemoryQuery {
     if (field !== '__name__') throw new Error('The local database orders by document id only');
     return this; // list() is in id order already
   }
   async get() {
-    const docs = this.db
-      .list(this.path)
-      .map((path) => new MemorySnapshot(new MemoryDoc(this.db, path), this.db.read(path)))
-      .filter((snap) => this.filters.every(([field, value]) => snap.data()?.[field] === value));
+    const docs = this.found().map((path) => new MemorySnapshot(new MemoryDoc(this.db, path), this.db.read(path)));
     return { docs, size: docs.length, empty: docs.length === 0 };
   }
 }

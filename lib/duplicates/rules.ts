@@ -4,10 +4,11 @@
  * everybody. The rest needs two signs that point at the SAME account, because a wrong link takes
  * free play from an honest player:
  *
- *   the same browser                                  one person
- *   the same computer + the same address              one person, never for phones
- *   the same computer or address + a numbered twin    one person (anna1@, anna2@, made within a month)
- *   anything alone                                    nothing: homes share an address, Macs look alike
+ *   the same browser                          one person
+ *   the same computer + the same address      one person, never for phones
+ *   the same address + a numbered twin        one person (anna1@, anna2@, made within a month)
+ *   the same PC + a numbered twin             one person. Not Macs and phones: anybody could claim to have the same one
+ *   anything alone                            nothing: homes share an address, Macs look alike
  */
 import type { MachineKind } from './signals';
 
@@ -35,13 +36,14 @@ export interface Person {
 
 export type LinkReason = 'browser' | 'computer and address' | 'computer and name' | 'address and name';
 
-/** The part of an address that numbered accounts share: `r.eqacc4+x@gmail.com` is `reqacc`. Null without a number or when too short. */
+/** What numbered accounts share: `r.eqacc4+x@gmail.com` is `reqacc@gmail.com`. Null without a number or when too short. */
 export function numberedStem(email: string): string | null {
   const [name, domain = ''] = email.toLowerCase().split('@');
   const local = name.split('+')[0];
-  const plain = /^(gmail|googlemail)\.com$/.test(domain) ? local.replace(/\./g, '') : local;
+  const google = /^(gmail|googlemail)\.com$/.test(domain);
+  const plain = google ? local.replace(/\./g, '') : local;
   const stem = plain.replace(/\d+$/, '');
-  return stem === plain || stem.length < MIN_STEM ? null : stem;
+  return stem === plain || stem.length < MIN_STEM ? null : `${stem}@${google ? 'gmail.com' : domain}`;
 }
 
 function twins(a: Person, b: Person): boolean {
@@ -58,5 +60,6 @@ export function samePerson(me: Person, mine: Device, other: Person, theirs: Devi
   const address = near && !differ(mine.system, theirs.system) && !differ(mine.timezone, theirs.timezone);
   if (computer && address && mine.kind !== 'phone') return 'computer and address';
   if (!twins(me, other)) return null;
-  return computer ? 'computer and name' : address ? 'address and name' : null;
+  if (address) return 'address and name';
+  return computer && mine.kind === 'pc' ? 'computer and name' : null;
 }

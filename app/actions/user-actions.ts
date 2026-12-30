@@ -2,7 +2,7 @@
 
 import { FieldValue } from 'firebase-admin/firestore';
 import { auth } from '@/auth';
-import { sharedWith } from '@/lib/duplicates/check';
+import { withSharers } from '@/lib/duplicates/check';
 import { COLLECTIONS, db } from '@/lib/firebase/server';
 import { getSpendLimits } from '@/lib/spend-guard';
 import { freeSpentToday } from '@/lib/spend-limits';
@@ -38,7 +38,7 @@ export async function getUserProfile(): Promise<UserProfile> {
   const email = await requireEmail();
   const snapshot = await db.collection(COLLECTIONS.users).doc(email).get();
   const user = snapshot.data() as Partial<PokerUser> | undefined;
-  const [{ dailyUsd }, others] = await Promise.all([getSpendLimits(), sharedWith(email)]);
+  const [{ dailyUsd }, { others }] = await Promise.all([getSpendLimits(), withSharers(email)]);
   const now = Date.now();
   const spentToday = [user, ...others].reduce((sum, u) => sum + freeSpentToday(u, now), 0);
   return {

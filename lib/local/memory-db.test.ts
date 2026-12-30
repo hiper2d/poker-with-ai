@@ -34,6 +34,20 @@ describe('MemoryDb', () => {
     expect((await ref.collection('messages').get()).empty).toBe(true);
   });
 
+  it('runs a transaction again when what a query found has changed', async () => {
+    const db = new MemoryDb();
+    const all = db.collection('c').where('k', '==', 1);
+    let runs = 0;
+    const seen = await db.runTransaction(async (tx) => {
+      const found = await tx.get(all);
+      if (++runs === 1) await db.collection('c').doc('late').set({ k: 1 });
+      return found.size;
+    });
+    expect([runs, seen]).toEqual([2, 1]);
+    await db.collection('c').doc('more').set({ k: 1 });
+    expect((await all.limit(1).get()).size).toBe(1);
+  });
+
   it('loses no increment when transactions overlap', async () => {
     const db = new MemoryDb();
     const ref = db.collection('c').doc('n');
