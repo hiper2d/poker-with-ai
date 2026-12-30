@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {
   getGamesCreatedTodayCount,
   getUserProfile,
@@ -6,6 +7,7 @@ import { auth } from '@/auth';
 import BalanceTopUp from '@/components/BalanceTopUp';
 import ProfileTierCards from '@/components/ProfileTierCards';
 import { CapsLabel, Panel } from '@/components/ui';
+import { DISCORD_URL } from '@/config/links';
 import { FREE_TIER_LIMITS } from '@/config/tiers';
 
 function StatTile({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -74,10 +76,17 @@ export default async function ProfilePage({
             <StatTile
               label="Free play today"
               value={`${Math.ceil(profile.freeDayUsed * 100)}% used`}
-              note="resets 00:00 UTC"
+              note={profile.sharesFreePlay ? 'by all your accounts' : 'resets 00:00 UTC'}
             />
           )}
         </div>
+        {profile.tier === 'free' && profile.sharesFreePlay && (
+          <p className="text-[13px] leading-relaxed text-sage">
+            Free play is one allowance per person, and this account shares it with another one that looks like yours. If
+            that is wrong, tell us on <a href={DISCORD_URL} className="text-gold underline">Discord</a>.{' '}
+            <Link href="/privacy#device-check" className="text-gold underline">How we tell</Link>
+          </p>
+        )}
         {profile.tier === 'paid' && <BalanceTopUp />}
         <ProfileTierCards initialTier={profile.tier} />
       </div>

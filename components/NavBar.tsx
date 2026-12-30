@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
 import Link from 'next/link';
 import { auth, signIn, signOut } from '@/auth';
+import DeviceCheck from '@/components/DeviceCheck';
 import NavMenu from '@/components/NavMenu';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { Avatar } from '@/components/ui';
@@ -25,6 +27,7 @@ export default async function NavBar() {
   // below the fullscreen modals (z-50).
   return (
     <header className="sticky top-0 z-[45] border-b border-line bg-page">
+      {tier === 'free' && <DeviceCheck account={createHash('sha256').update(session!.user!.email!).digest('hex').slice(0, 12)} />}
       {/* fixed height (not padding-driven): the game screen subtracts it exactly, and any
           drift shows up as a page scrollbar on phones */}
       <div className="mx-auto flex h-12 max-w-6xl items-center gap-2 px-3 sm:h-14 sm:gap-5 sm:px-5">

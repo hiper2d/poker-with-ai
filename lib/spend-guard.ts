@@ -7,9 +7,11 @@
  * It fails closed: when the ledgers cannot be read, the call is not made.
  */
 import type { SpendLedger } from '@hiper2d/ai-agents';
+import { sharedWith } from '@/lib/duplicates/check';
 import { COLLECTIONS, db, FREE_POOL_DOC } from '@/lib/firebase/server';
 import { logger } from '@/lib/logging/logger';
 import { DEFAULT_SPEND_LIMITS, limitsFromConfig, reachedLimit, type SpendingUser, type SpendLimits } from '@/lib/spend-limits';
+import { coerceTier, USER_TIERS } from '@/models/user';
 
 const CACHE_MS = 60_000;
 let cache: { limits: SpendLimits; expiresAt: number } | null = null;
@@ -34,10 +36,14 @@ export async function assertCanSpend(email: string | undefined): Promise<void> {
     db.collection(COLLECTIONS.ledgers).doc(FREE_POOL_DOC).get(),
     getSpendLimits(),
   ]);
+  const player = user.data() as SpendingUser | undefined;
+  const others = coerceTier(player?.tier) === USER_TIERS.FREE ? await sharedWith(email) : [];
   const reached = reachedLimit(
-    user.data() as SpendingUser | undefined,
+    player,
     pool.data()?.dailySpend as Partial<SpendLedger> | undefined,
     limits,
+    Date.now(),
+    others,
   );
   if (!reached) return;
   logger.info('spend limit reached', { user: email, scope: reached.scope });

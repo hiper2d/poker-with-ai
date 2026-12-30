@@ -54,6 +54,12 @@ export class SpendLimitError extends PlayerError {
   }
 }
 
+/** For a player whose accounts share the allowance: this one may have spent nothing itself. */
+const SHARED_MESSAGES: Partial<Record<LimitScope, string>> = {
+  day: "Your accounts share one day's free play, and it is used up. It starts again at midnight UTC.",
+  month: "Your accounts share one month's free play, and it is used up. It starts again on the 1st.",
+};
+
 const MESSAGES: Record<Exclude<LimitScope, 'balance'>, string> = {
   day: "You have used up today's free play. It starts again at midnight UTC.",
   month: "You have used up this month's free play. It starts again on the 1st.",
@@ -76,13 +82,18 @@ function freeSpentThisMonth(user: SpendingUser | undefined, now: number): number
   return normalizeSpendings(user?.spendings).find((r) => r.period === month)?.freeAmountUsd ?? 0;
 }
 
-/** The limit that stops this player's next model call, or null when there is room. */
+/**
+ * The limit that stops this player's next model call, or null when there is room. `others` are the
+ * accounts that share this one's free allowance (lib/duplicates/check.ts).
+ */
 export function reachedLimit(
   user: SpendingUser | undefined,
   pool: Partial<SpendLedger> | undefined | null,
   limits: SpendLimits,
   now: number = Date.now(),
+  others: SpendingUser[] = [],
 ): SpendLimitError | null {
+  const all = (spent: typeof freeSpentToday) => [user, ...others].reduce((sum, u) => sum + spent(u, now), 0);
   if (coerceTier(user?.tier) === USER_TIERS.PAID) {
     return Number(user?.balance) > 0
       ? null
@@ -90,12 +101,12 @@ export function reachedLimit(
   }
   // The longest wait first: "come back tomorrow" is wrong when the month is spent, too.
   const checks: [Exclude<LimitScope, 'balance'>, BudgetVerdict][] = [
-    ['month', evaluateBudget(freeSpentThisMonth(user, now), { window: 'month', limitUSD: limits.monthlyUsd }, now)],
-    ['day', evaluateBudget(freeSpentToday(user, now), { window: 'day', limitUSD: limits.dailyUsd }, now)],
+    ['month', evaluateBudget(all(freeSpentThisMonth), { window: 'month', limitUSD: limits.monthlyUsd }, now)],
+    ['day', evaluateBudget(all(freeSpentToday), { window: 'day', limitUSD: limits.dailyUsd }, now)],
     ['pool', evaluateBudget(ledgerSpend(pool, 'day', now, USER_TIERS.FREE), { window: 'day', limitUSD: limits.poolDailyUsd }, now)],
   ];
   for (const [scope, verdict] of checks) {
-    if (!verdict.allowed) return new SpendLimitError(scope, MESSAGES[scope], verdict.resetsAt);
+    if (!verdict.allowed) return new SpendLimitError(scope, (others.length && SHARED_MESSAGES[scope]) || MESSAGES[scope], verdict.resetsAt);
   }
   return null;
 }

@@ -11,9 +11,9 @@ What gets built, in which order. The design and Alex's reasons are in `docs/rede
 | 2 | Limits for free play | high (Alex) | built, needs a try with real models |
 | 3 | Context that only grows, notes, one call per bot | high (Alex) | built, needs a try with real models |
 | 4 | Play styles and relations, faces on the seats | high (Alex) | built, needs a try with real models |
-| 5 | The game itself: whole tournaments, the engine's open points | high (Alex) | **current**, engine done, pace open |
-| 6 | Duplicate accounts | high (Alex) | open |
-| 7 | Several people at one table | high (Alex) | open |
+| 5 | The game itself: whole tournaments, the engine's open points | high (Alex) | built, the length waits for real models |
+| 6 | Duplicate accounts | high (Alex) | built, needs setup and a try with real accounts |
+| 7 | Several people at one table | high (Alex) | **next** |
 
 ## Built: play styles and relations
 
@@ -29,7 +29,7 @@ What gets built, in which order. The design and Alex's reasons are in `docs/rede
 - [x] A stand-in judge for local play (`lib/local/fake-judge.ts`), and every call goes through the spending check
 - [x] Strangers played it (2026-12-30, one who talks, one who plays cards), then the design step on a computer and a phone
 
-## Current: the game itself
+## Built: the game itself
 
 What was dull or unclear when I played it (with stand-in models, so this says nothing about how well they talk):
 
@@ -50,6 +50,20 @@ What was dull or unclear when I played it (with stand-in models, so this says no
       Mara's skin." (`wordsShow` in `lib/game/play-style.ts`)
 - [x] The new table form says how the game is played: chips, blinds, last one standing
 
+## Built: duplicate accounts
+
+One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, taken over from Werewolf in a smaller form.
+
+- [x] A browser id (cookie and storage), checked once a day for signed-in free players only
+- [x] The same browser links two accounts. Otherwise two signs have to point at the same account: computer, address, numbered name.
+      Phones are never linked by computer and address, because two of one model look the same.
+- [x] The group's spending is added up before every model call (`sharedWith`). Nothing is moved, nobody is locked out.
+- [x] The player is told: in the limit message, on the profile, beside the sign-in buttons, and on the new page /privacy
+- [x] Left out on purpose: canvas, versions, the table of network owners, handing an old id to a new browser at the same
+      address. Only hashes of the computer and the address are stored.
+- [ ] The five tables a day still count per account. The money doesn't, so this can wait.
+- A wrong link is undone by hand on `poker_users/{email}`: delete `sharesWith`, set `sharesWithNobody: true`.
+
 ## Tech debt
 
 - Next hides the text of errors thrown by server actions in production. The new table form answers properly now
@@ -68,7 +82,17 @@ What was dull or unclear when I played it (with stand-in models, so this says no
 2. The notes say that `lib/ai/bot-turn.ts` was built on 2026-12-25. It was in no branch, so I wrote it. If you still have that
    version somewhere, it will collide with mine. Is there something in it that I should take over?
 
+3. Which email address should stand on /privacy? Werewolf's page has one. Until you say so there is only the Discord link.
+4. Is what /privacy says about others right? I couldn't look into the accounts: how long BetterStack keeps poker's logs, and that
+   you delete accounts by hand when asked.
+
 ## To set up before a merge (Alex or Simona)
+
+- A Firestore TTL policy on `expireAt` for `poker_devices` (180 days, /privacy promises it). Also check that the ones on `poker_games`,
+  `poker_requestStats` and `poker_screenCalls` are on: /privacy names their times, too.
+- New collection `poker_devices` and the fields `sharesWith`, `sharesSince`, `sharesWithNobody` in `poker_users`. No client may read or
+  write them.
+- `AUTH_SECRET` keys the hashes. When it changes, computers and addresses are no longer recognised, browsers still are.
 
 - A Firestore TTL policy on `expireAt` for the subcollection `poker_turns`. It holds the bots' closed turns with their hole cards,
   read by the server only.
@@ -97,4 +121,7 @@ What was dull or unclear when I played it (with stand-in models, so this says no
 - [ ] The judge of table talk (`lib/ai/judge.ts`): insult, praise, frighten and calm a bot, and say something harmless. The first four should
       move a face, the last should not. The limit for "sure" is 0.6 for both judges (`SURE` in `lib/game/talk.ts`): too eager or too shy?
 - [ ] Do relations show? Somebody who hates you should call and raise you more, a close friend should not bluff you.
+- [ ] Two accounts in one browser: the second one's profile says it shares, and what one spends counts for the other. Then the same in a
+      second browser on the same computer. And a private window on a phone, which should not link.
+- [ ] Say something that moves a bot, then play on: a line says when it shows in a move
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away

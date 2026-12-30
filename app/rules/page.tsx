@@ -162,7 +162,7 @@ export default function RulesPage() {
           price-banded model subset with per-game caps and up to{' '}
           {FREE_TIER_LIMITS.GAMES_PER_CALENDAR_DAY} games per calendar day (00:00 UTC reset). Free play covers $
           {FREE_TIER_LIMITS.DAILY_SPEND_USD} of AI a day and ${FREE_TIER_LIMITS.MONTHLY_SPEND_USD} a
-          month, from a daily pool that all free players share. When it is used up, your table is
+          month, once per person, from a daily pool that all free players share. When it is used up, your table is
           saved and you play on the next day.{' '}
           <span className="text-cream">Paid</span> unlocks the whole catalog with no limits and
           bills model cost + 30% against a prepaid balance — manage both on your{' '}

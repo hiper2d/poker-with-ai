@@ -111,7 +111,12 @@ export default async function Home() {
           Sit down with Google
         </button>
       </form>
-      <span className="text-xs text-olive">Free to play — no card, no keys.</span>
+      <span className="text-xs text-olive">Free to play. No card, no keys.</span>
+      {/* The words are part of what /privacy promises: change both together. */}
+      <p className="w-full text-xs text-sage">
+        Free play uses a device check, so that everybody gets it once.{' '}
+        <Link href="/privacy#device-check" className="underline underline-offset-2 hover:text-cream">What it reads</Link>
+      </p>
     </div>
   );
 
@@ -290,6 +295,7 @@ export default async function Home() {
           The cards are shuffled. The chatter&rsquo;s already started.
         </h2>
         {cta}
+        <Link href="/privacy" className="text-xs text-sage underline-offset-2 hover:underline">Privacy</Link>
       </section>
     </main>
   );

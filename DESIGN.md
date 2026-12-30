@@ -76,6 +76,9 @@ Everything is ordered by how often it changes, because providers cache an exact 
   and what would surprise (chips that went back, blinds that go up). `/dev/table?show=result` (`out`, `won`) shows the hard cases.
 - When the betting is over and two or more are left, `sanitizeGame` sends their cards: they are face up. `present` in
   `GameRoom.tsx` then lays the rest of the board street by street. Whoever folded stays hidden, always.
+- `lib/game/event-feed.ts` (pure) turns the log into the events list: one paragraph for the moves of a street, all-ins and results
+  that stand out, nothing about the Pit Boss. The log itself keeps a line per move, because the bots read it.
+- When the player's words changed a play style, the first move that fits it says so (`wordsShow` in `lib/game/play-style.ts`).
 - Blinds and button follow the dead button rule (`nextPositions` in `lib/game/flow.ts`).
 
 ## Turn shape
@@ -117,6 +120,9 @@ wins). The engine is format-agnostic; cash games can slot in later.
   `firebase deploy --only firestore:indexes` from either repo deletes the other's
   composite indexes — keep one canonical indexes file.
 - **Auth**: NextAuth v5, GitHub + Google; session email is the user key.
+- **One person, one free allowance** (`lib/duplicates/`): `rules.ts` (pure) decides when two accounts are one person, `check.ts` keeps
+  `poker_devices` and writes `sharesWith` on the younger account, and the spend guard adds up the whole group. The check runs once a
+  day for signed-in free players (`components/DeviceCheck.tsx`). What it reads is listed on `/privacy`: change both together.
 - **Spending limits**: `lib/spend-limits.ts` holds the rules (a free player's day and month, the
   day's pool of all free play, a paid player's balance), `lib/spend-guard.ts` checks them.
   `lib/ai/agent-factory.ts` installs the guard as the library's before-ask hook, so every text

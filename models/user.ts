@@ -38,6 +38,11 @@ export interface PokerUser {
   /** Today's free-tier spend (UTC); a new day overwrites it. See lib/spend-limits.ts. */
   dailySpend?: SpendLedger;
   stripeCustomerId?: string;
+  /** The oldest account of the same person. The two share one free allowance (lib/duplicates/check.ts). */
+  sharesWith?: string | null;
+  sharesSince?: number;
+  /** Set by hand after a wrong link: this account is never linked again. */
+  sharesWithNobody?: boolean;
   createdAt: number;
 }
 
@@ -51,4 +56,6 @@ export interface UserProfile {
   monthlySpendUsd: number;
   /** Share of today's free allowance that is used, 0 to 1. Free tier only. */
   freeDayUsed: number;
+  /** Another account of the same person counts towards the free allowance, too. */
+  sharesFreePlay: boolean;
 }
