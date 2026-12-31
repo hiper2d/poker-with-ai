@@ -23,6 +23,11 @@ const LINES = [
   'My grandmother raised bigger than that, and she was robbing the house.',
   'Slow down. The cards are not going anywhere.',
 ];
+const LAST_LINES = [
+  'Keep the coat. You will need it when they come for you.',
+  'I have lost better tables than this one.',
+  'Enjoy the chips. They never stay with anybody.',
+];
 const NAMES = ['Mara', 'Silas', 'Odette', 'Bruno', 'Wren'];
 const RANKS = '23456789TJQKA';
 
@@ -114,7 +119,8 @@ export class FakeAgent {
 
   private answer(schema: unknown, prompt: string): unknown {
     if (schema === BotTurnSchema) {
-      return prompt.includes('## Your options') ? fakeDecision(prompt) : { action: '', amount: 0, comment: pick(LINES, Math.random) };
+      if (prompt.includes('## Your options')) return fakeDecision(prompt);
+      return { action: '', amount: 0, comment: pick(prompt.includes('## Your last words') ? LAST_LINES : LINES, Math.random) };
     }
     if (schema === StoryGenSchema) return fakeStory(prompt);
     if (schema === ChatRoutingSchema) {

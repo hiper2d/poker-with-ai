@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBehind, laterLog, withTail } from './live-view';
+import { beforeRunOut, isBehind, laterLog, withTail } from './live-view';
 import { msg } from './test-fixtures';
 
 const log = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => msg(from + i, 'GAME_ACTION', `m${from + i}`));
@@ -46,5 +46,15 @@ describe('a view that arrives late', () => {
     expect(isBehind(at(2, 5), page(2, 5))).toBe(false);
     expect(isBehind(at(3, 5), page(2, 5))).toBe(false);
     expect(isBehind(at(undefined, 0), page(undefined, 0))).toBe(false);
+  });
+});
+
+describe('while the board runs out', () => {
+  it('tells who called, but not the cards and the result', () => {
+    const known = [...log(1, 4), msg(5, 'BOARD', 'Flop: 9s 3h Td.')];
+    const call = msg(6, 'GAME_ACTION', 'Vex calls and is all in.');
+    const rest = [msg(7, 'BOARD', 'Turn: Qs. River: 8c.'), msg(8, 'HAND_RESULT', 'Vex wins 900.')];
+    expect(beforeRunOut(known, [...known, call, ...rest])).toEqual([...known, call]);
+    expect(beforeRunOut(known, [...known, call])).toEqual([...known, call]);
   });
 });

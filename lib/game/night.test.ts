@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameMessage, HandRecord } from '@/models/game';
-import { nightOf, wordsThatLanded } from './night';
-import { gameWith } from './test-fixtures';
+import { lastWords, nightOf, wordsThatLanded } from './night';
+import { gameWith, msg } from './test-fixtures';
 
 const record = (handNumber: number, name: string, amountWon: number, over: Partial<HandRecord> = {}): HandRecord => ({
   handNumber, winners: [{ name, amountWon, hand: "Pair, A's" }], potSize: amountWon, board: [], keyActions: '', eliminated: [], showdown: [], ...over,
@@ -69,5 +69,22 @@ describe('wordsThatLanded', () => {
     const text = wordsThatLanded('Paul', [you('word '.repeat(60)), line('PLAY_STYLE', 'Paul made Mara nervous: Mara is scared now.')])!;
     expect(text).toMatch(/word\.\.\." It made Mara nervous\.$/);
     expect(text.length).toBeLessThan(130);
+  });
+});
+
+describe('lastWords', () => {
+  const game = gameWith({ status: 'GAME_OVER', handHistory: [record(4, 'Paul', 900)] });
+  game.seats[2].eliminatedInHand = 4;
+  const log = [
+    msg(1, 'BOT_ANSWER', 'You are bluffing.', 'Mara', 4),
+    msg(2, 'HAND_RESULT', 'Paul wins 900. Mara is out.', 'GM', 4),
+    msg(3, 'BOT_ANSWER', 'Good riddance.', 'Vex', 4),
+  ];
+
+  it('is what somebody says after the hand that sent them home', () => {
+    expect(lastWords(game, log).size).toBe(0);
+    const words = msg(4, 'BOT_ANSWER', 'Keep the coat.', 'Mara', 4);
+    expect([...lastWords(game, [...log, words])]).toEqual([['Mara', words]]);
+    expect(nightOf(game, [...log, words])).toContainEqual({ label: 'You sent home', text: 'Mara, whose last words were "Keep the coat."' });
   });
 });

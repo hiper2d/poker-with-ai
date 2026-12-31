@@ -72,8 +72,17 @@ Marlow's own idea: the last screen is where somebody decides whether to play aga
       showdown. Hands from before keep their old sums.
 - [x] Portraits that a used-up day stopped are drawn on the next visit
 - [x] The end quotes what you said that moved the most people, and what it did (`wordsThatLanded`)
+- [x] Last words: whoever goes out gets the floor before the winner and is told that it is their farewell, to whoever sent them home (`resultSpeakers`,
+      `buildReplyTail`). The talk marks them, and the end quotes them when you did it. No extra calls: it is the reply a loser had before.
 - [x] An upright phone shows your last cards under your seat once the night is over
 - [x] Folding when a check is free asks once: "Fold anyway?" (`FoldButton`)
+- [x] From two strangers (2026-12-31, four seats on a phone and six on a computer):
+      "Pot" and "½ pot" left out your own call; the headline was a move behind during an all-in; a seat's "all in 9,500" beside a bet of 9,300;
+      a win much smaller than the pot said nothing about the bet that went back; an amount can be typed now; the talk takes your words while
+      somebody speaks; whoever is out has "out" on the seat and not 0; with four seats on a phone the shown cards lay on the board.
+- [ ] From the same two, still open: watching to the end after going out is long (20 hands in 3 minutes; now 2 seconds
+      less for each hand that nobody called, but no way to skip). A reload stops it, on purpose: every hand costs model calls;
+      at six seats on a phone the lower side seats still touch the board; speech bubbles cover bets on a computer; the bet panel covers your own seat.
 - `node scripts/rematch-local.mjs http://localhost:3214 2 390 844` plays a night to its end and into the second one.
 
 ## Built: duplicate accounts
@@ -167,4 +176,5 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
       Is 30 seconds right with slow real models? A running call is never interrupted (its lease counts).
 - [ ] A rematch with real models: do the characters bring up the last night in their greeting, and does it stay alive after a few hands? Are the
       portraits the same as before (copied, nothing drawn, nothing charged)? A free table's rematch still counts towards the five a day.
+- [ ] Last words: send a character home. Do they say goodbye to the right person, about something that really happened, in two sentences?
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away

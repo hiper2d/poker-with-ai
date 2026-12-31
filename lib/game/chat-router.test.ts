@@ -7,6 +7,7 @@ import {
   clampSpeakers,
   formatActivity,
   liveBots,
+  resultSpeakers,
   shouldRouteReaction,
 } from './chat-router';
 
@@ -169,5 +170,18 @@ describe('shouldRouteReaction', () => {
 
   it('skips the routing call entirely once the budget is spent', () => {
     expect(shouldRouteReaction(chattyGame(), budget(0))).toBe(false);
+  });
+});
+
+describe('resultSpeakers', () => {
+  const bots = ['Vex', 'Mara', 'Zed'];
+  it('lets the winner and whoever lost the most talk', () => {
+    expect(resultSpeakers(['Vex'], { Vex: 900, Mara: -300, Zed: -600 }, [], bots)).toEqual(['Vex', 'Zed']);
+    expect(resultSpeakers(['Paul'], { Paul: 300, Mara: -300 }, [], bots)).toEqual(['Mara']);
+  });
+  it('gives somebody who goes out the first word, even when another lost more', () => {
+    expect(resultSpeakers(['Vex'], { Vex: 900, Mara: -300, Zed: -600 }, ['Mara'], bots)).toEqual(['Mara', 'Vex']);
+    // People say theirs themselves.
+    expect(resultSpeakers(['Vex'], { Vex: 900, Paul: -300, Zed: -600 }, ['Paul'], bots)).toEqual(['Vex', 'Zed']);
   });
 });

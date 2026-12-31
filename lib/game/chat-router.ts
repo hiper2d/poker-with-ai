@@ -101,6 +101,20 @@ export function clampSpeakers(
   return { speakers, dropped };
 }
 
+/**
+ * Who talks about a result: the best winner, and somebody who lost. Whoever goes out comes before whoever lost
+ * the most, because they get no other chance to say something.
+ */
+export function resultSpeakers(winners: string[], stackDeltas: Record<string, number>, eliminated: string[], bots: string[]): string[] {
+  const winner = winners.find((n) => bots.includes(n));
+  const loser = Object.entries(stackDeltas)
+    .filter(([name, delta]) => delta < 0 && bots.includes(name) && !winners.includes(name))
+    .sort(([a, x], [b, y]) => Number(eliminated.includes(b)) - Number(eliminated.includes(a)) || x - y)[0]?.[0];
+  // The last words first: the winner can answer them.
+  const speakers = loser && eliminated.includes(loser) ? [loser, winner] : [winner, loser];
+  return speakers.filter((n): n is string => !!n);
+}
+
 // ---- Spend guardrails ----
 
 export interface ChatBudget {

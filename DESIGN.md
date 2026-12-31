@@ -79,12 +79,16 @@ Everything is ordered by how often it changes, because providers cache an exact 
 - `lib/game/event-feed.ts` (pure) turns the log into the events list: one paragraph for the moves of a street, all-ins and results
   that stand out, nothing about the Pit Boss. The log itself keeps a line per move, because the bots read it.
 - When the player's words changed a play style, the first move that fits it says so (`wordsShow` in `lib/game/play-style.ts`).
+- While the board runs out, the log goes as far as the call (`beforeRunOut` in `lib/game/live-view.ts`), never as far as the cards that are still to come.
+- The sizes offered for a raise are in `lib/game/bet-size.ts`. A raise by the pot counts the call first.
 - Blinds and button follow the dead button rule (`nextPositions` in `lib/game/flow.ts`).
 - Your own hand has a name beside your cards from the flop on (`handSoFar` in `lib/engine/evaluate.ts`), and says when what counts lies on the board.
 
 ## The end of a night, and the next one
 
-- `lib/game/night.ts` (pure) tells the night in up to five lines from the hand records and the relations: big pots, who went home, who will remember.
+- `lib/game/night.ts` (pure) tells the night in up to six lines from the hand records, the relations and the log: big pots, who went home and their
+  last words, what the player said that moved the most people, who will remember. A computer shows the first four, a short phone three.
+- Whoever goes out speaks before the winner (`resultSpeakers` in `lib/game/chat-router.ts`), with a turn of its own (`buildReplyTail`). The talk marks it.
 - "Play them again" (`playAgain` in `app/actions/game-actions.ts`, rules in `lib/game/rematch.ts`) opens a new table with the same characters. It
   costs no story call, and the portraits are copied. A model that today's tier doesn't allow is replaced (`allowedCast`). It passes the same checks as any new table and counts as one. Host only.
 - What stays: relations, and one step less for whoever sent a character home. The winner starts bold, the first to go cautious or bold.

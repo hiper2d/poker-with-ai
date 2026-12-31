@@ -16,6 +16,8 @@ export interface SeatPillProps {
   /** it's this seat's turn — pulsing accent outline */
   active?: boolean;
   dimmed?: boolean;
+  /** no chips left, gone from the game */
+  out?: boolean;
   /** show the dealer badge */
   dealer?: boolean;
   /** blind posted this hand */
@@ -38,13 +40,14 @@ export default function SeatPill({
   folded = false,
   active = false,
   dimmed = false,
+  out = false,
   dealer = false,
   blind,
   portrait,
   playStyle,
   speaking = false,
 }: SeatPillProps) {
-  const line = folded ? 'folded' : lastAction || stack.toLocaleString();
+  const line = out ? 'out' : folded ? 'folded' : lastAction || stack.toLocaleString();
   return (
     <div className="relative">
       {/* seat-* classes are theme styling hooks — bauhaus rebuilds the plate from them */}
@@ -64,7 +67,7 @@ export default function SeatPill({
           </div>
           <div className="seat-line text-[11px] leading-tight tabular-nums text-sage">
             {line}
-            {!folded && lastAction && !lastAction.startsWith('all in') ? ` · ${stack.toLocaleString()}` : ''}
+            {!out && !folded && lastAction && !lastAction.startsWith('all in') ? ` · ${stack.toLocaleString()}` : ''}
           </div>
         </div>
       </div>

@@ -41,6 +41,13 @@ export function withTail(known: GameMessage[], tail: GameMessage[]): GameMessage
 export const laterLog = (known: GameMessage[], arrived: GameMessage[]): GameMessage[] =>
   newest(arrived) < newest(known) ? known.filter((m) => !isEcho(m)) : arrived;
 
+/** What may be read while the rest of the board still runs out: the new lines up to the cards and the result they decide. */
+export function beforeRunOut(known: GameMessage[], log: GameMessage[]): GameMessage[] {
+  const last = newest(known);
+  const secret = log.findIndex((m) => messageCounterOf(m) > last && (m.messageType === 'BOARD' || m.messageType === 'HAND_RESULT'));
+  return secret < 0 ? log : log.slice(0, secret);
+}
+
 /** A view can arrive after the page has moved on by its own steps. It must not put an old hand back on the table. */
 export const isBehind = (view: Pick<Game, 'movedAt' | 'messageCounter'>, page: { game: Pick<Game, 'movedAt'>; messages: GameMessage[] }): boolean =>
   (view.movedAt ?? 0) < (page.game.movedAt ?? 0) || view.messageCounter < newest(page.messages);

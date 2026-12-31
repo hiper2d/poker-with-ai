@@ -48,6 +48,18 @@ export function wordsThatLanded(you: string, messages: GameMessage[]): string | 
   return best && `${quote(best.said)} ${best.did.slice(0, 2).join(' ')}`;
 }
 
+/** What each character said on the way out, by name: the last thing they said after the hand that sent them home. */
+export function lastWords(game: Pick<Game, 'seats'>, messages: GameMessage[]): Map<string, GameMessage> {
+  const words = new Map<string, GameMessage>();
+  for (const seat of game.seats) {
+    if (seat.isHuman || seat.isGuest || seat.status !== 'eliminated') continue;
+    const end = messages.findIndex((m) => m.messageType === 'HAND_RESULT' && m.handNumber === seat.eliminatedInHand);
+    const said = end < 0 ? undefined : messages.slice(end).findLast((m) => m.messageType === 'BOT_ANSWER' && m.authorName === seat.name && typeof m.msg === 'string');
+    if (said) words.set(seat.name, said);
+  }
+  return words;
+}
+
 /** The biggest pots, whom the player sent home, what they said, and who will remember them. Only lines that have something to say. */
 export function nightOf(game: Played, messages: GameMessage[] = []): NightLine[] {
   const you = game.humanPlayerName;
@@ -64,7 +76,13 @@ export function nightOf(game: Played, messages: GameMessage[] = []): NightLine[]
     lines.push({ label: top, text: `${biggest.name}: ${chips(biggest.amountWon)}${biggest.how}` });
   }
   const gone = game.seats.filter((s) => s.name !== you && s.status === 'eliminated' && sentHomeBy(game, s.name) === you);
-  if (gone.length) lines.push({ label: 'You sent home', text: nameList(gone.map((s) => s.name)) });
+  if (gone.length) {
+    const parting = lastWords(game, messages);
+    const last = [...gone].sort((a, b) => (b.eliminatedInHand ?? 0) - (a.eliminatedInHand ?? 0)).find((s) => parting.has(s.name));
+    const said = last ? quote(String(parting.get(last.name)!.msg)) : '';
+    const names = nameList(gone.map((s) => s.name));
+    lines.push({ label: 'You sent home', text: !last ? names : gone.length === 1 ? `${names}, whose last words were ${said}` : `${names}. ${last.name}'s last words: ${said}` });
+  }
 
   const words = wordsThatLanded(you, messages);
   if (words) lines.push({ label: 'Your words that landed', text: words });

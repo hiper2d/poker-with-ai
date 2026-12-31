@@ -145,4 +145,17 @@ describe('a reply', () => {
     expect(buildReplyTail(game, game.bots[0], { author: 'Paul', text: 'Nice hat.' }, 'F')).toContain('Paul said: "Nice hat." Answer.');
     expect(buildReplyTail(game, game.bots[0], { author: 'GM', text: 'Mara wins 300.' }, 'F')).toContain('The hand is over: Mara wins 300.');
   });
+
+  it('asks somebody who is out for their last words, to the one who sent them home', () => {
+    const game = freshTable();
+    const bot = game.bots[0];
+    const other = game.seats.find((s) => s.name !== bot.name)!.name;
+    game.seats = game.seats.map((s) => (s.name === bot.name ? { ...s, stack: 0, status: 'eliminated' as const, eliminatedInHand: 3 } : s));
+    game.handHistory = [{ handNumber: 3, winners: [{ name: other, amountWon: 900 }], potSize: 900, board: [], keyActions: '', eliminated: [bot.name] }];
+    const tail = buildReplyTail(game, bot, { author: 'GM', text: `${other} wins 900.` }, 'FORMAT');
+    expect(tail).toContain(`${other} sent you home`);
+    expect(tail).toMatch(/last words[\s\S]*FORMAT$/);
+    // An answer to somebody is still an answer.
+    expect(buildReplyTail(game, bot, { author: other, text: 'Bye.' }, 'F')).not.toContain('last words');
+  });
 });

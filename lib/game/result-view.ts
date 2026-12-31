@@ -47,14 +47,14 @@ export function recordView(record: HandRecord, you: string, more = false): Resul
   const winners = [...record.winners].sort((a, b) => b.amountWon - a.amountWon);
   if (!winners.length) return null;
   const who = (name: string) => (name === you ? 'You' : name);
+  const [first, ...rest] = winners;
   const next = blindLevelForHand(record.handNumber + 1);
   const blinds = GAME_CONFIG.blindLevels[next];
   const notes = [
-    // A bet that everybody folded to surprises nobody when it comes back.
-    ...(record.returned && record.showdown ? [`${chips(record.returned.amount)} nobody called went back to ${record.returned.name === you ? 'you' : record.returned.name}`] : []),
+    // Said when the pot looked a lot bigger a moment ago. A small bet that everybody folded to surprises nobody.
+    ...(record.returned && (record.showdown || record.returned.amount >= first.amountWon) ? [`${chips(record.returned.amount)} nobody called went back to ${record.returned.name === you ? 'you' : record.returned.name}`] : []),
     ...(more && next > blindLevelForHand(record.handNumber) ? [`Blinds go up to ${chips(blinds.smallBlind)} / ${chips(blinds.bigBlind)}`] : []),
   ];
-  const [first, ...rest] = winners;
   const title = !rest.length
     ? `${who(first.name)} ${first.name === you ? 'win' : 'wins'} ${chips(first.amountWon)}`
     : winners.map((w) => `${who(w.name)} ${chips(w.amountWon)}`).join(' · ');

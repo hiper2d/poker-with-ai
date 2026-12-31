@@ -19,7 +19,7 @@ import { isShared } from '@/lib/game/bill';
 import { writeViews } from '@/lib/live/views';
 import { fetchTurns, saveSpoken, updateBot, writeTurn } from '@/lib/game/bot-memory';
 import { WAITING, withLease } from '@/lib/game/lease';
-import { chatBudget, liveBots, shouldRouteReaction } from '@/lib/game/chat-router';
+import { chatBudget, liveBots, resultSpeakers, shouldRouteReaction } from '@/lib/game/chat-router';
 import { routeChat } from '@/lib/ai/pit-boss';
 import { isAiCallError, isResponseFormatFailure, type AiCallError } from '@/lib/ai/errors';
 import { blindLevelForHand, nextPositions } from '@/lib/game/flow';
@@ -954,15 +954,10 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
   }));
 
   // The result is a chat trigger of its own: the winning bot gloats, the hardest-hit bot
-  // vents (a bot that just busted still gets its parting words). No Pit Boss call — who
+  // vents, a bot that just busted has its last words. No Pit Boss call: who
   // reacts to a result is deterministic. Budgeted like every other reply.
-  const botNames = new Set(game.bots.map((b) => b.name));
-  const winner = result.winners.map((w) => w.name).find((n) => botNames.has(n));
-  const loser = Object.entries(result.stackDeltas)
-    .filter(([name, delta]) => delta < 0 && botNames.has(name) && !winnerSet.has(name))
-    .sort(([, a], [, b]) => a - b)[0]?.[0];
   const budget = chatBudget(game, await fetchMessages(game.id));
-  const reactors = [winner, loser].filter((n): n is string => !!n).slice(0, budget.remaining);
+  const reactors = resultSpeakers([...winnerSet], result.stackDeltas, record.eliminated, game.bots.map((b) => b.name)).slice(0, budget.remaining);
   if (!reactors.length) return undefined;
   const queue = await enqueueChat(
     game.id,

@@ -265,7 +265,7 @@ export default function NewGameForm() {
           <div className="flex items-baseline justify-between gap-3">
             <CapsLabel>Your rivals</CapsLabel>
             <span className="text-xs text-sage-dim">
-              {preview.characters.length + 1} at the table with you
+              {preview.characters.length} at the table with you
             </span>
           </div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">

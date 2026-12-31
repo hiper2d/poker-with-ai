@@ -26,7 +26,7 @@ import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
 import InviteDialog from '@/components/InviteDialog';
 import { watchTable } from '@/lib/watch-table';
 import { turnEnds } from '@/lib/game/clock';
-import { isBehind, laterLog } from '@/lib/game/live-view';
+import { beforeRunOut, isBehind, laterLog } from '@/lib/game/live-view';
 import { overdueAt } from '@/lib/game/driver';
 import ShownHand from '@/components/ui/ShownHand';
 import { GAME_CONFIG } from '@/config/game';
@@ -37,7 +37,8 @@ import type { ActionType, Card, HandState } from '@/lib/engine/types';
 import { eventFeed, isBigMoment, withSuits, type FeedItem } from '@/lib/game/event-feed';
 import { isWordsShowing, STYLE_MEANS, styleOf } from '@/lib/game/play-style';
 import { feels, RELATION_MEANS, relationOf } from '@/lib/game/relations';
-import { nightOf, type NightLine } from '@/lib/game/night';
+import { raiseSizes, withinRange } from '@/lib/game/bet-size';
+import { lastWords, nightOf, type NightLine } from '@/lib/game/night';
 import { cardText, chipsOf, finalPlace, isSettled, lastStand, nameList, ordinal, resultView, runOut, winningHand, type ResultView } from '@/lib/game/result-view';
 import { chatBudget, liveBots } from '@/lib/game/chat-router';
 import { getModelPickerOptions, type ModelPickerOption } from '@/lib/model-access';
@@ -52,6 +53,8 @@ const WATCHING_DELAY_MS = 150;
 const RUN_OUT_MS: Record<number, number> = { 0: 1500, 3: 1500, 4: 1700, 5: 1300 };
 /** Watching to the end: time to read a result. */
 const AUTO_DEAL_MS = 3500;
+/** The same when nobody had to show: there is little to read. */
+const AUTO_DEAL_FOLDED_MS = 1200;
 const BUBBLE_MS = 15_000;
 const TALK_TYPES = ['TABLE_TALK', 'BOT_ANSWER', 'BOT_INTRO'];
 /** Shown in the "last event" banner — the Pit Boss's picks are trace, not headline news. */
@@ -144,7 +147,8 @@ const RING: Record<'portrait' | 'landscape', Record<number, [number, number, 'c'
   portrait: {
     6: [[50, 104, 'c'], [1, 64, 'l'], [15, -8, 'c'], [50, -16, 'c'], [85, -8, 'c'], [99, 64, 'r']],
     5: [[50, 104, 'c'], [1, 58, 'l'], [25, -12, 'c'], [75, -12, 'c'], [99, 58, 'r']],
-    4: [[50, 104, 'c'], [1, 50, 'l'], [50, -16, 'c'], [99, 50, 'r']],
+    // Beside the board there is no room for the cards they show.
+    4: [[50, 104, 'c'], [4, 10, 'l'], [50, -16, 'c'], [96, 10, 'r']],
     3: [[50, 104, 'c'], [15, -10, 'l'], [85, -10, 'r']],
     2: [[50, 104, 'c'], [50, -16, 'c']],
   },
@@ -293,7 +297,10 @@ export default function GameRoom({
   const showingRef = useRef<Promise<void>>(Promise.resolve());
   const show = useCallback(async (next: Game, log: GameMessage[]) => {
     const before = gameRef.current.hand?.handNumber === next.handNumber ? gameRef.current.hand.board.length : 0;
-    for (const cards of runOut(before, next.hand)) {
+    const boards = runOut(before, next.hand);
+    // Who called is no secret. Without it the headline still names the bet while the cards come.
+    if (boards.length) setMessages((prev) => laterLog(prev, beforeRunOut(prev, log)));
+    for (const cards of boards) {
       setGame({ ...next, hand: { ...next.hand!, board: next.hand!.board.slice(0, cards) } });
       await new Promise((r) => setTimeout(r, RUN_OUT_MS[cards] ?? 1500));
     }
@@ -586,7 +593,7 @@ export default function GameRoom({
   const autoDue = autoDeal && isOut(game) && game.status === 'HAND_RESULTS';
   useEffect(() => {
     if (!autoDue) return;
-    const timer = setTimeout(() => void onNextHand(), AUTO_DEAL_MS);
+    const timer = setTimeout(() => void onNextHand(), gameRef.current.handHistory.at(-1)?.showdown ? AUTO_DEAL_MS : AUTO_DEAL_FOLDED_MS);
     return () => clearTimeout(timer);
   }, [autoDue, game.handNumber, onNextHand]);
 
@@ -1547,7 +1554,7 @@ function EndPanel({ game, messages, acting, autoDeal, onNextHand, onAutoDeal, cl
             ? `You outlasted ${game.seats.length === 2 ? 'your rival' : `all ${game.seats.length - 1} rivals`} in ${game.handNumber} ${game.handNumber === 1 ? 'hand' : 'hands'}. ${winningHand(game, game.humanPlayerName) ?? ''}`
             : `${champion ? `You came in ${ordinal(place ?? game.seats.length)}. ` : ''}${how ?? ''}`}
         </div>
-        {/* A short phone gets the first three, or nothing is left of the felt. */}
+        {/* A short phone gets the first three lines and a computer two rows, or nothing is left of the felt. */}
         {story.length > 0 && <NightStory lines={story} className="mt-3 grid lg:hidden [@media(max-height:700px)]:[&>div:nth-child(n+4)]:hidden" />}
         {problem && <div className="mt-2 text-[13px] text-loss">{problem}</div>}
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
@@ -1575,7 +1582,7 @@ function EndPanel({ game, messages, acting, autoDeal, onNextHand, onAutoDeal, cl
         </div>
         {canRepeat && !narrow && <div className="mt-2 text-[12px] text-sage">They remember tonight.</div>}
       </div>
-      {story.length > 0 && <NightStory lines={story} className="hidden border-l border-line pl-8 lg:grid" />}
+      {story.length > 0 && <NightStory lines={story} className="hidden border-l border-line pl-8 lg:grid [&>div:nth-child(n+5)]:hidden" />}
     </div>
   );
 }
@@ -1815,11 +1822,12 @@ function MobileTable({
                       portrait={portraitOf(game, seat.name)}
                       isHuman={seat.isHuman}
                       playStyle={seat.isHuman || seat.isGuest || seat.status === 'eliminated' ? undefined : styleOf(game, seat.name)}
-                      lastAction={isSettled(game) ? undefined : player?.allIn && !player.folded ? `all in ${player.totalCommitted.toLocaleString()}` : lastActionOf(seat.name)}
+                      lastAction={isSettled(game) ? undefined : player?.allIn && !player.folded ? 'all in' : lastActionOf(seat.name)}
                       folded={player?.folded}
                       active={acting && !paused}
                       speaking={orientation === 'portrait' && !!bubbles[seat.name]}
                       dimmed={seat.status === 'eliminated' || player?.folded}
+                      out={seat.status === 'eliminated'}
                       dealer={game.buttonSeat === seat.seatIndex}
                       blind={seat.name === sbName ? 'SB' : seat.name === bbName ? 'BB' : undefined}
                     />
@@ -2046,6 +2054,7 @@ function TalkPreview({
   messages: GameMessage[];
   onOpen: () => void;
 }) {
+  const parting = new Set(lastWords(game, messages).values());
   const talk = messages
     .filter((m) => [...TALK_TYPES, ...FEELING_TYPES, 'HUMAN_PLAYER_MESSAGE'].includes(m.messageType))
     .slice(-3);
@@ -2067,6 +2076,7 @@ function TalkPreview({
               author={m.authorName}
               authorColor={avatarColor(game, m.authorName)}
               mine={m.authorName === game.humanPlayerName}
+              note={parting.has(m) ? 'last words' : undefined}
             >
               {typeof m.msg === 'string' ? m.msg : ''}
             </ChatBubble>
@@ -2124,14 +2134,8 @@ function ActionPanel({
   if (justSat(game)) return <JustSat game={game} acting={acting} onNextHand={onNextHand} className={shell} />;
   if (!hand || !me) return <div className={rail ? 'w-[168px] flex-none border-l border-line' : 'h-3 flex-none'} />;
   const behind = chipsOf(game, me.name);
-  const presets = legal
-    ? [
-        ['Min', legal.minRaiseTo],
-        ['½ pot', hand.currentBet + Math.round(legal.pot / 2)],
-        ['Pot', hand.currentBet + legal.pot],
-        ['All in', legal.maxRaiseTo],
-      ].map(([label, v]) => [label, Math.min(Math.max(v as number, legal.minRaiseTo), legal.maxRaiseTo)] as const)
-    : [];
+  const presets = legal ? raiseSizes(hand.currentBet, legal) : [];
+  const size = legal ? withinRange(raiseTo, legal) : 0;
 
   return (
     <div className={shell}>
@@ -2156,7 +2160,7 @@ function ActionPanel({
       {myTurn && legal && legal.canRaise && sizerOpen && (
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-serif text-lg tabular-nums text-parchment">{raiseTo.toLocaleString()}</span>
+            <AmountInput value={raiseTo} size={size} onChange={setRaiseTo} className="text-lg" />
             <div className="flex flex-wrap gap-1">
               {presets.map(([label, v]) => (
                 <Pill key={label} className="!min-h-8 !px-2.5 text-[11px]" onClick={() => setRaiseTo(v)}>
@@ -2200,12 +2204,12 @@ function ActionPanel({
               disabled={acting || !myTurn}
               onClick={() => {
                 if (!sizerOpen) setSizerOpen(true);
-                else onAction(hand.currentBet === 0 ? 'bet' : 'raise', raiseTo);
+                else onAction(hand.currentBet === 0 ? 'bet' : 'raise', size);
               }}
               className="w-full uppercase tracking-[0.08em]"
             >
               {sizerOpen
-                ? raiseTo >= legal.maxRaiseTo ? 'All in' : `${hand.currentBet === 0 ? 'Bet' : 'Raise'} ${raiseTo.toLocaleString()}`
+                ? size >= legal.maxRaiseTo ? 'All in' : `${hand.currentBet === 0 ? 'Bet' : 'Raise'} ${size.toLocaleString()}`
                 : `${hand.currentBet === 0 ? 'Bet' : 'Raise'}…`}
             </Button>
           )}
@@ -2406,10 +2410,11 @@ function PokerTable({
                       isHuman={seat.isHuman}
                       playStyle={seat.isHuman || seat.isGuest || seat.status === 'eliminated' ? undefined : styleOf(game, seat.name)}
                       tag={model?.displayName}
-                      lastAction={isSettled(game) ? undefined : player?.allIn && !player.folded ? `all in ${player.totalCommitted.toLocaleString()}` : lastActionOf(seat.name)}
+                      lastAction={isSettled(game) ? undefined : player?.allIn && !player.folded ? 'all in' : lastActionOf(seat.name)}
                       folded={player?.folded}
                       active={acting && !paused}
                       dimmed={seat.status === 'eliminated' || player?.folded}
+                      out={seat.status === 'eliminated'}
                       dealer={game.buttonSeat === seat.seatIndex}
                       blind={seat.name === sbName ? 'SB' : seat.name === bbName ? 'BB' : undefined}
                     />
@@ -2518,14 +2523,8 @@ function HeroBar({
   if (justSat(game)) return <JustSat game={game} acting={acting} onNextHand={onNextHand} className="flex flex-none items-center gap-4 px-3 pb-2.5 sm:px-6 sm:pb-5" />;
   if (!hand || !me) return <div className="h-5 flex-none" />;
 
-  const presets = legal
-    ? [
-        ['Min', legal.minRaiseTo],
-        ['½ pot', hand.currentBet + Math.round(legal.pot / 2)],
-        ['Pot', hand.currentBet + legal.pot],
-        ['All in', legal.maxRaiseTo],
-      ].map(([label, v]) => [label, Math.min(Math.max(v as number, legal.minRaiseTo), legal.maxRaiseTo)] as const)
-    : [];
+  const presets = legal ? raiseSizes(hand.currentBet, legal) : [];
+  const size = legal ? withinRange(raiseTo, legal) : 0;
 
   return (
     // z-40: the bottom seats hang below the felt (z-20/z-35 with theme tilts) and would
@@ -2535,7 +2534,7 @@ function HeroBar({
         <div className="mb-3 flex flex-col gap-2.5 r-md shadow-theme border border-line bg-panel p-3.5">
           <div className="flex flex-wrap items-center gap-3">
             <CapsLabel>Bet size</CapsLabel>
-            <div className="font-serif text-xl tabular-nums text-parchment">{raiseTo.toLocaleString()}</div>
+            <AmountInput value={raiseTo} size={size} onChange={setRaiseTo} className="text-xl" />
             <div className="ml-auto flex flex-wrap gap-1.5">
               {presets.map(([label, v]) => (
                 <Pill key={label} onClick={() => setRaiseTo(v)}>
@@ -2616,12 +2615,12 @@ function HeroBar({
                 disabled={acting || !myTurn}
                 onClick={() => {
                   if (!sizerOpen) setSizerOpen(true);
-                  else onAction(hand.currentBet === 0 ? 'bet' : 'raise', raiseTo);
+                  else onAction(hand.currentBet === 0 ? 'bet' : 'raise', size);
                 }}
                 className="uppercase tracking-[0.08em]"
               >
                 {sizerOpen
-                  ? raiseTo >= legal.maxRaiseTo ? 'All in' : `${hand.currentBet === 0 ? 'Bet' : 'Raise'} ${raiseTo.toLocaleString()}`
+                  ? size >= legal.maxRaiseTo ? 'All in' : `${hand.currentBet === 0 ? 'Bet' : 'Raise'} ${size.toLocaleString()}`
                   : `${hand.currentBet === 0 ? 'Bet' : 'Raise'}…`}
               </Button>
             )}
@@ -2634,6 +2633,21 @@ function HeroBar({
         )}
       </div>
     </div>
+  );
+}
+
+/** The amount of a bet, to read or to type. While typing it may be too small; the button beside it names what counts. */
+function AmountInput({ value, size, onChange, className }: { value: number; size: number; onChange: (n: number) => void; className: string }) {
+  return (
+    <input
+      inputMode="numeric"
+      aria-label="Bet amount"
+      value={value ? value.toLocaleString('en-US') : ''}
+      onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, '').slice(0, 7)))}
+      onFocus={(e) => e.target.select()}
+      onBlur={() => onChange(size)}
+      className={`w-[92px] border-b border-line bg-transparent font-serif tabular-nums text-parchment outline-none focus:border-gold ${className}`}
+    />
   );
 }
 
@@ -2827,6 +2841,7 @@ function Rail({
     }
   };
 
+  const parting = new Set(lastWords(game, messages).values());
   const feed = eventFeed(
     game,
     messages.filter((m) => m.recipientName === 'ALL' || m.recipientName === game.humanPlayerName),
@@ -2854,6 +2869,7 @@ function Rail({
 
   const submit = async () => {
     const text = draft.trim();
+    if (text && queueBusy && !chatStalled) setNotice(`${queue[0]} is talking. Send it in a moment.`);
     if (!text || sending || chatStalled || queueBusy) return;
     setSending(true);
     setDraft('');
@@ -2986,6 +3002,7 @@ function Rail({
                   author={m.authorName}
                   authorColor={avatarColor(game, m.authorName)}
                   mine={mine}
+                  note={parting.has(m) ? 'last words' : undefined}
                   system={isSystem ? 'plain' : undefined}
                 >
                   {scene && (
@@ -3018,19 +3035,20 @@ function Rail({
               </span>
             ) : (
               <>
+                <span className="text-[10px] uppercase tracking-[0.14em] text-sage">Nudge</span>
                 <button
                   onClick={() => void prod(onNudge)}
                   disabled={prodding || queueBusy}
                   className="rounded-full border border-line px-2.5 py-1 text-[11px] text-sage hover:border-gold-dark hover:text-gold-pale disabled:opacity-40 disabled:hover:border-line disabled:hover:text-sage"
                 >
-                  Nudge table
+                  Everybody
                 </button>
                 {speakers.map((b) => (
                   <button
                     key={b.name}
                     onClick={() => void prod(() => onPickSpeaker(b.name))}
                     disabled={prodding || queueBusy}
-                    title={queueBusy ? 'The table is talking…' : `Ask ${b.name} to speak`}
+                    title={queueBusy ? 'The table is talking…' : `Get ${b.name} to say something`}
                     className="flex items-center gap-1.5 rounded-full border border-line px-2 py-1 text-[11px] text-sage hover:border-gold-dark hover:text-gold-pale disabled:opacity-40 disabled:hover:border-line disabled:hover:text-sage"
                   >
                     <span
@@ -3066,7 +3084,6 @@ function Rail({
                 setNotice(null);
               }}
               onKeyDown={(e) => e.key === 'Enter' && void submit()}
-              disabled={queueBusy}
               placeholder={
                 chatStalled
                   ? 'Retry the stalled reply first…'

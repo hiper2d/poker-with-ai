@@ -5,6 +5,7 @@ import type { LegalActions } from '@/lib/engine/betting';
 import type { HandState } from '@/lib/engine/types';
 import { styleInstruction, styleOf } from '@/lib/game/play-style';
 import { relationInstructions } from '@/lib/game/relations';
+import { sentHomeBy } from '@/lib/game/result-view';
 import type { Bot, Game } from '@/models/game';
 
 /**
@@ -87,6 +88,14 @@ ${BET_FORMAT}`;
 
 /** The end of a turn that is only talk. 'GM' authors facts (a hand result): react, don't answer. */
 export function buildReplyTail(game: Game, bot: Bot, cause: { author: string; text: string } | undefined, format: string): string {
+  const by = cause?.author === 'GM' && game.seats.some((s) => s.name === bot.name && s.status === 'eliminated') ? sentHomeBy(game, bot.name) : null;
+  if (by && cause) {
+    const people = relationInstructions(game, bot.name);
+    return `## Your last words
+${tableState(game, null)}
+${people ? `\n## The people\n${people}\n` : ''}
+The hand is over: ${cause.text} You have no chips left and get up from the table. ${by} sent you home. These are the last words the others hear from you tonight: one or two short sentences, to ${by} or to whoever matters most to you here, about something that really happened between you. ${format}`;
+  }
   const prompt = !cause
     ? 'The table has gone quiet. Say something to somebody.'
     : cause.author === 'GM'

@@ -144,6 +144,7 @@ const LOG: [GameMessage['messageType'], string, string][] = [
   ['GAME_ACTION', 'Feyd', 'Feyd calls and is all in.'],
   ['BOARD', 'GM', 'Turn: Qs. River: 8c.'],
   ['HAND_RESULT', 'GM', 'Chani wins 42,750 with Full House (9d 9c). Feyd is out.'],
+  ['BOT_ANSWER', 'Feyd', 'Keep the chair warm, Paul. I will want it back.'],
 ];
 const messages: GameMessage[] = LOG.map(([messageType, authorName, msg], i) => ({
   id: `dev-${i}`, recipientName: 'ALL', authorName, msg, messageType, handNumber: 3, timestamp: 1755000000000 + i * 4000,
