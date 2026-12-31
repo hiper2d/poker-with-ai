@@ -116,7 +116,16 @@ const SHOWS: Record<string, Game> = {
   },
   result: settled,
   out: { ...settled, seats: without(['Paul', 'Feyd']) },
-  won: { ...settled, status: 'GAME_OVER', seats: without(NAMES.slice(1)) },
+  won: {
+    ...settled,
+    status: 'GAME_OVER',
+    seats: without(NAMES.slice(1)),
+    handHistory: [{ ...settled.handHistory[0], winners: [{ name: 'Paul', amountWon: 42_750, hand: SHOWN[0].hand }], eliminated: NAMES.slice(1) }],
+    relations: {
+      Jessica: { Paul: { relation: 'hates', since: 3, reason: "Paul got under Jessica's skin in hand #3." } },
+      Gurney: { Paul: { relation: 'close friend', since: 2, reason: 'Paul was kind to Gurney in hand #2.' } },
+    },
+  },
 };
 
 /** Every kind of line the talk can have, in the order of a real hand. */

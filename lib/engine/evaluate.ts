@@ -23,6 +23,18 @@ function describe(hands: { descr: string; cards: { value: string }[] }[]): strin
 }
 
 /**
+ * What a player holds right now, for their own eyes: "Two Pair, A's & Q's". Before the flop only a pair
+ * is worth a word. When the board alone is as good, it says so: everybody has that hand.
+ */
+export function handSoFar(holeCards: Card[], board: Card[]): string | null {
+  if (holeCards.length < 2) return null;
+  const mine = Hand.solve([...holeCards, ...board]);
+  if (!board.length) return holeCards[0][0] === holeCards[1][0] ? describe([mine])[0] : null;
+  const name = describe([mine])[0];
+  return name === describe([Hand.solve([...board])])[0] ? `${name}, on the board` : name;
+}
+
+/**
  * Returns the winning player names among contenders (ties = split pot).
  * Thin wrapper around pokersolver so the rest of the engine never touches the lib directly.
  */

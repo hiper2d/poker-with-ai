@@ -38,7 +38,7 @@ import { expiryDate } from '@/lib/game/ttl';
 import { sanitizeArtStyle } from '@/lib/images/art-style';
 import { assertCanSpend } from '@/lib/spend-guard';
 import { logger } from '@/lib/logging/logger';
-import type { Game, ImageRefusal, PortraitEntry } from '@/models/game';
+import type { Game, GameImages, ImageRefusal, PortraitEntry } from '@/models/game';
 
 import { DEALER_KEY, SCENE_WELCOME_KEY, SHEET_KEY, seatKey } from '@/lib/images/view';
 
@@ -203,6 +203,28 @@ async function store(gameId: string, drawn: Drawn, expireAt: Date | undefined): 
     for (const [key, data] of writes.slice(i, i + DOC_BATCH)) batch.set(images.doc(key), data);
     await batch.commit();
   }
+}
+
+/** The pictures of a finished table for the same people's next one. `oldSeats` says where each new seat sat before. */
+export async function copyImages(from: Pick<Game, 'id' | 'images'>, gameId: string, oldSeats: number[], expireAt: Date): Promise<GameImages> {
+  const games = db.collection(COLLECTIONS.games);
+  const keys: [string, string][] = [...oldSeats.map((old, i): [string, string] => [seatKey(old), seatKey(i)]), [DEALER_KEY, DEALER_KEY], [SCENE_WELCOME_KEY, SCENE_WELCOME_KEY]];
+  const portraits: Record<string, PortraitEntry> = {};
+  let scene = false;
+  const batches = Array.from({ length: Math.ceil(keys.length / DOC_BATCH) }, (_, i) => keys.slice(i * DOC_BATCH, (i + 1) * DOC_BATCH));
+  for (const part of batches) {
+    const found = await Promise.all(part.map(([old]) => games.doc(from.id).collection(COLLECTIONS.images).doc(old).get()));
+    const batch = db.batch();
+    found.forEach((doc, i) => {
+      if (!doc.exists) return;
+      const [old, key] = part[i];
+      batch.set(games.doc(gameId).collection(COLLECTIONS.images).doc(key), { ...doc.data(), expireAt });
+      if (key === SCENE_WELCOME_KEY) scene = true;
+      else if (from.images?.portraits?.[old]) portraits[key] = from.images.portraits[old];
+    });
+    await batch.commit();
+  }
+  return { status: 'ready', version: Date.now(), portraits, scene };
 }
 
 /** Bill what was drawn. Never throws: the images exist, an empty paid balance must not fail the run. */

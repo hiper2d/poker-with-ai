@@ -19,6 +19,7 @@ import { COLLECTIONS, db, stripUndefined } from '@/lib/firebase/server';
 import { assertDeviceSeen } from '@/lib/duplicates/check';
 import { deleteViews } from '@/lib/live/views';
 import { belongsTo, viewGame } from '@/lib/game/players';
+import { rematchOf, rematchProblem } from '@/lib/game/rematch';
 import { gameExpiry, withoutExpiry } from '@/lib/game/ttl';
 import type { Bot, Game, GameMessage, Seat } from '@/models/game';
 import { GAME_STATES, RECIPIENT_ALL } from '@/models/game';
@@ -31,7 +32,7 @@ import { getUserBalance } from '@/lib/user-balance';
 import { chargeUsageOutsideGame } from '@/lib/cost-tracking';
 import { ART_STYLE_SET_ASIDE_MESSAGE, screenArtStyle, screenCast, screenHumanInput } from '@/lib/screen/screen';
 import { sanitizeArtStyle } from '@/lib/images/art-style';
-import { runPortraitGeneration } from '@/lib/images/portraits';
+import { copyImages, runPortraitGeneration } from '@/lib/images/portraits';
 import { after } from 'next/server';
 import { USER_TIERS, type UserTier } from '@/models/user';
 
@@ -229,10 +230,10 @@ async function openTable(input: GamePreviewInput, preview: GamePreview): Promise
   }));
 
   const game: Game = {
+    ...newTable(seats, bots),
     id,
     theme: input.theme,
     scene: preview.scene,
-    status: GAME_STATES.WELCOME,
     createdBy: email,
     createdWithTier: tier,
     humanPlayerName: input.humanPlayerName,
@@ -240,6 +241,78 @@ async function openTable(input: GamePreviewInput, preview: GamePreview): Promise
     bots,
     playStyles: startingStyles(characters),
     relations: startingRelations(characters, input.humanPlayerName),
+    gameMasterAiType: input.gmModelId,
+    createdAt: now,
+    ...(artStyle ? { artStyle } : {}),
+    // Drawn after the response is sent (below); the table opens with initials meanwhile.
+    images: { status: 'pending' },
+  };
+
+  await saveNewGame(game, preview.scene);
+  // Portraits take ~20-40 s: drawn after the response so the table opens at once. The game
+  // page re-triggers a draw that never started (ensurePortraits) — the claim makes it idempotent.
+  after(() => runPortraitGeneration(id));
+  return id;
+}
+
+async function saveNewGame(game: Game, story: string): Promise<void> {
+  // expireAt joins after the JSON round-trip, which would turn the Date into a string.
+  await db.collection(COLLECTIONS.games).doc(game.id).set({ ...stripUndefined(game), expireAt: gameExpiry(game.createdAt) });
+  await addMessageToGame(game.id, {
+    recipientName: RECIPIENT_ALL,
+    authorName: 'GM',
+    msg: story,
+    messageType: 'GAME_STORY',
+    handNumber: 0,
+  });
+}
+
+/** Another night with the same characters, who remember the last one. The host of a finished table only. */
+export async function playAgain(gameId: string): Promise<Answer<string>> {
+  return answer('playAgain', 'The table could not be opened. Try again in a moment.', () => openRematch(gameId));
+}
+
+async function openRematch(gameId: string): Promise<string> {
+  const email = await requireEmail();
+  const snapshot = await db.collection(COLLECTIONS.games).doc(gameId).get();
+  const last = snapshot.data() as Game | undefined;
+  if (!last || last.createdBy !== email) throw new PlayerError('Only the host can call for another night.');
+  const problem = rematchProblem(last);
+  if (problem) throw new PlayerError(problem);
+
+  // The texts were screened when the first table opened, and nobody could edit them since.
+  const { tier } = await getTierAndKeys(email);
+  await assertTierAllowsNewGame(email, tier);
+  validateModelUsageForTier(tier, last.gameMasterAiType, last.bots.map((b) => b.aiType));
+
+  const { story, oldSeats, ...next } = rematchOf(last, email);
+  const now = Date.now();
+  const id = `${last.id.replace(/-\d+$/, '')}-${now}`;
+  const pictures = last.images?.status === 'ready';
+  const game: Game = {
+    ...newTable(next.seats, next.bots),
+    ...next,
+    id,
+    theme: last.theme,
+    scene: last.scene,
+    createdBy: email,
+    createdWithTier: tier,
+    humanPlayerName: last.humanPlayerName,
+    gameMasterAiType: last.gameMasterAiType,
+    createdAt: now,
+    ...(last.artStyle ? { artStyle: last.artStyle } : {}),
+    // The same faces: copied, not drawn and paid for again.
+    images: pictures ? await copyImages(last, id, oldSeats, gameExpiry(now)) : { status: 'pending' },
+  };
+  await saveNewGame(game, story);
+  if (!pictures) after(() => runPortraitGeneration(id));
+  return id;
+}
+
+/** What every table starts with, whoever sits at it. */
+function newTable(seats: Seat[], bots: Bot[]) {
+  return {
+    status: GAME_STATES.WELCOME,
     buttonSeat: Math.floor(Math.random() * seats.length),
     blindLevel: 0,
     handNumber: 0,
@@ -250,30 +323,11 @@ async function openTable(input: GamePreviewInput, preview: GamePreview): Promise
     chatQueue: shuffle(bots).map((b) => ({ actor: b.name, kind: 'WELCOME_INTRO' as const })),
     messageCounter: 0,
     handHistory: [],
-    gameMasterAiType: input.gmModelId,
     gameError: null,
     chatError: null,
     gameRetry: null,
     chatRetry: null,
-    createdAt: now,
-    ...(artStyle ? { artStyle } : {}),
-    // Drawn after the response is sent (below); the table opens with initials meanwhile.
-    images: { status: 'pending' },
   };
-
-  // expireAt joins after the JSON round-trip, which would turn the Date into a string.
-  await db.collection(COLLECTIONS.games).doc(id).set({ ...stripUndefined(game), expireAt: gameExpiry(now) });
-  await addMessageToGame(id, {
-    recipientName: RECIPIENT_ALL,
-    authorName: 'GM',
-    msg: preview.scene,
-    messageType: 'GAME_STORY',
-    handNumber: 0,
-  });
-  // Portraits take ~20-40 s: drawn after the response so the table opens at once. The game
-  // page re-triggers a draw that never started (ensurePortraits) — the claim makes it idempotent.
-  after(() => runPortraitGeneration(id));
-  return id;
 }
 
 /** Safety net for a draw `after()` never ran (a crashed function): the game page calls this when

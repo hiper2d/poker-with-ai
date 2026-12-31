@@ -51,7 +51,7 @@ export function viewGame(game: Game, email: string): Game {
       isHuman: seat.name === mine?.name,
       ...(seat.isHuman && seat.name !== mine?.name ? { isGuest: true } : {}),
     })),
-    bots: game.bots.map((b) => ({ ...b, summaries: [], ...(host ? {} : { tokenUsage: undefined }) })),
+    bots: game.bots.map((b) => ({ ...b, summaries: [], lastNight: undefined, ...(host ? {} : { tokenUsage: undefined }) })),
     gameError: error(game.gameError),
     chatError: error(game.chatError),
     ...(host ? {} : { totalGameCost: undefined, totalImagesCost: undefined, gameMasterTokenUsage: undefined, gameRetry: undefined, chatRetry: undefined }),

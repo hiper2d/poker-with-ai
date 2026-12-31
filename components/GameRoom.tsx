@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { applyTheme, THEMES, useTheme } from '@/components/ThemeSwitcher';
 import {
@@ -18,7 +19,7 @@ import {
   sendChatMessage,
 } from '@/app/actions/play-actions';
 import { getModelAccess } from '@/app/actions/user-actions';
-import { ensurePortraits, getGame } from '@/app/actions/game-actions';
+import { ensurePortraits, getGame, playAgain } from '@/app/actions/game-actions';
 import ModelSelect from '@/components/ModelSelect';
 import { Avatar, Button, CapsLabel, ChatBubble, Pill, PlayingCard, SeatPill, TableFelt } from '@/components/ui';
 import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
@@ -31,12 +32,13 @@ import ShownHand from '@/components/ui/ShownHand';
 import { GAME_CONFIG } from '@/config/game';
 import { findModelConfig } from '@/config/models';
 import { imagesInFlight, portraitOf, sceneUrlOf } from '@/lib/images/view';
-import { legalActions } from '@/lib/engine';
-import type { ActionType, HandState } from '@/lib/engine/types';
+import { handSoFar, legalActions } from '@/lib/engine';
+import type { ActionType, Card, HandState } from '@/lib/engine/types';
 import { eventFeed, isBigMoment, withSuits, type FeedItem } from '@/lib/game/event-feed';
 import { isWordsShowing, STYLE_MEANS, styleOf } from '@/lib/game/play-style';
 import { feels, RELATION_MEANS, relationOf } from '@/lib/game/relations';
-import { cardText, chipsOf, finalPlace, isSettled, lastStand, ordinal, resultView, runOut, type ResultView } from '@/lib/game/result-view';
+import { nightOf, type NightLine } from '@/lib/game/night';
+import { cardText, chipsOf, finalPlace, isSettled, lastStand, nameList, ordinal, resultView, runOut, type ResultView } from '@/lib/game/result-view';
 import { chatBudget, liveBots } from '@/lib/game/chat-router';
 import { getModelPickerOptions, type ModelPickerOption } from '@/lib/model-access';
 import type { Game, GameErrorState, Lane, GameMessage, TokenUsageTotals } from '@/models/game';
@@ -722,7 +724,8 @@ export default function GameRoom({
         {portrait ? (
           <>
             {table}
-            {!talkOpen && <TalkPreview game={game} messages={messages} onOpen={openTalk} />}
+            {/* At the end the last hand and the night's story need the room. The talk is behind its button. */}
+            {!talkOpen && game.status !== 'GAME_OVER' && <TalkPreview game={game} messages={messages} onOpen={openTalk} />}
             <ActionPanel
               game={game}
               myTurn={myTurn}
@@ -1468,7 +1471,7 @@ function BillLines({ bill, me, hosting = false }: { bill: NonNullable<Game['bill
   );
 }
 
-const outText = (out: string[]) => `${out.join(' and ')} ${out.length > 1 || out[0] === 'You' ? 'are' : 'is'} out`;
+const outText = (out: string[]) => `${nameList(out)} ${out.length > 1 || out[0] === 'You' ? 'are' : 'is'} out`;
 
 /** Where the pot was: who won the hand, with what, and who went home. */
 function HandOutcome({ result, size, compact = false }: { result: ResultView; size: number; /** Below shown cards, which name the hand already. */ compact?: boolean }) {
@@ -1505,37 +1508,86 @@ interface EndProps {
  * The player's own end: won, or sent home. After going out they can leave or watch the others, one
  * hand at a time or to the end. It is their choice, because every hand costs model calls.
  */
-function EndPanel({ game, acting, autoDeal, onNextHand, onAutoDeal, className }: { game: Game; className: string } & EndProps) {
+function EndPanel({ game, acting, autoDeal, onNextHand, onAutoDeal, className, narrow = false }: { game: Game; className: string; /** The rail of a phone on its side: only the buttons fit. */ narrow?: boolean } & EndProps) {
   const place = finalPlace(game, game.humanPlayerName);
   const how = lastStand(game, game.humanPlayerName);
   const champion = game.status === 'GAME_OVER' ? game.seats.find((s) => s.status === 'active') : undefined;
   const won = champion?.isHuman;
+  const router = useRouter();
+  const [opening, setOpening] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const canRepeat = !!champion && !!game.createdBy && game.bots.length > 0;
+  const again = async () => {
+    setOpening(true);
+    setProblem(null);
+    try {
+      const answer = await playAgain(game.id);
+      if (answer.ok) return router.push(`/games/${answer.value}`);
+      setProblem(answer.message);
+    } catch {
+      setProblem('The table could not be opened. Try again in a moment.');
+    }
+    setOpening(false);
+  };
+  const story = narrow ? [] : nightOf(game);
   return (
-    <div className={`${className} text-center`}>
-      <div className="font-serif text-2xl leading-tight text-gold-pale">
-        {won ? 'You take it all' : champion ? `${champion.name} takes it all` : `You are out in ${ordinal(place ?? game.seats.length)} place`}
+    // On a computer the story stands beside the end, so that the felt keeps its height.
+    <div className={`${className} text-center ${story.length ? 'lg:grid lg:grid-cols-[5fr_7fr] lg:items-center lg:gap-8' : ''}`}>
+      <div>
+        <div className="font-serif text-2xl leading-tight text-gold-pale">
+          {won ? 'You take it all' : champion ? `${champion.name} takes it all` : `You are out in ${ordinal(place ?? game.seats.length)} place`}
+        </div>
+        <div className="mt-0.5 text-[13px] text-sage">
+          {won
+            ? `${game.seats.length === 2 ? 'Your rival' : `All ${game.seats.length - 1} rivals`} outlasted in ${game.handNumber} ${game.handNumber === 1 ? 'hand' : 'hands'}.`
+            : `${champion ? `You came in ${ordinal(place ?? game.seats.length)}. ` : ''}${how ?? ''}`}
+        </div>
+        {story.length > 0 && <NightStory lines={story} className="mt-3 grid lg:hidden" />}
+        {problem && <div className="mt-2 text-[13px] text-loss">{problem}</div>}
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
+          {canRepeat && (
+            <Button variant="gold" size="lg" onClick={again} disabled={opening}>
+              {opening ? 'Opening the table...' : 'Play them again'}
+            </Button>
+          )}
+          {runsTable(game) && game.status === 'HAND_RESULTS' && !autoDeal && (
+            <Button variant="moss" size="lg" onClick={onNextHand} disabled={acting}>
+              {acting ? 'Dealing...' : 'Watch the next hand'}
+            </Button>
+          )}
+          {runsTable(game) && game.status !== 'GAME_OVER' && (
+            <Button variant="dark" size="lg" onClick={() => onAutoDeal(!autoDeal)}>
+              {autoDeal ? 'Stop after this hand' : 'Watch to the end'}
+            </Button>
+          )}
+          <Link
+            href="/games/new"
+            className={`${canRepeat ? 'r-sm border border-line text-parchment transition hover:border-gold' : 'btn-gold'} inline-flex min-h-[46px] items-center px-5 text-[13px]`}
+          >
+            New table
+          </Link>
+        </div>
+        {canRepeat && !narrow && <div className="mt-2 text-[12px] text-sage">They remember tonight.</div>}
       </div>
-      <div className="mt-0.5 text-[13px] text-sage">
-        {won
-          ? `${game.seats.length - 1} rivals outlasted in ${game.handNumber} hands.`
-          : `${champion ? `You came in ${ordinal(place ?? game.seats.length)}. ` : ''}${how ?? ''}`}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
-        {runsTable(game) && game.status === 'HAND_RESULTS' && !autoDeal && (
-          <Button variant="moss" size="lg" onClick={onNextHand} disabled={acting}>
-            {acting ? 'Dealing...' : 'Watch the next hand'}
-          </Button>
-        )}
-        {runsTable(game) && game.status !== 'GAME_OVER' && (
-          <Button variant="dark" size="lg" onClick={() => onAutoDeal(!autoDeal)}>
-            {autoDeal ? 'Stop after this hand' : 'Watch to the end'}
-          </Button>
-        )}
-        <Link href="/games/new" className="btn-gold inline-flex min-h-[46px] items-center px-5 text-[13px]">
-          New table
-        </Link>
-      </div>
+      {story.length > 0 && <NightStory lines={story} className="hidden border-l border-line pl-8 lg:grid" />}
     </div>
+  );
+}
+
+/** What there is to tell about the night: the big pots, who went home, who will remember it. */
+function NightStory({ lines, className }: { lines: NightLine[]; className: string }) {
+  return (
+    <dl className={`grid-cols-1 gap-x-6 gap-y-1.5 text-left text-[13px] leading-snug sm:grid-cols-2 ${className}`}>
+      {lines.map((line) => (
+        <div key={line.label} className="flex items-start gap-2">
+          {line.relation && <RelationFace relation={line.relation} size={20} />}
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-[0.14em] text-sage">{line.label}</dt>
+            <dd className="text-parchment">{line.text}</dd>
+          </div>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -2056,7 +2108,7 @@ function ActionPanel({
     ? 'flex w-[168px] flex-none flex-col justify-center gap-3 overflow-y-auto border-l border-line py-2 pl-3.5 pr-3'
     : 'flex flex-none flex-col gap-2.5 border-t border-line px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2';
 
-  if (isOut(game)) return <EndPanel game={game} acting={acting} autoDeal={autoDeal} onNextHand={onNextHand} onAutoDeal={onAutoDeal} className={shell} />;
+  if (isOut(game)) return <EndPanel game={game} acting={acting} autoDeal={autoDeal} onNextHand={onNextHand} onAutoDeal={onAutoDeal} className={shell} narrow={rail} />;
   if (justSat(game)) return <JustSat game={game} acting={acting} onNextHand={onNextHand} className={shell} />;
   if (!hand || !me) return <div className={rail ? 'w-[168px] flex-none border-l border-line' : 'h-3 flex-none'} />;
   const behind = chipsOf(game, me.name);
@@ -2080,7 +2132,7 @@ function ActionPanel({
             ))}
           </div>
         </div>
-        {!rail && <div className="flex-1" />}
+        <HandName hand={hand} cards={me.holeCards} folded={me.folded} className={rail ? '' : 'min-w-0 flex-1 pt-3'} />
         <div className={rail ? '' : 'text-right'}>
           <CapsLabel className="text-[9px]">Stack</CapsLabel>
           <div className="font-serif text-[17px] leading-tight tabular-nums text-parchment">
@@ -2508,6 +2560,7 @@ function HeroBar({
             <div className="text-sm tabular-nums text-gold">
               {chipsOf(game, me.name).toLocaleString()}
             </div>
+            <HandName hand={hand} cards={me.holeCards} folded={me.folded} />
           </div>
         </div>
         <div className="flex-1" />
@@ -2577,6 +2630,12 @@ function HeroBar({
       </div>
     </div>
   );
+}
+
+/** What your cards are worth so far. After the hand the shown cards say it. */
+function HandName({ hand, cards, folded, className = '' }: { hand: HandState; cards: Card[] | null; folded: boolean; className?: string }) {
+  const name = cards && !folded && !hand.complete ? handSoFar(cards, hand.board) : null;
+  return <div className={`text-[13px] leading-tight text-parchment ${className}`}>{name}</div>;
 }
 
 /** Took a character's place after a hand, so there are no cards of theirs on the table yet. */

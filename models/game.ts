@@ -71,6 +71,8 @@ export interface Bot {
   summaries: string[]; // notes, one per compacted block (lib/ai/context/memory.ts)
   chatWatermark: number; // messageCounter bound; everything up to it is in the notes
   tokenUsage?: TokenUsageTotals;
+  /** In a rematch: how the night before went for this bot, with its own notes (lib/game/rematch.ts). On the server only. */
+  lastNight?: string;
 }
 
 export interface TokenUsageTotals {
@@ -201,6 +203,8 @@ export interface Game {
   id: string;
   theme: string;
   scene: string; // why these characters sat down at this table
+  /** The same characters' second night is 2. Missing in the first (lib/game/rematch.ts). */
+  night?: number;
   status: GameState;
   createdBy: string; // the host's email; empty in a guest's view
   createdWithTier: string;

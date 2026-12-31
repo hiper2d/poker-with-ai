@@ -16,7 +16,8 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
   const [game, messages] = await Promise.all([getGame(id), getGameMessages(id)]);
   return (
     <main className="flex flex-1 flex-col">
-      <GameRoom game={game} messages={messages} shared={INVITES_OPEN} />
+      {/* A rematch leads from one table to the next: nothing of the old page may stay. */}
+      <GameRoom key={id} game={game} messages={messages} shared={INVITES_OPEN} />
     </main>
   );
 }

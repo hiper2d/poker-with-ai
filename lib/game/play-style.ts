@@ -39,7 +39,7 @@ const RULES = {
 };
 
 /** Characters who answer a loss with more chips. The others pull back. */
-const HOT_PERSONAS = ['maniac', 'calling-station', 'shark'];
+export const HOT_PERSONAS = ['maniac', 'calling-station', 'shark'];
 
 const PLAY: Record<PlayStyle, string> = {
   scared:

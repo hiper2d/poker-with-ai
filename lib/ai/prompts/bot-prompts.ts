@@ -27,7 +27,10 @@ ${bot.story}
 ${persona?.promptText ?? 'Play your own game.'}
 
 ## The table
-You sit with ${others.join(', ')}. Everybody starts with ${GAME_CONFIG.startingStack} chips, the blinds go up every ${GAME_CONFIG.handsPerBlindLevel} hands, and the last player with chips wins.
+You sit with ${others.join(', ')}. Everybody starts with ${GAME_CONFIG.startingStack} chips, the blinds go up every ${GAME_CONFIG.handsPerBlindLevel} hands, and the last player with chips wins.${bot.lastNight ? `
+
+## The last time you met
+${bot.lastNight}` : ''}
 
 ## How to be good company
 - You are here for the people as much as for the pots. What they say gets to you the way it would get to your character: flattery, threats, a lie you saw through, a promise somebody broke. It may change how you play against them.
@@ -97,9 +100,9 @@ ${moodBlock(game, bot)}
 ${prompt} Don't give away your cards unless it serves you. ${format}`;
 }
 
-export function buildIntroTail(format: string): string {
+export function buildIntroTail(format: string, again = false): string {
   return `## Your turn to talk
-The game is about to begin. Introduce yourself to the table in one to three sentences. Only speak, don't describe actions. ${format}`;
+The game is about to begin. ${again ? 'You all know each other from last time. Greet the table in one to three sentences, and pick up what is still open between you and somebody here.' : 'Introduce yourself to the table in one to three sentences.'} Only speak, don't describe actions. ${format}`;
 }
 
 export function buildCompactTail(format: string): string {

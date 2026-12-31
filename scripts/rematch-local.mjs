@@ -1,0 +1,53 @@
+// Plays the local game to its end, all in, then presses "Play them again" and says what the second night starts with.
+//   node scripts/rematch-local.mjs http://localhost:3214 [seats] [width height]
+import { pathToFileURL } from 'node:url';
+
+const { open } = await import(pathToFileURL(`${process.cwd()}/browser.mjs`));
+const [base = 'http://localhost:3214', seats = '2', width = '1280', height = '900'] = process.argv.slice(2);
+const p = await open(`${base}/games/new`, Number(width), Number(height));
+const shot = (name) => p.shot(`shots/rematch-${width}-${name}.png`);
+const buttonAt = (text) => `[...document.querySelectorAll('button')].find((b) => !b.disabled && b.offsetParent && new RegExp(${JSON.stringify(text)}, 'i').test(b.innerText.trim()))`;
+const press = (text) => p.eval(`(() => { const b = ${buttonAt(text)}; b?.click(); return !!b })()`);
+const until = async (js, ms = 15_000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await p.wait(80)) if (await p.eval(js)) return true;
+  return false;
+};
+const fail = async (why) => { await shot('stuck'); throw new Error(`${why}: ${(await p.eval('document.body.innerText')).slice(-400)}`); };
+const fill = async (placeholder, text) => { await p.click(`input[placeholder^="${placeholder}"]`); await p.type(text); };
+
+await until(`!!${buttonAt('^\\d+$')}`);
+await p.wait(800); // hydration
+await fill('Dune', 'A riverboat casino, 1890');
+await fill('Paul', 'Alex');
+await press(`^${seats}$`);
+await press('Deal the characters');
+if (!(await until(`!!${buttonAt('open the table|take your seat')}`))) await fail('no table to open');
+await press('open the table|take your seat');
+await until(`location.pathname.startsWith('/games/') && !location.pathname.endsWith('/new')`);
+
+const end = Date.now() + 50_000;
+while (!(await p.eval(`!!${buttonAt('^play them again$')}`))) {
+  if (Date.now() > end) await fail('the night did not end in a minute');
+  if (await press('^watch to the end$')) await shot('out');
+  else if (!(await press('^deal next hand$')) && (await p.eval(`!!${buttonAt('^fold$')}`))) {
+    if (await press('^(raise|bet)')) {
+      await p.wait(100);
+      await press('^all in$');
+      await p.wait(100);
+      // Two buttons are called that now: the size, and behind it the move itself.
+      await p.eval(`[...document.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent && /^(all in|(raise|bet) [\\d,]+)$/i.test(b.innerText.trim())).at(-1)?.click()`);
+    } else await press('^(check|call)');
+  }
+  await p.wait(120);
+}
+await p.wait(400);
+await shot('over');
+const first = await p.eval('location.pathname');
+await press('^play them again$');
+if (!(await until(`location.pathname.startsWith('/games/') && location.pathname !== ${JSON.stringify(first)}`))) await fail('no second table');
+await p.wait(2500);
+await shot('second');
+console.log({ first, second: await p.eval('location.pathname') });
+console.log((await p.eval('document.body.innerText')).slice(0, 900));
+console.log(p.logs.filter((l) => /error/i.test(l)).slice(0, 5).join('\n'));
+await p.close();
