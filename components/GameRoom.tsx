@@ -40,6 +40,7 @@ import { cardText, chipsOf, finalPlace, isSettled, lastStand, ordinal, resultVie
 import { chatBudget, liveBots } from '@/lib/game/chat-router';
 import { getModelPickerOptions, type ModelPickerOption } from '@/lib/model-access';
 import type { Game, GameErrorState, Lane, GameMessage, TokenUsageTotals } from '@/models/game';
+import { playerMessage } from '@/lib/player-error';
 
 const AVATAR_COLORS = ['#5c8f7b', '#8d6a3f', '#a35f6d', '#4f6f8f', '#96608f', '#6f8f4f', '#8f7b4f'];
 const PUMP_DELAY_MS = 600;
@@ -465,7 +466,7 @@ export default function GameRoom({
           await new Promise((r) => setTimeout(r, isWatching(res.game) ? WATCHING_DELAY_MS : PUMP_DELAY_MS));
         }
       } catch (e) {
-        setError(String(e instanceof Error ? e.message : e));
+        setError(playerMessage(e));
       } finally {
         inFlightRef.current = false;
       }
@@ -543,7 +544,7 @@ export default function GameRoom({
       await present(res.game, res.messages);
       setPumpTick((t) => t + 1);
     } catch (e) {
-      setError(String(e instanceof Error ? e.message : e));
+      setError(playerMessage(e));
     } finally {
       actingRef.current = false;
       setActing(false);
@@ -966,7 +967,7 @@ function FailureBanner({
       await attempt();
       setPicking(false);
     } catch (e) {
-      setPickError(String(e instanceof Error ? e.message : e));
+      setPickError(playerMessage(e));
     } finally {
       setBusy(false);
     }
@@ -1131,7 +1132,7 @@ function ModelSwitcher({
     try {
       await onPick(modelId);
     } catch (e) {
-      setError(String(e instanceof Error ? e.message : e));
+      setError(playerMessage(e));
     } finally {
       setBusy(false);
     }

@@ -5,6 +5,7 @@ import { withAway } from '@/lib/game/clock';
 import { mayDrive } from '@/lib/game/driver';
 import { belongsTo, isHost, seatOf, viewGame } from '@/lib/game/players';
 import { isShared } from '@/lib/game/bill';
+import { PlayerError } from '@/lib/player-error';
 import { publishViews } from '@/lib/live/views';
 import { ERROR_FIELD } from '@/lib/game/retry';
 import type { Game, GameErrorState, Lane, GameState } from '@/models/game';
@@ -48,7 +49,6 @@ export class ActionError extends Error {
     public readonly code:
       | 'UNAUTHENTICATED'
       | 'FORBIDDEN'
-      | 'TIER_MISMATCH'
       | 'NOT_FOUND'
       | 'STALE'
       | 'INTERNAL',
@@ -93,12 +93,11 @@ export function gameAction<TArgs extends unknown[], TResult>(
     const userSnapshot = await db.collection(COLLECTIONS.users).doc(game.createdBy).get();
     const userTier = coerceTier(userSnapshot.data()?.tier);
     if (gameTier !== userTier) {
-      throw new ActionError(
+      throw new PlayerError(
         isHost(game, email)
           ? `This table was opened on the ${gameTier} tier, but your account is now on ${userTier}. ` +
             `Switch back to ${gameTier} on your profile page to keep playing it, or start a new table.`
           : 'The host has changed their plan, so this table is closed for now.',
-        'TIER_MISMATCH',
       );
     }
 

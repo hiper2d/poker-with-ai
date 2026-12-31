@@ -6,6 +6,7 @@ import { updateUserTier } from '@/app/actions/user-actions';
 import { Button, CapsLabel, Panel } from '@/components/ui';
 import { FREE_TIER_LIMITS } from '@/config/tiers';
 import type { UserTier } from '@/models/user';
+import { playerMessage } from '@/lib/player-error';
 
 interface TierInfo {
   id: UserTier;
@@ -60,7 +61,7 @@ export default function ProfileTierCards({ initialTier }: { initialTier: UserTie
         setTier(profile.tier);
         router.refresh();
       } catch (e) {
-        setError(String(e instanceof Error ? e.message : e));
+        setError(playerMessage(e));
       }
     });
 

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { createCheckoutSession } from '@/app/actions/stripe-actions';
 import { Button, CapsLabel, Panel } from '@/components/ui';
 import { CREDIT_PACKAGES } from '@/config/credit-packages';
+import { playerMessage } from '@/lib/player-error';
 
 /**
  * Prepaid balance top-up (werewolf's BalanceTopUp). Each button starts a Stripe checkout
@@ -22,7 +23,7 @@ export default function BalanceTopUp() {
       const checkoutUrl = await createCheckoutSession(packageId);
       window.location.assign(checkoutUrl);
     } catch (e) {
-      setError(String(e instanceof Error ? e.message : e));
+      setError(playerMessage(e));
       setBuying(null);
     }
   };

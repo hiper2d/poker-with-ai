@@ -79,8 +79,6 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 
 ## Tech debt
 
-- Next hides the text of errors thrown by server actions in production. The new table form answers properly now
-  (`lib/player-error.ts`), the actions in `play-actions.ts` still throw.
 - Nothing limits how many new browser ids one account may make. Each is one small document that expires.
 - Portraits stay `failed` when the limit was reached while they were drawn.
 - Deleted tables don't count towards the tables per day.
@@ -128,7 +126,7 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 
 ## For Simona to try with real models
 
-- [ ] A production build with the real environment. Without keys it compiles and then stops at the missing `FIREBASE_*`.
+- [ ] A production build with the real environment. With made-up keys it builds and starts (2026-12-30), so only the real values are untried.
 - [ ] On every free model: an intro, a betting turn, a reply, and taking notes (lower `memory` in `config/game.ts` to get there
       quickly). One answer schema for all of them now, without a `reasoning` field.
 - [ ] The share of input read from the cache after ten hands. It should grow with the game.

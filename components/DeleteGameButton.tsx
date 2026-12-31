@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { deleteGame } from '@/app/actions/game-actions';
+import { playerMessage } from '@/lib/player-error';
 
 /**
  * Trash control for a table card. Lives inside the card's <Link>, so it swallows the
@@ -22,7 +23,7 @@ export default function DeleteGameButton({ gameId, theme }: { gameId: string; th
       setConfirming(false);
       router.refresh();
     } catch (e) {
-      setError(String(e instanceof Error ? e.message : e));
+      setError(playerMessage(e));
     } finally {
       setBusy(false);
     }

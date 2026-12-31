@@ -14,6 +14,7 @@ import { addMessageToGame, fetchMessages, writeMessages, type NewMessage } from 
 import { decideBotAction, speak, tidyMemory, type BotLog } from '@/lib/ai/bot-player';
 import { memoryStep } from '@/lib/ai/context/memory';
 import type { BotTurnRecord } from '@/lib/ai/context/history';
+import { PlayerError } from '@/lib/player-error';
 import { isShared } from '@/lib/game/bill';
 import { writeViews } from '@/lib/live/views';
 import { fetchTurns, saveSpoken, updateBot, writeTurn } from '@/lib/game/bot-memory';
@@ -447,7 +448,7 @@ export const humanAction = gameAction(
     const game = ctx.game;
     const hand = game.hand;
     if (!hand || hand.complete) throw new Error('No live betting round');
-    if (hand.toAct !== ctx.me) throw new Error('Not your turn');
+    if (hand.toAct !== ctx.me) throw new PlayerError('It is not your turn any more.');
 
     const action: BettingAction = { player: ctx.me, type, amount };
     const dealt = hand.board.length;
