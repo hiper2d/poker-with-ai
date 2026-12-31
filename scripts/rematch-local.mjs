@@ -57,7 +57,7 @@ while (!(await p.eval(`!!${buttonAt('^play them again$')}`))) {
   }
   await p.wait(120);
 }
-await p.wait(400);
+await p.wait(1200); // the felt takes its new size
 await shot('over');
 const first = await p.eval('location.pathname');
 await press('^play them again$');

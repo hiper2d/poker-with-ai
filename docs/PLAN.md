@@ -71,6 +71,9 @@ Marlow's own idea: the last screen is where somebody decides whether to play aga
 - [x] Found by a stranger (2026-12-31): a bet that everybody folded to counted as won ("You win 4,100" for a gain of 300). Now it goes back first, as at a
       showdown. Hands from before keep their old sums.
 - [x] Portraits that a used-up day stopped are drawn on the next visit
+- [x] The end quotes what you said that moved the most people, and what it did (`wordsThatLanded`)
+- [x] An upright phone shows your last cards under your seat once the night is over
+- [x] Folding when a check is free asks once: "Fold anyway?" (`FoldButton`)
 - `node scripts/rematch-local.mjs http://localhost:3214 2 390 844` plays a night to its end and into the second one.
 
 ## Built: duplicate accounts
