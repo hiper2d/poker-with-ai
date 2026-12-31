@@ -56,7 +56,7 @@ export default function SeatPill({
         <span className="seat-avatar">
           <Avatar name={name} size="sm" portrait={portrait} />
         </span>
-        <div className="seat-meta min-w-0">
+        <div className={`seat-meta min-w-0 ${playStyle ? 'pr-1.5' : ''}`}>
           <div className="seat-title flex items-baseline gap-1.5 leading-tight">
             <span className="text-[13px] text-cream">{name}</span>
             {isHuman && <span className="text-[10px] text-sage">you</span>}
@@ -69,7 +69,7 @@ export default function SeatPill({
         </div>
       </div>
       {playStyle && (
-        <span key={playStyle} className={`mood-pop absolute -bottom-1.5 -right-1.5 ${dimmed ? 'opacity-50' : ''}`}>
+        <span key={playStyle} className={`mood-pop absolute -bottom-2 -right-2 ${dimmed ? 'opacity-50' : ''}`}>
           <PlayStyleFace style={playStyle} />
         </span>
       )}

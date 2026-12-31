@@ -2503,7 +2503,7 @@ function HeroBar({
   }, [hand?.street, hand?.currentBet, myTurn]);
 
   if (isOut(game)) {
-    return <EndPanel game={game} acting={acting} autoDeal={autoDeal} onNextHand={onNextHand} onAutoDeal={onAutoDeal} className="mx-6 mb-5 mt-5 flex-none r-md shadow-theme border border-line bg-panel p-4" />;
+    return <EndPanel game={game} acting={acting} autoDeal={autoDeal} onNextHand={onNextHand} onAutoDeal={onAutoDeal} className="mx-6 mb-3 mt-3 flex-none r-md shadow-theme border border-line bg-panel px-4 py-3" />;
   }
   if (justSat(game)) return <JustSat game={game} acting={acting} onNextHand={onNextHand} className="flex flex-none items-center gap-4 px-3 pb-2.5 sm:px-6 sm:pb-5" />;
   if (!hand || !me) return <div className="h-5 flex-none" />;
