@@ -1551,19 +1551,21 @@ const outText = (out: string[]) => `${nameList(out)} ${out.length > 1 || out[0] 
 
 /** Where the pot was: who won the hand, with what, and who went home. */
 function HandOutcome({ result, size, compact = false }: { result: ResultView; size: number; /** Below shown cards, which name the hand already. */ compact?: boolean }) {
+  // Several winners: a longer line, and why there are several is news also beside the shown cards.
+  const several = result.title.includes(' · ');
   return (
-    <div className={`chip-rise text-center ${compact ? 'mt-6' : ''}`}>
-      <div className="font-serif leading-tight tabular-nums text-gold-pale" style={{ fontSize: size }}>
+    <div className={`chip-rise text-center ${compact ? (several ? 'mt-10' : 'mt-6') : ''}`}>
+      <div className="font-serif leading-tight tabular-nums text-gold-pale" style={{ fontSize: compact && several ? size * 0.8 : size }}>
         {result.title}
       </div>
-      {result.line && !compact && <div className="text-[13px] leading-snug text-parchment">{result.line}</div>}
+      {result.line && (!compact || several) && <div className="text-[13px] leading-snug text-parchment">{result.line}</div>}
       {result.out.length > 0 && (
         <div className="mt-1 text-[12px] font-semibold uppercase tracking-[0.1em] text-loss">
           {outText(result.out)}
         </div>
       )}
       {/* No room for them under somebody's end. The table talk has them, too. */}
-      {!(compact && result.out.length) && result.notes.map((note) => (
+      {!(compact && (several || result.out.length)) && result.notes.map((note) => (
         <div key={note} className="text-[11px] leading-snug text-sage">
           {note}
         </div>

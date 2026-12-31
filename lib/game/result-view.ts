@@ -62,12 +62,14 @@ export function recordView(record: HandRecord, you: string, more = false): Resul
     ...(record.returned && (record.showdown || record.returned.amount >= first.amountWon) ? [`${chips(record.returned.amount)} nobody called went back to ${record.returned.name === you ? 'you' : record.returned.name}`] : []),
     ...(more && next > blindLevelForHand(record.handNumber) ? [`Blinds go up to ${chips(blinds.smallBlind)} / ${chips(blinds.bigBlind)}`] : []),
   ];
+  // Equal hands have equal names. Two different ones win when somebody was all in for less than the others.
+  const sidePot = new Set(winners.map((w) => w.hand)).size > 1;
   const title = !rest.length
     ? `${who(first.name)} ${first.name === you ? 'win' : 'wins'} ${chips(first.amountWon)}`
     : winners.map((w) => `${who(w.name)} ${chips(w.amountWon)}`).join(' · ');
   return {
     title,
-    line: record.showdown ? (rest.length ? 'The pot is shared' : (first.hand ?? '')) : 'Nobody called',
+    line: record.showdown ? (!rest.length ? (first.hand ?? '') : sidePot ? 'Main pot and side pot' : 'The pot is shared') : 'Nobody called',
     out: record.eliminated.map(who),
     notes,
   };

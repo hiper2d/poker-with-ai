@@ -13,7 +13,7 @@ import { styleChanges, styleOf, type StyleChange } from '@/lib/game/play-style';
 import { GAME_STATES, type Game } from '@/models/game';
 
 /** After this many hands everybody puts everything in, so that it always ends. The blinds rarely let it get this far. */
-const PATIENCE = 200;
+const PATIENCE = 80;
 
 /** Only when no person is left in the game: nobody's own cards are played for them. */
 export const canPlayOut = (game: Pick<Game, 'status' | 'seats'>): boolean =>

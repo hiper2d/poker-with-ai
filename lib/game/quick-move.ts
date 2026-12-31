@@ -23,6 +23,9 @@ export function handAppeal(hole: string[], board: string[]): number {
 /** How much better the cards look to somebody in this mood. */
 const NERVE: Record<PlayStyle, number> = { scared: -0.2, cautious: -0.1, steady: 0, bold: 0.1, reckless: 0.2 };
 
+/** A stack of this many big blinds or less is short. */
+const SHORT = 12;
+
 /** What the player to act does. Always legal. */
 export function quickMove(hand: HandState, style: PlayStyle, random: () => number = Math.random): BettingAction {
   const player = hand.players.find((p) => p.name === hand.toAct)!;
@@ -32,6 +35,10 @@ export function quickMove(hand: HandState, style: PlayStyle, random: () => numbe
   const price = legal.callAmount / (pot + legal.callAmount || 1);
 
   const raise = legal.actions.find((a) => a === 'bet' || a === 'raise');
+  // With few chips left nobody waits for aces: all in with anything decent, as at a real table.
+  if (raise && !hand.board.length && player.startingStack <= SHORT * hand.bigBlind && mood > 0.45) {
+    return { player: player.name, type: raise, amount: legal.maxRaiseTo };
+  }
   if (raise && mood > 0.75) {
     const size = hand.currentBet + (pot + legal.callAmount) * (0.4 + random() * 0.5);
     const amount = Math.min(legal.maxRaiseTo, Math.max(legal.minRaiseTo, Math.round(size / 50) * 50));

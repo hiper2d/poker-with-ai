@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, out, won, stopped or bill). The hand waits on
+ * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, split, side, out, won, stopped or bill). The hand waits on
  * the human, so GameRoom's pumps stop immediately and no server action ever fires.
  * Names/stacks deliberately include the longest realistic strings (model tags, five-digit
  * stacks, "raise 12,000" action lines) — this page exists to catch layout overflow.
@@ -115,6 +115,25 @@ const SHOWS: Record<string, Game> = {
     gameError: { message: "Chani couldn't answer: the model call failed.", details: 'dev preview', failedAction: 'advanceGame', actor: 'Chani', model: MODELS[1], retryable: true, timestamp: 0 },
   },
   result: settled,
+  // One pot for two, and a main pot beside a side pot.
+  split: {
+    ...settled,
+    seats: game.seats,
+    handHistory: [{
+      ...settled.handHistory[0], eliminated: [], potSize: 8_425,
+      winners: [{ name: 'Paul', amountWon: 4_213, hand: "Two Pair, Q's & 9's" }, { name: 'Feyd', amountWon: 4_212, hand: "Two Pair, Q's & 9's" }],
+      showdown: [{ name: 'Paul', cards: ['Qd', '9h'], hand: "Two Pair, Q's & 9's" }, { name: 'Feyd', cards: ['Qc', '9c'], hand: "Two Pair, Q's & 9's" }],
+    }],
+  },
+  side: {
+    ...settled,
+    seats: game.seats,
+    handHistory: [{
+      ...settled.handHistory[0], eliminated: [], potSize: 21_300, returned: { name: 'Gurney', amount: 1_750 },
+      winners: [{ name: 'Chani', amountWon: 12_600, hand: SHOWN[1].hand }, { name: 'Gurney', amountWon: 8_700, hand: SHOWN[4].hand }],
+      showdown: [SHOWN[1], SHOWN[4], SHOWN[5]],
+    }],
+  },
   out: { ...settled, seats: without(['Paul', 'Feyd']) },
   won: {
     ...settled,

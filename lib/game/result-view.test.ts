@@ -23,6 +23,12 @@ describe('resultView', () => {
     expect(view({ winners, showdown: shown })).toMatchObject({ title: 'Vex 900 · You 100', line: 'The pot is shared' });
   });
 
+  it('knows a side pot from a shared one', () => {
+    const won = (a: string, b: string) => [{ name: 'Paul', amountWon: 100, hand: a }, { name: 'Vex', amountWon: 900, hand: b }];
+    expect(view({ winners: won('A High', 'A High'), showdown: shown })!.line).toBe('The pot is shared');
+    expect(view({ winners: won("Three of a Kind, 7's", "Full House, 9's over Q's"), showdown: shown })!.line).toBe('Main pot and side pot');
+  });
+
   it('stays when the hand decided the game', () => {
     const handHistory = [record({ winners: [{ name: 'Vex', amountWon: 1 }] })];
     expect(resultView(gameWith({ status: 'GAME_OVER', handHistory }))?.title).toBe('Vex wins 1');
