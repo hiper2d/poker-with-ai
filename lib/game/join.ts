@@ -25,7 +25,8 @@ export function joinProblem(game: Game, who: { email: string; name: string; plac
   // Names are how the game tells everybody apart, those who left included: the log still speaks of them.
   if ([...game.seats.map((s) => s.name), 'GM', 'ALL', 'Pit Boss'].some((n) => n.toLowerCase() === name.toLowerCase())) return `Somebody here is called ${name} already.`;
   if (game.hand && !isSettled(game)) return 'A hand is being played. You can sit down when it is over.';
-  if ((game.leases?.[who.place]?.until ?? 0) > now) return `${who.place} is just saying something. Try again in a moment.`;
+  // Whoever it is: leases go by the characters' order, which changes when one leaves.
+  if (Object.values(game.leases ?? {}).some((l) => l && l.until > now)) return 'Somebody is just saying something. Try again in a moment.';
   return null;
 }
 

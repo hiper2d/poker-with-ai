@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBehind, withTail } from './live-view';
+import { isBehind, laterLog, withTail } from './live-view';
 import { msg } from './test-fixtures';
 
 const log = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => msg(from + i, 'GAME_ACTION', `m${from + i}`));
@@ -16,6 +16,22 @@ describe('the newest messages of a view', () => {
   });
   it('are not enough when some in between are missing', () => {
     expect(withTail(log(1, 5), log(7, 9))).toBeNull();
+  });
+});
+
+describe('a line that is still being sent', () => {
+  const echo = { ...msg(0, 'HUMAN_PLAYER_MESSAGE', 'Hi', 'Rita'), id: 'local-1767' };
+  const saved = msg(6, 'HUMAN_PLAYER_MESSAGE', 'Hi', 'Rita');
+  it('stays last, and gives way to the saved one', () => {
+    expect(withTail([...log(1, 5), echo], [...log(4, 5), msg(6, 'GAME_ACTION', 'x')])).toEqual([...log(1, 5), msg(6, 'GAME_ACTION', 'x'), echo]);
+    expect(withTail([...log(1, 5), echo], [...log(1, 5), saved])).toEqual([...log(1, 5), saved]);
+  });
+  it('does not hide how far the page is', () => {
+    expect(isBehind({ movedAt: 1, messageCounter: 4 }, { game: { movedAt: 1 }, messages: [...log(1, 5), echo] })).toBe(true);
+  });
+  it('is dropped when an answer replaces the log, which never goes back', () => {
+    expect(laterLog([...log(1, 5), echo], log(1, 4))).toEqual(log(1, 5));
+    expect(laterLog([...log(1, 5), echo], log(1, 6))).toEqual(log(1, 6));
   });
 });
 

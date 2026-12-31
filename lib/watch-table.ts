@@ -30,10 +30,16 @@ const AGAIN_MS = 300;
 export function watchTable(gameId: string, known: () => GameMessage[], onChange: (now: TableNow) => boolean, onGone: () => void): () => void {
   let stopped = false;
   let latest: View | null = null;
+  let parsed: { mark: string; game: Game } | null = null;
   let taken = '';
   let had = false;
   let offering = false;
-  let stopSource = () => {};
+  let stopListening = () => {};
+  let stopAsking: (() => void) | null = null;
+  const stopSource = () => {
+    stopListening();
+    stopAsking?.();
+  };
 
   /** Only the newest view counts: one that arrives meanwhile takes the place of the one that waits. */
   const offer = async () => {
@@ -44,7 +50,9 @@ export function watchTable(gameId: string, known: () => GameMessage[], onChange:
       try {
         const messages = withTail(known(), JSON.parse(view.messages)) ?? (await getGameMessages(gameId));
         if (stopped) break;
-        if (onChange({ game: JSON.parse(view.game), messages })) {
+        // The same object while it is the same view, so the page can tell one that is offered again.
+        if (parsed?.mark !== view.mark) parsed = { mark: view.mark, game: JSON.parse(view.game) };
+        if (onChange({ game: parsed.game, messages })) {
           taken = view.mark;
           continue;
         }
@@ -69,18 +77,25 @@ export function watchTable(gameId: string, known: () => GameMessage[], onChange:
   };
 
   const ask = () => {
+    if (stopAsking || stopped) return;
     let timer: ReturnType<typeof setTimeout>;
+    let over = false;
     const next = async () => {
       try {
         const view = await myView(gameId, latest?.mark ?? '');
+        if (over) return;
         if (view) arrived(view === 'none' ? null : view);
       } catch {
         // The connection comes back, or it doesn't: the next question tells.
       }
-      if (!stopped) timer = setTimeout(next, ASK_MS);
+      if (!stopped && !over) timer = setTimeout(next, ASK_MS);
     };
     timer = setTimeout(next, ASK_MS);
-    stopSource = () => clearTimeout(timer);
+    stopAsking = () => {
+      over = true;
+      clearTimeout(timer);
+      stopAsking = null;
+    };
   };
 
   const listen = async () => {
@@ -89,20 +104,22 @@ export function watchTable(gameId: string, known: () => GameMessage[], onChange:
     if (!client) return ask();
     const { doc, onSnapshot } = await import('firebase/firestore');
     if (stopped) return;
-    stopSource = onSnapshot(
+    stopListening = onSnapshot(
       doc(client.db, 'poker_views', viewId(gameId, client.uid)),
+      // Told of the connection, too: Firebase reports a lost or blocked one as an answer from its cache, never as an error.
+      { includeMetadataChanges: true },
       (snapshot) => {
-        // Without a connection a document can look missing.
-        if (snapshot.exists()) arrived(snapshot.data() as StoredView);
-        else if (!snapshot.metadata.fromCache) arrived(null);
+        if (snapshot.metadata.fromCache) return ask();
+        stopAsking?.();
+        arrived(snapshot.exists() ? (snapshot.data() as StoredView) : null);
       },
       (error) => {
         console.warn('The table can\'t be listened to, asking the server instead', error.code);
-        if (!stopped) ask();
+        ask();
       },
     );
   };
-  if (CAN_LISTEN) void listen().catch(() => { if (!stopped) ask(); });
+  if (CAN_LISTEN) void listen().catch(ask);
   else ask();
 
   return () => {

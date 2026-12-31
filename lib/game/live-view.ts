@@ -22,15 +22,24 @@ export const TAIL = 15;
 
 export const viewId = (gameId: string, uid: string): string => `${gameId}__${uid}`;
 
-const newest = (messages: GameMessage[]): number => (messages.length ? messageCounterOf(messages[messages.length - 1]) : 0);
+/** A line the player has just sent, shown before the server has it. It has no number yet. */
+const isEcho = (m: GameMessage): boolean => messageCounterOf(m) === 0;
+const newest = (messages: GameMessage[]): number => messageCounterOf(messages.findLast((m) => !isEcho(m)) ?? { id: '' } as GameMessage);
 
 /** The page's messages with the new ones behind them. Null when some in between are missing and have to be fetched. */
 export function withTail(known: GameMessage[], tail: GameMessage[]): GameMessage[] | null {
   if (!tail.length) return known;
   const last = newest(known);
   if (messageCounterOf(tail[0]) > last + 1) return null;
-  return [...known, ...tail.filter((m) => messageCounterOf(m) > last)];
+  const fresh = tail.filter((m) => messageCounterOf(m) > last);
+  // An echo stays last until its own line arrives.
+  const waiting = known.filter((m) => isEcho(m) && !fresh.some((f) => f.authorName === m.authorName && f.msg === m.msg));
+  return [...known.filter((m) => !isEcho(m)), ...fresh, ...waiting];
 }
+
+/** Two answers can cross. Of the log on the page and one that arrives, the one that goes further. */
+export const laterLog = (known: GameMessage[], arrived: GameMessage[]): GameMessage[] =>
+  newest(arrived) < newest(known) ? known.filter((m) => !isEcho(m)) : arrived;
 
 /** A view can arrive after the page has moved on by its own steps. It must not put an old hand back on the table. */
 export const isBehind = (view: Pick<Game, 'movedAt' | 'messageCounter'>, page: { game: Pick<Game, 'movedAt'>; messages: GameMessage[] }): boolean =>

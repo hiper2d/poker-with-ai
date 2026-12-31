@@ -505,7 +505,7 @@ export const nextHand = gameAction(
   'nextHand',
   { expectState: [GAME_STATES.HAND_RESULTS], drives: true },
   async (ctx: ActionContext): Promise<PlayResult> => {
-    const game = ctx.game;
+    let game = ctx.game;
     readAt.set(game, stepOf(game));
     if (nextState(game) === GAME_STATES.BETTING) {
       // What the bots said in this hand and about its result is judged once, now that it is all said.
@@ -515,7 +515,17 @@ export const nextHand = gameAction(
         const before = messages.filter((m) => m.handNumber < game.handNumber || m.messageType === 'HUMAN_PLAYER_MESSAGE');
         await hearWords(game, talk, before, await getApiKeysForUser(game.createdBy));
       }
-      await startNextHand(game);
+      try {
+        await startNextHand(game);
+      } catch (error) {
+        if (!(error instanceof StaleStepError)) throw error;
+        // A friend sat down while the talk was judged: deal them in. Or another page has dealt already.
+        const fresh = (await db.collection(COLLECTIONS.games).doc(game.id).get()).data() as Game;
+        if (fresh.status !== GAME_STATES.HAND_RESULTS) return waitingResult(ctx, fresh);
+        game = fresh;
+        readAt.set(game, stepOf(game));
+        await startNextHand(game);
+      }
     }
     // Otherwise it is over: leave the game untouched — the pump ends it on its next tick.
     return {
@@ -626,9 +636,9 @@ export const changeGmModel = gameAction(
 /** This request's copy of the game is older than the table: what it worked out is dropped. */
 class StaleStepError extends Error {}
 
-/** Where the game stands. Every step of the game pump changes it. */
+/** Where the game stands. Every step of the game pump changes it, and so does somebody who sits down. */
 const stepOf = (game: Game): string =>
-  [game.status, game.handNumber, game.hand?.actionLog.length ?? '-', game.hand?.complete ?? '-'].join('|');
+  [game.status, game.handNumber, game.hand?.actionLog.length ?? '-', game.hand?.complete ?? '-', ...game.seats.map((s) => s.name)].join('|');
 
 /** The step each loaded game was at, for the check in saveGame. */
 const readAt = new WeakMap<Game, string>();
@@ -1011,6 +1021,9 @@ async function saveGame(game: Game, says: NewMessage[], feel?: (now: Game) => Fe
     leases: _leases,
     chatQueue: _chatQueue,
     messageCounter: _messageCounter,
+    // Written when the host makes a link or a friend sits down, while a step may be under way.
+    invite: _invite,
+    guests: _guests,
     gameError: _gameError,
     chatError: _chatError,
     gameRetry: _gameRetry,

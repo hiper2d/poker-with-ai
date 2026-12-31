@@ -16,7 +16,7 @@ gets costs, models' errors and the tools to change models.
 
 **Joining.** The host opens a table as today and gets an invite link. Whoever opens it, signed in, sees the cast and takes the
 place of one character: the seat and the chips stay, the name becomes theirs, the bot goes. What the others felt about the character does
-not pass to them. Possible between two hands, as long as a bot is left to replace (`lib/game/join.ts`). The link carries a random key;
+not pass to them. Possible between two hands while no character is speaking, as long as a bot is left to replace (`lib/game/join.ts`). The link carries a random key;
 the host can make a new one, and the old one stops working. That is simpler than Werewolf's joining at the
 preview, because a poker character has no secret role to inherit.
 
@@ -30,7 +30,7 @@ until they come back.
 game and writes the views, so an older table never replaces a newer one, and a view that didn't change isn't written. A view carries the newest 15
 messages; a page that misses some in between fetches the log once. `watchTable` never puts an older table over the page's own step (`isBehind`).
 Local play has no Firebase and asks the server for the same document every second, so everything but the SDK is played there. The same asking,
-every 4 seconds, stands in when Firebase refuses.
+every 4 seconds, stands in when Firebase refuses, and while its connection is lost (Firebase reports that as an answer from its cache, not as an error).
 
 The uid is `poker_` and a hash of the email, apart from Werewolf's, so a pass from here opens nothing there. The rule, beside Werewolf's own:
 
@@ -69,8 +69,10 @@ A guest on free play needs the device check, like somebody who opens a free tabl
 7. [ ] Two strangers at one table, on a computer and a phone. First round 2026-12-30 (Tom hosts, Rita on a phone). Fixed: an all-in result
    shown before the board had run out, "Raise" opening at the amount of an earlier hand, a raise offered when nobody could call it, the
    host's short clock after coming back, a seat that opened nothing, costs that didn't add up. Open: Rita's first chat line never appeared
-   (most likely the test tool: the send button had no name to press, it has one now. `scripts/live-local.mjs` watches a line arrive), and nobody but me has looked at the pictures. A guest who has just sat down sees no "The host
-   deals next" until their first hand. Second round after the real listener
+   (most likely the test tool: the send button had no name to press, it has one now. `scripts/live-local.mjs` watches a line arrive), and nobody but me has looked at the pictures. A guest who has just sat down saw no "The host
+   deals next" until their first hand: fixed, they see their chips and who deals. The code was then read by somebody else (2026-12-30): "Deal next hand" could erase
+   a friend who sat down in the same moment, a renewed link could come back to life, the host's cards waited for the characters' talk. All fixed.
+   Second round once the real listener runs
 
 ## Needed from Alex or Simona, before it can go live
 

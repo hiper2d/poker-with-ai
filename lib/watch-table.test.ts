@@ -20,7 +20,7 @@ vi.mock('firebase/auth', () => ({ getAuth: vi.fn(), inMemoryPersistence: {}, ini
 vi.mock('firebase/firestore', () => ({
   getFirestore: () => ({}),
   doc: (_db: unknown, ...path: string[]) => (fire.path = path),
-  onSnapshot: (_doc: unknown, next: (s: unknown) => void, fail: (e: { code: string }) => void) => {
+  onSnapshot: (_doc: unknown, _options: unknown, next: (s: unknown) => void, fail: (e: { code: string }) => void) => {
     Object.assign(fire, { next, fail });
     return fire.off;
   },
@@ -99,6 +99,16 @@ describe('listening to a table', () => {
     fire.myView.mockResolvedValueOnce(view('a', 3));
     fire.fail!({ code: 'permission-denied' });
     await settle(4100);
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+  it('asks the server while the connection is lost, and stops when it is back', async () => {
+    await start();
+    fire.next!(missing(true));
+    await settle(8100);
+    expect(fire.myView).toHaveBeenCalledTimes(2);
+    fire.next!(there(view('a', 3)));
+    await settle(8100);
+    expect(fire.myView).toHaveBeenCalledTimes(2);
     expect(onChange).toHaveBeenCalledOnce();
   });
   it('asks the server when there is no pass', async () => {

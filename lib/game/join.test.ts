@@ -38,8 +38,8 @@ describe('sitting down in a character\'s place', () => {
     for (const name of ['', 'paul', 'Mara', 'VEX', 'gm', 'x'.repeat(25)]) expect(joinProblem(table(), { ...rita, name })).not.toBeNull();
   });
 
-  it('waits while the character is speaking', () => {
-    const talking = table({ leases: { Vex: { token: 't', until: 100 } } });
+  it('waits while anybody is speaking', () => {
+    const talking = table({ leases: { b1: { token: 't', until: 100 } } });
     expect(joinProblem(talking, rita, 50)).toMatch('just saying');
     expect(joinProblem(talking, rita, 150)).toBeNull();
   });

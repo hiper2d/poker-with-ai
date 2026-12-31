@@ -288,7 +288,8 @@ export async function deleteGame(gameId: string): Promise<void> {
   const email = await requireEmail();
   const ref = db.collection(COLLECTIONS.games).doc(gameId);
   const snapshot = await ref.get();
-  if (!snapshot.exists) return; // already gone — deleting twice is fine
+  // Already gone: deleting twice is fine, and clears what a broken-off delete left.
+  if (!snapshot.exists) return deleteViews(gameId);
   if (snapshot.data()?.createdBy !== email) throw new Error('Not your table');
   await db.recursiveDelete(ref);
   await deleteViews(gameId);

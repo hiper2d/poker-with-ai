@@ -150,8 +150,8 @@ export function gameAction<TArgs extends unknown[], TResult>(
       }
       throw error;
     } finally {
-      // The others see what happened. A table becomes shared only in joinTable, which does this itself.
-      if (isShared(game)) publishViews(gameId);
+      // The others see what happened. With an invite out, the first of them may have sat down during this action.
+      if (isShared(game) || game.invite) publishViews(gameId);
     }
   };
 }

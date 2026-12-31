@@ -25,7 +25,7 @@ import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
 import InviteDialog from '@/components/InviteDialog';
 import { watchTable } from '@/lib/watch-table';
 import { turnEnds } from '@/lib/game/clock';
-import { isBehind } from '@/lib/game/live-view';
+import { isBehind, laterLog } from '@/lib/game/live-view';
 import { overdueAt } from '@/lib/game/driver';
 import ShownHand from '@/components/ui/ShownHand';
 import { GAME_CONFIG } from '@/config/game';
@@ -296,7 +296,7 @@ export default function GameRoom({
       await new Promise((r) => setTimeout(r, RUN_OUT_MS[cards] ?? 1500));
     }
     setGame(next);
-    setMessages(log);
+    setMessages((prev) => laterLog(prev, log));
   }, []);
   /** One after the other: news from the others must not show the result while the board still runs out. */
   const present = useCallback(
@@ -368,7 +368,7 @@ export default function GameRoom({
           const res = await advanceChat(gameRef.current.id);
           chatRemainingRef.current = res.queue.length;
           setChatQueue(res.queue);
-          setMessages(res.messages);
+          setMessages((prev) => laterLog(prev, res.messages));
           setChatError(res.chatError);
           if (!res.progressed) break;
           await new Promise((r) => setTimeout(r, 400));
@@ -409,7 +409,7 @@ export default function GameRoom({
       }
       chatRemainingRef.current = res.queue.length;
       setChatQueue(res.queue);
-      setMessages(res.messages);
+      setMessages((prev) => laterLog(prev, res.messages));
       setChatError(res.chatError);
       if (res.heard) setGame((g) => ({ ...g, ...res.heard!.feelings }));
       setHeardEnough(res.heard?.enough ?? []);
@@ -424,7 +424,7 @@ export default function GameRoom({
     const res = await continueChat(gameRef.current.id);
     chatRemainingRef.current = res.queue.length;
     setChatQueue(res.queue);
-    setMessages(res.messages);
+    setMessages((prev) => laterLog(prev, res.messages));
     setChatError(res.chatError);
     setChatTick((t) => t + 1);
   }, []);
@@ -433,7 +433,7 @@ export default function GameRoom({
     const res = await selectChatSpeakers(gameRef.current.id, [name]);
     chatRemainingRef.current = res.queue.length;
     setChatQueue(res.queue);
-    setMessages(res.messages);
+    setMessages((prev) => laterLog(prev, res.messages));
     setChatError(res.chatError);
     setChatTick((t) => t + 1);
   }, []);
@@ -500,11 +500,22 @@ export default function GameRoom({
 
   // What the others do. Never over a step of this page's own that is still on its way.
   const actingRef = useRef(false);
+  const offeredRef = useRef<Game | null>(null);
   useEffect(() => {
     if (!shared) return;
     return watchTable(gameRef.current.id, () => messagesRef.current, (now) => {
-      if (actingRef.current || inFlightRef.current || chatInFlightRef.current) return false;
+      if (actingRef.current || inFlightRef.current) return false;
       if (isBehind(now.game, { game: gameRef.current, messages: messagesRef.current })) return true;
+      if (chatInFlightRef.current) {
+        // The cards don't wait for the talk. The queue does: this view comes again when the talk is done.
+        if (offeredRef.current !== now.game) {
+          offeredRef.current = now.game;
+          void present(now.game, now.messages);
+          setGameError(now.game.gameError ?? null);
+          setPumpTick((t) => t + 1);
+        }
+        return false;
+      }
       void present(now.game, now.messages);
       setChatQueue(now.game.chatQueue.map((e) => e.actor));
       setGameError(now.game.gameError ?? null);
@@ -558,7 +569,7 @@ export default function GameRoom({
       const res = await nextHand(gameRef.current.id);
       setHeardEnough([]);
       setGame(res.game);
-      setMessages(res.messages);
+      setMessages((prev) => laterLog(prev, res.messages));
       setPumpTick((t) => t + 1);
     } catch {
       // stale click (another tab already dealt) — resync via the pump
