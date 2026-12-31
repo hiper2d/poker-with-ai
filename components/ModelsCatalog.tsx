@@ -229,7 +229,7 @@ export default function ModelsCatalog() {
         </span>
         and the <span className="text-sage">eff</span> figure mark hybrid reasoning models. A
         reasoning model &ldquo;thinks&rdquo; before it answers, and those hidden thinking tokens
-        bill at the output rate on top of the visible reply — so a turn costs more than the
+        bill at the output rate on top of the visible reply, so a turn costs more than the
         listed output price. The <span className="text-sage">eff</span> (effective) price scales
         the output rate by ×{FREE_TIER_THINKING_COST_FACTOR} to include that overhead on average.
       </p>

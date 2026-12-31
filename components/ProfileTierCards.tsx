@@ -23,7 +23,7 @@ const TIERS: TierInfo[] = [
     name: 'Free',
     cost: '$0',
     costNote: 'platform pays',
-    blurb: 'Play on the shared platform keys — capped so it stays free.',
+    blurb: 'Play on the shared platform keys, capped so it stays free.',
     feats: [
       'Nothing to bring or configure',
       'Price-banded model subset',

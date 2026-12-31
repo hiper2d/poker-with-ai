@@ -52,7 +52,7 @@ export default async function ProfilePage({
       <div className="flex flex-col gap-6">
         {payment === 'success' && (
           <p className="r-md border border-gold bg-panel px-4 py-3 text-sm text-cream">
-            Payment received — your balance is updated.
+            Payment received. Your balance is updated.
           </p>
         )}
         <div className="grid gap-4 sm:grid-cols-3">

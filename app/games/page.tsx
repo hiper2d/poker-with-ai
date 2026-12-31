@@ -28,7 +28,7 @@ export default async function GamesPage() {
       </div>
       {games.length === 0 ? (
         <p className="text-sm text-sage">
-          No tables yet —{' '}
+          No tables yet. You can{' '}
           <Link href="/games/new" className="text-gold hover:text-gold-pale">
             host one
           </Link>

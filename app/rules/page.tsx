@@ -7,7 +7,7 @@ import { FREE_TIER_LIMITS } from '@/config/tiers';
 export const metadata: Metadata = {
   title: 'How the Poker Table Runs',
   description:
-    "The rules of playing Hold'em poker against AI rivals — sit-n-go format, blinds, the LLM characters' memory, table talk, and what each tier allows.",
+    "The rules of playing Hold'em poker against AI rivals: sit-n-go format, blinds, the LLM characters' memory, table talk, and what each tier allows.",
   alternates: { canonical: '/rules' },
 };
 
@@ -91,7 +91,7 @@ export default function RulesPage() {
 
       <Section label="The poker" title="Real hold’em underneath">
         <p className="max-w-[58ch] text-[13px] leading-relaxed text-sage">
-          Each hand runs the standard streets — preflop, flop, turn, river — with check, call,
+          Each hand runs the standard streets (preflop, flop, turn, river) with check, call,
           bet, raise, and fold all played by the book. All-ins build side pots that split
           correctly at showdown, and the best five-card hand takes each pot it&rsquo;s entitled
           to. Folded pots never show cards; showdowns reveal exactly who was entitled to see
@@ -103,7 +103,7 @@ export default function RulesPage() {
         <ul className="flex max-w-[58ch] flex-col gap-3 text-[13px] leading-relaxed text-sage">
           <li>
             <span className="text-cream">One model per seat.</span> Every rival character is
-            played by the AI model dealt to it when the table was created — see the{' '}
+            played by the AI model dealt to it when the table was created. See the{' '}
             <Link href="/models" className="text-gold-pale underline-offset-2 hover:underline">
               catalog
             </Link>{' '}
@@ -122,6 +122,11 @@ export default function RulesPage() {
             <span className="text-cream">The cards get to them.</span> The face on a seat shows how
             a rival is playing: scared, cautious, steady, bold or reckless. Big wins and big losses
             move it, quiet hands calm it down. Tap the seat to read why.
+          </li>
+          <li>
+            <span className="text-cream">They remember the last night.</span> When a night is over, the host can play the same
+            characters again. Everybody gets new chips, but they keep what they feel about you, and whoever you sent home
+            likes you a little less.
           </li>
         </ul>
       </Section>
@@ -145,12 +150,12 @@ export default function RulesPage() {
             per hand and per game so a chatty table can&rsquo;t burn without limit: {' '}
             {chatBudget.free.perHand}/hand and {chatBudget.free.perGame}/game on Free,{' '}
             {chatBudget.default.perHand}/hand and {chatBudget.default.perGame}/game on Paid. Your
-            own messages always land — the table just goes quiet once the budget is spent.
+            own messages always land. The table just goes quiet once the budget is spent.
           </li>
           <li>
             <span className="text-cream">Chat and cards run on separate lanes.</span> A slow or
             failed chat reply never delays a betting decision, and vice versa. If a model call
-            fails, that lane pauses with a Retry — optionally on a different model for that one
+            fails, that lane pauses with a Retry, optionally on a different model for that one
             call.
           </li>
         </ul>
@@ -165,7 +170,7 @@ export default function RulesPage() {
           month, once per person, from a daily pool that all free players share. When it is used up, your table is
           saved and you play on the next day.{' '}
           <span className="text-cream">Paid</span> unlocks the whole catalog with no limits and
-          bills model cost + 30% against a prepaid balance — manage both on your{' '}
+          bills model cost + 30% against a prepaid balance. Manage both on your{' '}
           <Link href="/profile" className="text-gold-pale underline-offset-2 hover:underline">
             profile
           </Link>
@@ -175,7 +180,7 @@ export default function RulesPage() {
 
       <Section label="Housekeeping" title="Table lifetime">
         <p className="max-w-[58ch] text-[13px] leading-relaxed text-sage">
-          Tables expire {GAME_CONFIG.gameTtlDays} days after creation — finished or not — and you
+          Tables expire {GAME_CONFIG.gameTtlDays} days after creation, finished or not, and you
           can delete one yourself anytime from the Tables page. Chip counts are play money;
           nothing at the table is wagered for real.
         </p>

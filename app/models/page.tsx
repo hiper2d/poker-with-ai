@@ -6,7 +6,7 @@ import { FREE_TIER_OUTPUT_PRICE_BANDS, FREE_TIER_THINKING_COST_FACTOR } from '@/
 export const metadata: Metadata = {
   title: 'AI Models at the Table',
   description:
-    'The AI poker roster: ~24 LLMs from 11 labs — Claude, GPT, Gemini, Grok, DeepSeek, Mistral, Qwen and more — what each costs to seat and where it is available.',
+    'The AI poker roster: ~24 LLMs from 11 labs (Claude, GPT, Gemini, Grok, DeepSeek, Mistral, Qwen and more), what each costs to seat and where it is available.',
   alternates: { canonical: '/models' },
 };
 
@@ -23,7 +23,7 @@ export default function ModelsPage() {
         <div className="label-caps mb-2">Catalog</div>
         <h1 className="font-serif text-4xl text-cream md:text-5xl">Models</h1>
         <p className="mt-3 max-w-[60ch] text-sm leading-relaxed text-sage">
-          Every model you can seat at the table — what it costs to run, and where it&rsquo;s
+          Every model you can seat at the table, what it costs to run, and where it&rsquo;s
           available. Free gives you a price-banded subset with per-game caps; Paid unlocks the
           whole catalog with no limits.
         </p>
@@ -34,7 +34,7 @@ export default function ModelsPage() {
           <div className="font-serif text-xl text-cream">How free-tier caps are derived</div>
           <p>
             The metric is a model&rsquo;s <span className="text-cream">output price</span> ($/1M
-            tokens) — the dominant generation cost. Caps aren&rsquo;t hand-set; they&rsquo;re
+            tokens), the largest part of what an answer costs. Caps aren&rsquo;t hand-set; they&rsquo;re
             computed straight from that price, so every cap stays in step with the model&rsquo;s
             cost.
           </p>
@@ -74,7 +74,7 @@ export default function ModelsPage() {
       <Panel className="mt-8 p-4">
         <p className="text-[13px] leading-relaxed text-sage">
           On the <span className="text-cream">Paid tier</span> the entire catalog above is
-          available with <span className="text-cream">no per-game bot caps</span> — the free-tier
+          available with <span className="text-cream">no per-game bot caps</span>. The free-tier
           column shows the limit that applies when you play for free. Paid games bill model cost
           + 30% against your prepaid balance.
         </p>

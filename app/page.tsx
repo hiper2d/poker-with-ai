@@ -25,7 +25,7 @@ const JSON_LD = {
       applicationCategory: 'GameApplication',
       operatingSystem: 'Web',
       description:
-        'No-Limit Texas Hold’em poker against AI characters powered by large language models — Claude, GPT, Gemini, Grok, DeepSeek and more. The rivals talk, bluff, and remember how you play.',
+        'No-Limit Texas Hold’em poker against AI characters powered by large language models: Claude, GPT, Gemini, Grok, DeepSeek and more. The rivals talk, bluff, and remember how you play.',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     },
   ],
@@ -49,22 +49,22 @@ const HERO_SEATS = [
 const FEATURES = [
   {
     title: 'Rivals in character',
-    body: 'The table talks. Characters needle you mid-hand, react to bad beats, and keep private notes on how you play — their reads survive between hands.',
+    body: 'The table talks. Characters needle you mid-hand, react to bad beats, and keep private notes on how you play. Play them again another night, and they remember the last one.',
   },
   {
     title: 'A different mind in every seat',
-    body: 'Each character is dealt a different AI model. Claude bluffing into Gemini while GPT folds the winner — every table is a live model comparison.',
+    body: 'Each character is dealt a different AI model. Claude bluffing into Gemini while GPT folds the winner: every table is a live model comparison.',
   },
   {
     title: 'Real no-limit hold’em',
-    body: 'A full engine underneath: blinds climb, side pots split correctly, showdowns resolve by the book. The story is dressing — the poker is real.',
+    body: 'A full engine underneath: blinds climb, side pots split correctly, showdowns resolve by the book. The story is made up, the poker is real.',
   },
 ];
 
 const STEPS = [
   {
     title: 'Name a theme',
-    body: 'Dune, Cyberpunk Night City, 1920s Chicago — one line is enough.',
+    body: 'Dune, Cyberpunk Night City, 1920s Chicago: one line is enough.',
   },
   {
     title: 'Meet the cast',
@@ -179,7 +179,7 @@ export default async function Home() {
           />
         </Panel>
         <p className="mt-3 text-center text-xs text-sage-dim">
-          A Star Wars table mid-hand — every voice at it is a different model.
+          A Star Wars table mid-hand. Every voice at it is a different model.
         </p>
       </section>
 
@@ -234,7 +234,7 @@ export default async function Home() {
             </h2>
           </div>
           <p className="max-w-[40ch] text-xs leading-relaxed text-sage-dim">
-            Frontier and budget models alike — cheap tables are a real option, expensive ones
+            Frontier and budget models alike. Cheap tables are a real option, expensive ones
             are a real show.
           </p>
         </div>
