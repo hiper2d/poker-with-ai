@@ -23,6 +23,13 @@ describe('eventFeed', () => {
     ]);
   });
 
+  it('tells a raising war in one sentence', () => {
+    const war = [act(1, 'Paul', 'bets 200.'), act(2, 'Vex', 'raises to 800.'), act(3, 'Mara', 'raises to 1,600.'), act(4, 'Vex', 'raises to 3,200.'), act(5, 'Paul', 'folds.'), act(6, 'Mara', 'calls.')];
+    expect(eventFeed(game, war, true)).toMatchObject([
+      { kind: 'moves', text: 'Paul bets 200. Vex raises to 800, Mara to 1,600, Vex to 3,200. Paul folds. Mara calls.' },
+    ]);
+  });
+
   it('keeps the order when somebody talks in between', () => {
     const feed = eventFeed(game, [act(1, 'Vex', 'checks.'), msg(2, 'TABLE_TALK', 'Hm.'), act(3, 'Mara', 'checks.')], true);
     expect(feed.map((i) => i.kind)).toEqual(['moves', 'message', 'moves']);

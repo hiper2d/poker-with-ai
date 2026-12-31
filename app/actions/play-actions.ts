@@ -13,9 +13,10 @@ import { hearWords, type Heard } from '@/lib/ai/judge';
 import { addMessageToGame, fetchMessages, writeMessages, type NewMessage } from '@/lib/actions/messages';
 import { decideBotAction, speak, tidyMemory, type BotLog } from '@/lib/ai/bot-player';
 import { memoryStep } from '@/lib/ai/context/memory';
+import type { BotTurnRecord } from '@/lib/ai/context/history';
 import { isShared } from '@/lib/game/bill';
 import { writeViews } from '@/lib/live/views';
-import { fetchTurns, saveTurn, updateBot } from '@/lib/game/bot-memory';
+import { fetchTurns, saveSpoken, updateBot, writeTurn } from '@/lib/game/bot-memory';
 import { WAITING, withLease } from '@/lib/game/lease';
 import { chatBudget, liveBots, shouldRouteReaction } from '@/lib/game/chat-router';
 import { routeChat } from '@/lib/ai/pit-boss';
@@ -215,9 +216,8 @@ export const advanceChat = gameAction(
         bot,
         (fresh) => JSON.stringify(fresh.chatQueue[0]) === JSON.stringify(event),
         async (check) => {
-          const done = await playChatTurn(game, bot, event, check);
           // Taken off the queue while the lease is held, so a second tab can't replay it.
-          return done ? dequeueChat(game.id) : game.chatQueue;
+          return (await playChatTurn(game, bot, event, check)) ?? game.chatQueue;
         },
       );
       if (spoke !== WAITING) {
@@ -743,28 +743,24 @@ async function dequeueChat(gameId: string): Promise<ChatEvent[]> {
   });
 }
 
-/** One queued speaker. False when it only tidied its memory and still has to speak. */
-async function playChatTurn(game: Game, bot: Bot, event: ChatEvent, check: () => Promise<void>): Promise<boolean> {
+/** One queued speaker. Returns the rest of the queue, or null when it only tidied its memory and still has to speak. */
+async function playChatTurn(game: Game, bot: Bot, event: ChatEvent, check: () => Promise<void>): Promise<ChatEvent[] | null> {
   await consumeRetryPlan(game, 'chat');
   const apiKeys = await getApiKeysForUser(game.createdBy);
   const log: BotLog = { messages: await fetchMessages(game.id), turns: await fetchTurns(game.id, bot) };
-  if (await tidiedMemory(game, bot, log, apiKeys, 'chat', check)) return false;
+  if (await tidiedMemory(game, bot, log, apiKeys, 'chat', check)) return null;
 
   const intro = event.kind === 'WELCOME_INTRO';
   const { text, turn } = await speak(game, bot, log, apiKeys, intro ? { intro } : { cause: event.cause });
   await check();
-  await saveTurn(game.id, turn);
   // Empty = the reply held nothing speakable (a leaked JSON decision); skip silently.
-  if (text) {
-    await addMessageToGame(game.id, {
-      recipientName: RECIPIENT_ALL,
-      authorName: bot.name,
-      msg: text,
-      messageType: intro ? 'BOT_INTRO' : 'BOT_ANSWER',
-      handNumber: intro ? 0 : game.handNumber,
-    });
-  }
-  return true;
+  return saveSpoken(game.id, turn, text ? {
+    recipientName: RECIPIENT_ALL,
+    authorName: bot.name,
+    msg: text,
+    messageType: intro ? 'BOT_INTRO' : 'BOT_ANSWER',
+    handNumber: intro ? 0 : game.handNumber,
+  } : null);
 }
 
 /** One bot's turn in the betting. Returns the chat queue's length when its words drew replies. */
@@ -785,8 +781,7 @@ async function playBotTurn(game: Game, hand: HandState, bot: Bot, check: () => P
       ? [{ recipientName: RECIPIENT_ALL, authorName: bot.name, msg: turn.tableTalk, messageType: 'TABLE_TALK' as const, handNumber: game.handNumber }]
       : []),
     ...boardMessage(game, dealt),
-  ], (now) => ({ styles: wordsShow(now, bot.name, turn.action.type), relations: [] }));
-  await saveTurn(game.id, turn.turn);
+  ], (now) => ({ styles: wordsShow(now, bot.name, turn.action.type), relations: [] }), turn.turn);
   if (turn.tableTalk) {
     // A bot needling the table is a chat trigger of its own: ask the Pit Boss whether
     // anyone answers. Usually nobody does — see shouldRouteReaction for the gates.
@@ -1008,7 +1003,7 @@ function chatVisible(messages: GameMessage[]): GameMessage[] {
  * Play styles and relations are never written from the copy, because the chat lane moves them, too:
  * `feel` works out the changes from what is stored, and the copy gets what is stored afterwards.
  */
-async function saveGame(game: Game, says: NewMessage[], feel?: (now: Game) => FeelingChanges): Promise<void> {
+async function saveGame(game: Game, says: NewMessage[], feel?: (now: Game) => FeelingChanges, turn?: BotTurnRecord): Promise<void> {
   const {
     // Notes, models and costs of a bot are written one bot at a time (lib/game/bot-memory.ts).
     bots: _bots,
@@ -1044,6 +1039,7 @@ async function saveGame(game: Game, says: NewMessage[], feel?: (now: Game) => Fe
     const now: Game = { ...game, playStyles: stored.playStyles, relations: stored.relations };
     const moved = feel && applyFeelings(now, feel(now));
     const { messageCounter } = writeMessages(tx, ref, stored, [...says, ...(moved?.says ?? [])]);
+    if (turn) writeTurn(tx, game.id, stored, turn);
     tx.update(ref, { ...(stripUndefined(owned) as { [k: string]: unknown }), ...moved?.fields, messageCounter });
     return moved?.fields ?? { playStyles: stored.playStyles, relations: stored.relations };
   });

@@ -18,7 +18,7 @@ export interface StoredView {
 }
 
 /** How many messages a view carries. More than a step ever writes, so a gap is rare. */
-export const TAIL = 30;
+export const TAIL = 15;
 
 export const viewId = (gameId: string, uid: string): string => `${gameId}__${uid}`;
 

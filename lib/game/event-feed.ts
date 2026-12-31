@@ -30,14 +30,20 @@ export const withSuits = (text: string): string =>
 
 const andList = (names: string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
-/** Neighbours who do the same share a sentence: "Vex and Mara check. Paul bets 400." */
+/**
+ * Neighbours who do the same share a sentence: "Vex and Mara check. Paul bets 400." So do raises that answer
+ * each other: "Vex raises to 800, Paul to 1,600, Vex to 3,200."
+ */
 function movesText(moves: GameMessage[]): string {
   const said: { names: string[]; text: string; did: string }[] = [];
   for (const m of moves) {
     const text = String(m.msg);
     const did = text.startsWith(`${m.authorName} `) ? text.slice(m.authorName.length + 1) : '';
     const last = said[said.length - 1];
-    if (last && ['checks.', 'folds.', 'calls.'].includes(did) && last.did === did) last.names.push(m.authorName);
+    const raise = did.match(/^raises (to [\d,]+)\.$/);
+    if (raise && last?.did === 'raises') last.text = `${last.text.slice(0, -1)}, ${m.authorName} ${raise[1]}.`;
+    else if (raise) said.push({ names: [m.authorName], text, did: 'raises' });
+    else if (last && ['checks.', 'folds.', 'calls.'].includes(did) && last.did === did) last.names.push(m.authorName);
     else said.push({ names: [m.authorName], text, did });
   }
   return said.map((s) => (s.names.length > 1 ? `${andList(s.names)} ${s.did.replace('s.', '.')}` : s.text)).join(' ');

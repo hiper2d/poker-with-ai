@@ -58,7 +58,7 @@ What was dull or unclear when I played it (with stand-in models, so this says no
       big blind wins the hand now. Tables that stopped like this go on with "Try again".
 - [x] From the same player: after an insult the card said only "Playing steady" and "has nothing against you", because the bot was cautious
       and friendly before. The reason says what changed now.
-- [ ] A long raising war is one dense paragraph in the events.
+- [x] A raising war is one sentence in the events: "Vex raises to 800, Mara to 1,600, Vex to 3,200."
 - [x] The new table form says how the game is played: chips, blinds, last one standing
 
 ## Built: duplicate accounts
@@ -81,7 +81,6 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 
 - Next hides the text of errors thrown by server actions in production. The new table form answers properly now
   (`lib/player-error.ts`), the actions in `play-actions.ts` still throw.
-- A message can be missing when a request dies between a chat answer and its save.
 - Nothing limits how many new browser ids one account may make. Each is one small document that expires.
 - Portraits stay `failed` when the limit was reached while they were drawn.
 - Deleted tables don't count towards the tables per day.

@@ -27,7 +27,7 @@ until they come back.
 
 **Live changes.** As in Werewolf: after every action at a shared table the server writes each player's cut view to `poker_views/{gameId}__{uid}`
 (`lib/live/views.ts`), and the browser listens to its own document only, with a Firebase custom token (`livePass`). One transaction reads the
-game and writes the views, so an older table never replaces a newer one, and a view that didn't change isn't written. A view carries the newest 30
+game and writes the views, so an older table never replaces a newer one, and a view that didn't change isn't written. A view carries the newest 15
 messages; a page that misses some in between fetches the log once. `watchTable` never puts an older table over the page's own step (`isBehind`).
 Local play has no Firebase and asks the server for the same document every second, so everything but the SDK is played there. The same asking,
 every 4 seconds, stands in when Firebase refuses.
