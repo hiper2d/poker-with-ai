@@ -80,6 +80,16 @@ Everything is ordered by how often it changes, because providers cache an exact 
   that stand out, nothing about the Pit Boss. The log itself keeps a line per move, because the bots read it.
 - When the player's words changed a play style, the first move that fits it says so (`wordsShow` in `lib/game/play-style.ts`).
 - Blinds and button follow the dead button rule (`nextPositions` in `lib/game/flow.ts`).
+- Your own hand has a name beside your cards from the flop on (`handSoFar` in `lib/engine/evaluate.ts`), and says when the board alone is as good.
+
+## The end of a night, and the next one
+
+- `lib/game/night.ts` (pure) tells the night in up to five lines from the hand records and the relations: big pots, who went home, who will remember.
+- "Play them again" (`playAgain` in `app/actions/game-actions.ts`, rules in `lib/game/rematch.ts`) opens a new table with the same characters. It
+  costs no story call, and the portraits are copied. It passes the same checks as any new table and counts as one. Host only.
+- What stays: relations, and one step less for whoever sent a character home. The winner starts bold, the first to go cautious or bold.
+  `bot.lastNight` holds how it went and the bot's newest note. It is part of the system prompt, so it never changes during the game, and `viewGame` removes it.
+- People who joined aren't seated again: they come back with an invite.
 
 ## Turn shape
 

@@ -61,6 +61,15 @@ What was dull or unclear when I played it (with stand-in models, so this says no
 - [x] A raising war is one sentence in the events: "Vex raises to 800, Mara to 1,600, Vex to 3,200."
 - [x] The new table form says how the game is played: chips, blinds, last one standing
 
+## Built: the end of a night and a rematch (2026-12-31)
+
+Marlow's own idea: the last screen is where somebody decides whether to play again, and it had one line and "New table".
+
+- [x] The night in up to five lines on the end screen (`lib/game/night.ts`)
+- [x] "Play them again": the same characters with their feelings and a memory of the last night (`lib/game/rematch.ts`)
+- [x] The name of your own hand beside your cards
+- `node scripts/rematch-local.mjs http://localhost:3214 2 390 844` plays a night to its end and into the second one.
+
 ## Built: duplicate accounts
 
 One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, taken over from Werewolf in a smaller form.
@@ -152,4 +161,6 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
       one pays with the markup. Use one up and play on: the other pays all of it, and the dialog behind the table's name says so.
 - [ ] The host closes the browser in the middle of a hand: after half a minute a guest's page goes on, and the host has the table back on return.
       Is 30 seconds right with slow real models? A running call is never interrupted (its lease counts).
+- [ ] A rematch with real models: do the characters bring up the last night in their greeting, and does it stay alive after a few hands? Are the
+      portraits the same as before (copied, nothing drawn, nothing charged)? A free table's rematch still counts towards the five a day.
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away
