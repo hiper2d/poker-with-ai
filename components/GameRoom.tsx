@@ -2045,6 +2045,7 @@ function ActionPanel({
     : 'flex flex-none flex-col gap-2.5 border-t border-line px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2';
 
   if (isOut(game)) return <EndPanel game={game} acting={acting} autoDeal={autoDeal} onNextHand={onNextHand} onAutoDeal={onAutoDeal} className={shell} />;
+  if (justSat(game)) return <JustSat game={game} acting={acting} onNextHand={onNextHand} className={shell} />;
   if (!hand || !me) return <div className={rail ? 'w-[168px] flex-none border-l border-line' : 'h-3 flex-none'} />;
   const behind = chipsOf(game, me.name);
   const presets = legal
@@ -2437,6 +2438,7 @@ function HeroBar({
   if (isOut(game)) {
     return <EndPanel game={game} acting={acting} autoDeal={autoDeal} onNextHand={onNextHand} onAutoDeal={onAutoDeal} className="mx-6 mb-5 mt-5 flex-none r-md shadow-theme border border-line bg-panel p-4" />;
   }
+  if (justSat(game)) return <JustSat game={game} acting={acting} onNextHand={onNextHand} className="flex flex-none items-center gap-4 px-3 pb-2.5 sm:px-6 sm:pb-5" />;
   if (!hand || !me) return <div className="h-5 flex-none" />;
 
   const presets = legal
@@ -2565,13 +2567,31 @@ function HeroBar({
   );
 }
 
-/** Over the seat whose turn it is. */
+/** Took a character's place after a hand, so there are no cards of theirs on the table yet. */
+const justSat = (game: Game): boolean =>
+  game.status === 'HAND_RESULTS' && !!game.humanPlayerName && !game.hand?.players.some((p) => p.name === game.humanPlayerName);
+
+function JustSat({ game, acting, onNextHand, className }: { game: Game; acting: boolean; onNextHand: () => void; className: string }) {
+  return (
+    <div className={className}>
+      <div className="flex-1">
+        <div className="font-serif text-lg leading-tight text-cream">You have a seat</div>
+        <div className="text-[13px] text-sage">Your first cards come with the next hand. You start with {chipsOf(game, game.humanPlayerName).toLocaleString()} chips.</div>
+      </div>
+      <Button variant="gold" size="lg" onClick={onNextHand} disabled={acting || !runsTable(game)} className="uppercase tracking-[0.08em]">
+        {!runsTable(game) ? <DealsNext game={game} /> : acting ? 'Dealing…' : 'Deal next hand'}
+      </Button>
+    </div>
+  );
+}
+
 /** A guest's button between hands: whom everybody waits for, and when this page may deal instead. */
 function DealsNext({ game }: { game: Game }) {
   const left = useSecondsLeft(overdueAt(game));
   return <>{left === null || left > 45 ? 'The host deals next' : left > 0 ? `You can deal in ${left}` : 'One moment...'}</>;
 }
 
+/** Seconds until a moment, for a countdown. */
 function useSecondsLeft(ends: number | null): number | null {
   const [left, setLeft] = useState<number | null>(null);
   useEffect(() => {

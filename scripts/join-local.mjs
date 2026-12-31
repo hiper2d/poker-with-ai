@@ -62,7 +62,7 @@ try {
   await press('^sit down for');
   await until(`!location.pathname.endsWith('/join')`);
   await p.wait(1500);
-  await p.shot(`shots/join-${width}-guest.png`);
+  await p.shot(`shots/join-${width}-seated.png`);
   await p.goto(base + path); // the join page itself knew the key
   await p.wait(500);
   const html = await p.eval('document.documentElement.outerHTML');
