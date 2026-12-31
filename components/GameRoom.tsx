@@ -1620,6 +1620,7 @@ function SeatBubble({
   authorColor,
   left,
   top,
+  bet,
   text,
   onDismiss,
 }: {
@@ -1628,6 +1629,8 @@ function SeatBubble({
   /** seat-center percentages within the felt */
   left: number;
   top: number;
+  /** Where this seat's bet lies, from the left. The bubble stays beside it, towards the edge of the table. */
+  bet?: number;
   text: string;
   onDismiss: () => void;
 }) {
@@ -1638,7 +1641,13 @@ function SeatBubble({
     <div
       className="absolute z-[35] w-56 max-w-[62vw] cursor-grab touch-none select-none active:cursor-grabbing"
       style={{
-        left: `clamp(0%, calc(${left}% - 7rem), calc(100% - min(14rem, 62vw)))`,
+        // 14rem is the bubble, 2.25rem half a pile of chips. The outer seats have some room beside the felt.
+        left:
+          bet === undefined
+            ? `clamp(0%, calc(${left}% - 7rem), calc(100% - min(14rem, 62vw)))`
+            : left < 50
+              ? `max(-4rem, min(${left}% - 7rem, ${bet}% - 16.25rem))`
+              : `min(100% - 10rem, max(${left}% - 7rem, ${bet}% + 2.25rem))`,
         ...(below ? { top: `calc(${top}% + 2rem)` } : { bottom: `calc(${100 - top}% + 2rem)` }),
         transform: `translate(${offset.x}px, ${offset.y}px)`,
       }}
@@ -2447,6 +2456,7 @@ function PokerTable({
                 authorColor={avatarColor(game, seat.name)}
                 left={left}
                 top={top}
+                bet={stackPos(i).left}
                 text={bubble}
                 onDismiss={() => onDismissBubble(seat.name)}
               />
@@ -2531,7 +2541,7 @@ function HeroBar({
     // otherwise paint over the raise sizer and swallow clicks on its preset pills.
     <div className="relative z-40 flex-none px-3 pb-2.5 sm:px-6 sm:pb-5">
       {myTurn && legal && legal.canRaise && sizerOpen && (
-        <div className="mb-3 flex flex-col gap-2.5 r-md shadow-theme border border-line bg-panel p-3.5">
+        <div className="mb-3 mt-7 flex flex-col gap-2.5 r-md shadow-theme border border-line bg-panel p-3.5">
           <div className="flex flex-wrap items-center gap-3">
             <CapsLabel>Bet size</CapsLabel>
             <AmountInput value={raiseTo} size={size} onChange={setRaiseTo} className="text-xl" />

@@ -82,7 +82,8 @@ Marlow's own idea: the last screen is where somebody decides whether to play aga
       somebody speaks; whoever is out has "out" on the seat and not 0; with four seats on a phone the shown cards lay on the board.
 - [ ] From the same two, still open: watching to the end after going out is long (20 hands in 3 minutes; now 2 seconds
       less for each hand that nobody called, but no way to skip). A reload stops it, on purpose: every hand costs model calls;
-      at six seats on a phone the lower side seats still touch the board; speech bubbles cover bets on a computer; the bet panel covers your own seat.
+      at six seats on a phone the lower side seats still touch the board.
+- [x] On a computer a speech bubble stands beside its seat's bet (before, about one in six lay on a bet)
 - `node scripts/rematch-local.mjs http://localhost:3214 2 390 844` plays a night to its end and into the second one.
 
 ## Built: duplicate accounts
