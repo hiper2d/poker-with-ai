@@ -87,6 +87,17 @@ Marlow's own idea: the last screen is where somebody decides whether to play aga
 - [x] On a computer a speech bubble stands beside its seat's bet (before, about one in six lay on a bet)
 - `node scripts/rematch-local.mjs http://localhost:3214 2 390 844` plays a night to its end and into the second one.
 
+## Built: dares (2026-12-31)
+
+Marlow's own idea, easy to remove (one file and the pieces of `GameRoom.tsx` that name it). A night of a hundred hands had one goal, and nothing in it
+asked you to deal with the characters.
+
+- [x] Three dares for each night and player (`lib/game/dares.ts`): move somebody with words, send one rival home yourself, and one for the cards.
+      They follow from the table's id, and the log says whether they are done: nothing is stored, no model is asked.
+- [x] A pill with the count, gold until somebody has looked, a dialog with what it takes, a message when one is done, a line at the end of the night
+- [ ] Are they too hard or too easy? Only real models can tell for the two about play styles. The numbers are at the top of the file.
+- `node scripts/dares-local.mjs http://localhost:3214 390 844` shows them and plays until one is done.
+
 ## Built: duplicate accounts
 
 One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, taken over from Werewolf in a smaller form.
@@ -180,4 +191,5 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
       portraits the same as before (copied, nothing drawn, nothing charged)? A free table's rematch still counts towards the five a day.
 - [ ] Last words: send a character home. Do they say goodbye to the right person, about something that really happened, in two sentences?
 - [ ] Skip to the end after going out: do the last words and the winner's fit a night whose hands they only know from the log?
+- [ ] Dares: can a character be talked into being reckless or scared in a night, or into a close friend, with words a person would really write?
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away

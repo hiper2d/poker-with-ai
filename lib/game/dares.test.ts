@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { talkChanges } from '@/lib/game/talk';
+import type { Game, GameMessage, HandRecord } from '@/models/game';
+import { daresDone, daresOf, type Dare } from './dares';
+import { gameWith, msg } from './test-fixtures';
+
+const win = (handNumber: number, name: string, over: Partial<HandRecord> & { hand?: string; amountWon?: number } = {}): HandRecord => ({
+  handNumber, winners: [{ name, amountWon: over.amountWon ?? 300, hand: over.hand }], potSize: 300, board: [], keyActions: '', eliminated: [],
+  ...(over.hand ? { showdown: [] } : {}),
+});
+/** The first table of some that has this dare. */
+function tableWith(id: string, over: Partial<Game> = {}) {
+  for (let n = 0; n < 200; n++) {
+    const game = gameWith({ id: `dune-${n}`, ...over });
+    if (daresOf(game, []).some((d) => d.id === id)) return game;
+  }
+  throw new Error(`no table has ${id}`);
+}
+const state = (game: Game, id: string, messages: GameMessage[] = []): Dare['state'] => daresOf(game, messages).find((d) => d.id === id)!.state;
+
+describe('daresOf', () => {
+  it('gives every table three, the same ones every time, and not everybody the same', () => {
+    const seen = new Map<string, number>();
+    for (let n = 0; n < 300; n++) {
+      const game = gameWith({ id: `dune-${n}` });
+      const dares = daresOf(game, []);
+      expect(dares).toHaveLength(3);
+      expect(daresOf(game, [])).toEqual(dares);
+      for (const d of dares) seen.set(d.text, (seen.get(d.text) ?? 0) + 1);
+      // Two different people, so that nobody has to be provoked and sent home at once.
+      const [talk, rival] = dares;
+      for (const name of ['Vex', 'Mara']) if (talk.text.includes(name)) expect(rival.text).not.toContain(name);
+    }
+    for (const count of seen.values()) expect(count).toBeGreaterThan(20);
+    expect(seen.size).toBe(2 * 2 + 1 + 2 + 3);
+  });
+
+  it('has none without characters', () => {
+    expect(daresOf(gameWith({ bots: [] }), [])).toEqual([]);
+  });
+
+  it('reads the words that talking really leaves in the log', () => {
+    for (const [id, push, from] of [['reckless', 'provokes', 'bold'], ['scared', 'frightens', 'cautious']] as const) {
+      const game = tableWith(id);
+      const listener = game.bots.find((b) => daresOf(game, [])[0].text.includes(b.name))!.name;
+      game.seats = game.seats.map((s) => ({ ...s, status: 'active' }));
+      game.playStyles = { [listener]: { style: from, since: 0 } };
+      const changes = talkChanges(game, [{ listener, speaker: 'Paul', style: { push, probability: 0.9 } }]);
+      const says = changes.styles.map((c, i) => msg(i, 'PLAY_STYLE', c.text, 'GM'));
+      expect(state(game, id)).toBe('open');
+      expect(state(game, id, says)).toBe('done');
+      // Somebody else's words are somebody else's work.
+      const others = says.map((m) => ({ ...m, msg: String(m.msg).replace('Paul', 'Rita') }));
+      expect(state(game, id, others)).toBe('open');
+    }
+    const game = tableWith('friend', { relations: { Vex: { Paul: { relation: 'likes', since: 0 } } } });
+    const { relations } = talkChanges(game, [{ listener: 'Vex', speaker: 'Paul', relation: 'warmer' }]);
+    expect(state(game, 'friend', relations.map((c, i) => msg(i, 'RELATION', c.text, 'GM')))).toBe('done');
+  });
+
+  it('knows who sent the rival home', () => {
+    const base = gameWith({});
+    const rival = daresOf(base, [])[1].text.includes('Vex') ? 'Vex' : 'Mara';
+    const seats = base.seats.map((s) => (s.name === rival ? { ...s, status: 'eliminated' as const, eliminatedInHand: 3 } : { ...s, status: 'active' as const }));
+    expect(state({ ...base, seats, handHistory: [win(3, 'Paul')] }, 'rival')).toBe('done');
+    expect(state({ ...base, seats, handHistory: [win(3, 'Somebody')] }, 'rival')).toBe('missed');
+  });
+
+  it('counts hands in a row, pots without a call, and showdowns with nothing', () => {
+    const streak = tableWith('streak');
+    expect(state({ ...streak, handHistory: [win(1, 'Paul'), win(2, 'Paul'), win(3, 'Vex'), win(4, 'Paul')] }, 'streak')).toBe('open');
+    expect(state({ ...streak, handHistory: [win(1, 'Vex'), win(2, 'Paul'), win(3, 'Paul'), win(4, 'Paul')] }, 'streak')).toBe('done');
+    const steal = tableWith('steal');
+    expect(state({ ...steal, handHistory: [win(1, 'Paul', { amountWon: 1_400 }), win(2, 'Paul', { amountWon: 5_000, hand: 'Flush, A High' })] }, 'steal')).toBe('open');
+    expect(state({ ...steal, handHistory: [win(1, 'Paul', { amountWon: 1_500 })] }, 'steal')).toBe('done');
+    const nothing = tableWith('nothing');
+    for (const [hand, is] of [['Flush, A High', 'open'], ['Straight, 10 High', 'open'], ['Pair, 2\'s', 'open'], ['10 High (8 kicker)', 'done'], ['A High', 'done']] as const) {
+      expect(state({ ...nothing, handHistory: [win(1, 'Paul', { hand })] }, 'nothing')).toBe(is);
+    }
+  });
+
+  it('closes what is open when the player is out, and keeps what is done', () => {
+    const game = tableWith('streak', { handHistory: [win(1, 'Paul'), win(2, 'Paul'), win(3, 'Paul')] });
+    game.seats = game.seats.map((s) => (s.name === 'Paul' ? { ...s, status: 'eliminated', eliminatedInHand: 4 } : s));
+    expect(daresOf(game, [msg(1, 'BOT_ANSWER', 'Bye.')]).map((d) => d.state)).toEqual(['missed', expect.any(String), 'done']);
+    expect(daresDone(daresOf(game, []))).toBe('You won 3 hands in a row.');
+    expect(daresDone([])).toBeNull();
+  });
+});

@@ -1,0 +1,117 @@
+/**
+ * Three dares for a night: one for the tongue, one for a rival, one for the cards. They give a long evening
+ * something to go for besides being the last one left, and two of the three only work by dealing with the characters.
+ *
+ * Nothing is stored. Which dares a table has follows from its id, and whether they are done from the log and the
+ * hand records, so a reload, an old table and every person at a shared one just work. Pure.
+ */
+import { sentHomeBy } from '@/lib/game/result-view';
+import type { Game, GameMessage, HandRecord } from '@/models/game';
+
+export interface Dare {
+  id: string;
+  /** What to do: "Send Mara home yourself". */
+  text: string;
+  /** What it takes, for somebody who is new to this. */
+  hint: string;
+  /** Once it is done, to follow "You": "sent Mara home". */
+  did: string;
+  /** Missed when nobody can do it any more. */
+  state: 'open' | 'done' | 'missed';
+}
+
+type Played = Pick<Game, 'id' | 'status' | 'seats' | 'bots' | 'handHistory' | 'humanPlayerName'>;
+type Rule = Omit<Dare, 'state'> & { done: boolean; missed?: boolean };
+
+const STEAL = 1_500;
+const STREAK = 3;
+
+/** The same number for the same words, on every computer. */
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  // The last letters alone would hardly move the high bits.
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+const longestStreak = (hands: HandRecord[], name: string): number => {
+  let best = 0;
+  let now = 0;
+  for (const h of hands) {
+    now = h.winners.some((w) => w.name === name) ? now + 1 : 0;
+    best = Math.max(best, now);
+  }
+  return best;
+};
+
+export function daresOf(game: Played, messages: GameMessage[]): Dare[] {
+  const you = game.humanPlayerName;
+  const seat = (name: string) => game.seats.find((s) => s.name === name);
+  /** Somebody else who sits down takes one character's place. The dares about the others stay the same. */
+  const pickBot = (salt: string, not?: string): string | undefined =>
+    game.bots
+      .map((b) => b.name)
+      .filter((n) => n !== not || game.bots.length === 1)
+      .sort((a, b) => hash(`${game.id}|${salt}|${a}`) - hash(`${game.id}|${salt}|${b}`))[0];
+  const pick = (salt: string, rules: Rule[]): Rule => rules[hash(`${game.id}|${salt}`) % rules.length];
+  const target = pickBot('rival');
+  if (!target) return [];
+  const listener = pickBot('talk', target)!;
+  const gone = (name: string) => seat(name)?.status === 'eliminated';
+  const logged = (type: GameMessage['messageType'], fits: (text: string) => boolean) =>
+    messages.some((m) => m.messageType === type && typeof m.msg === 'string' && fits(m.msg));
+  const talkedInto = (style: string) => logged('PLAY_STYLE', (t) => t.startsWith(`${you} `) && t.endsWith(`: ${listener} is ${style} now.`));
+  const wins = game.handHistory.flatMap((h) => h.winners.filter((w) => w.name === you).map((w) => ({ ...w, shown: !!h.showdown })));
+
+  const talk = pick('talk', [
+    {
+      id: 'reckless', text: `Talk ${listener} into playing reckless`, did: `talked ${listener} into playing reckless`,
+      hint: 'Get under their skin. Words move somebody one step in a hand, so it takes a few.',
+      done: talkedInto('reckless'), missed: gone(listener),
+    },
+    {
+      id: 'scared', text: `Talk ${listener} into being scared`, did: `scared ${listener} with words`,
+      hint: 'Make them fear for their chips. Words move somebody one step in a hand, so it takes a few.',
+      done: talkedInto('scared'), missed: gone(listener),
+    },
+    {
+      id: 'friend', text: 'Make a close friend at this table', did: 'made a close friend',
+      hint: 'Kindness, respect, a shared joke. One step in a hand, so it takes a few.',
+      done: logged('RELATION', (t) => t.includes(` ${you} said and now sees ${you} as a close friend.`)),
+    },
+  ]);
+  const by = gone(target) ? sentHomeBy(game, target) : null;
+  const rival: Rule = {
+    id: 'rival', text: `Send ${target} home yourself`, did: `sent ${target} home`,
+    hint: 'Win the hand that takes their last chips, before somebody else does.',
+    done: by === you, missed: !!by && by !== you,
+  };
+  const cards = pick('cards', [
+    {
+      id: 'streak', text: `Win ${STREAK} hands in a row`, did: `won ${STREAK} hands in a row`,
+      hint: 'A shared pot counts, too.',
+      done: longestStreak(game.handHistory, you) >= STREAK,
+    },
+    {
+      id: 'steal', text: `Win ${STEAL.toLocaleString('en-US')} or more without a call`, did: 'took a big pot that nobody called',
+      hint: 'Bet until everybody folds. What nobody called goes back to you and is not counted.',
+      done: wins.some((w) => !w.shown && w.amountWon >= STEAL),
+    },
+    {
+      id: 'nothing', text: 'Win a showdown without even a pair', did: 'won a showdown without even a pair',
+      hint: 'A high card has to be enough. Call somebody who is bluffing.',
+      done: wins.some((w) => w.shown && /^(10|[2-9JQKA]) High/.test(w.hand ?? '')),
+    },
+  ]);
+
+  const over = game.status === 'GAME_OVER' || gone(you);
+  return [talk, rival, cards].map(({ done, missed, ...dare }) => ({ ...dare, state: done ? 'done' : missed || over ? 'missed' : 'open' }));
+}
+
+/** "You sent Mara home and won 3 hands in a row." Null when there is nothing to be proud of. */
+export function daresDone(dares: Dare[]): string | null {
+  const did = dares.filter((d) => d.state === 'done').map((d) => d.did);
+  if (!did.length) return null;
+  return `You ${did.length > 1 ? `${did.slice(0, -1).join(', ')} and ${did.at(-1)}` : did[0]}.`;
+}

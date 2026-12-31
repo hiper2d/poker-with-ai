@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { applyTheme, THEMES, useTheme } from '@/components/ThemeSwitcher';
 import {
   advanceChat,
@@ -41,6 +41,7 @@ import { isWordsShowing, STYLE_MEANS, styleOf } from '@/lib/game/play-style';
 import { feels, RELATION_MEANS, relationOf } from '@/lib/game/relations';
 import { raiseSizes, withinRange } from '@/lib/game/bet-size';
 import { lastWords, nightOf, type NightLine } from '@/lib/game/night';
+import { daresDone, daresOf, type Dare } from '@/lib/game/dares';
 import { beforePayout, cardText, chipsOf, finalPlace, isSettled, lastStand, nameList, ordinal, resultView, runOut, winningHand, type ResultView } from '@/lib/game/result-view';
 import { chatBudget, liveBots } from '@/lib/game/chat-router';
 import { getModelPickerOptions, type ModelPickerOption } from '@/lib/model-access';
@@ -68,6 +69,8 @@ const LOW_BUDGET_WARNING = 3;
 /** The rail shows only the tail of the log, counted in what is on the screen. Older talk has
  *  been absorbed into bot memory. */
 const CHAT_FEED_LIMIT = 50;
+/** How long the news of a dare stays. */
+const DARE_MS = 5000;
 
 /** Portrait draws take ~20-40 s; poll for ~3 minutes, then give up quietly (initials stay). */
 const IMAGE_POLL_MS = 4_000;
@@ -636,6 +639,16 @@ export default function GameRoom({
   const { smallBlind, bigBlind } =
     game.hand ?? GAME_CONFIG.blindLevels[game.blindLevel] ?? GAME_CONFIG.blindLevels[0];
 
+  const dares = useMemo(() => daresOf(game, messages), [game, messages]);
+  const [daresOpen, setDaresOpen] = useState(false);
+  // The pill asks for a look until it got one, in the first hands of a night only.
+  const [daresSeen, setDaresSeen] = useState(false);
+  const newDares = !daresSeen && game.handNumber <= 3 && dares.every((d) => d.state === 'open');
+  const openDares = () => {
+    setDaresOpen(true);
+    setDaresSeen(true);
+  };
+
   // Dialogs are shared between the desktop and mobile shells.
   const dialogs = (
     <>
@@ -651,6 +664,8 @@ export default function GameRoom({
           </div>
         </div>
       )}
+      {daresOpen && <DareDialog dares={dares} onClose={() => setDaresOpen(false)} />}
+      <DareToast dares={dares} onOpen={openDares} />
       {inviting && <InviteDialog gameId={game.id} onClose={() => setInviting(false)} />}
       {eventOpen && lastEvent && typeof lastEvent.msg === 'string' && (
         <div
@@ -691,6 +706,8 @@ export default function GameRoom({
       {gameDialog && (
         <GameInfoDialog
           game={game}
+          dares={dares}
+          onDares={() => { setGameDialog(false); openDares(); }}
           onClose={() => setGameDialog(false)}
           onChanged={setGame}
           onSelectBot={(name) => {
@@ -754,6 +771,8 @@ export default function GameRoom({
           }}
           onTalk={openTalk}
           onEvent={() => setEventOpen(true)}
+          // Upright, they are on the talk's strip under the felt.
+          dares={!portrait && dares.length > 0 && <Pill className="flex-none" selected={newDares} onClick={openDares}>{dareCount(dares)}</Pill>}
         />
         {(gameError || error) && (
           <FailureBanner lane="game" failure={gameError} fallbackMessage={error} onRetry={onRetry} compact />
@@ -762,7 +781,7 @@ export default function GameRoom({
           <>
             {table}
             {/* At the end the last hand and the night's story need the room. The talk is behind its button. */}
-            {!talkOpen && game.status !== 'GAME_OVER' && <TalkPreview game={game} messages={messages} onOpen={openTalk} />}
+            {!talkOpen && game.status !== 'GAME_OVER' && <TalkPreview game={game} messages={messages} onOpen={openTalk} dares={dares} newDares={newDares} onDares={openDares} />}
             <ActionPanel
               game={game}
               messages={messages}
@@ -860,6 +879,11 @@ export default function GameRoom({
                   ? 'hand complete'
                   : 'dealing…'}
             </span>
+          )}
+          {dares.length > 0 && (
+            <Pill className="flex-none" selected={newDares} onClick={openDares} title="Three dares for tonight">
+              {dareCount(dares)}
+            </Pill>
           )}
           {canInvite && game.status !== 'GAME_OVER' && (
             <Pill className="flex-none" onClick={() => setInviting(true)}>
@@ -1357,11 +1381,15 @@ function BotModelDialog({
  */
 function GameInfoDialog({
   game,
+  dares,
+  onDares,
   onClose,
   onChanged,
   onSelectBot,
 }: {
   game: Game;
+  dares: Dare[];
+  onDares: () => void;
   onClose: () => void;
   onChanged: (game: Game) => void;
   /** Roster row tap — closes this dialog and opens that character's seat dialog. */
@@ -1391,7 +1419,7 @@ function GameInfoDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-5 backdrop-blur-md" onClick={onClose}>
       <div
-        className="w-full max-w-lg r-md border border-line bg-panel p-5 shadow-theme"
+        className="max-h-full w-full max-w-lg overflow-y-auto r-md border border-line bg-panel p-5 shadow-theme"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3">
@@ -1424,6 +1452,13 @@ function GameInfoDialog({
             </div>
           ))}
         </div>
+
+        {dares.length > 0 && (
+          <button type="button" onClick={onDares} className="mt-3 flex w-full items-center justify-between border-t border-line pt-2.5 text-left text-[13px] text-cream transition hover:text-gold-pale">
+            <span>Dares for tonight</span>
+            <span className="text-sage">{dares.filter((d) => d.state === 'done').length} of {dares.length} done ›</span>
+          </button>
+        )}
 
         <div className="mt-3 flex flex-col gap-1 border-t border-line pt-2.5">
           {rosterSeats.map((seat) => {
@@ -1572,7 +1607,11 @@ function EndPanel({ game, messages, acting, autoDeal, onSkip, onAutoDeal, classN
     }
     setOpening(false);
   };
+  const dares = daresOf(game, messages);
+  const daring = daresDone(dares);
+  // After the pots and before the people: short screens show the first lines only.
   const story = narrow ? [] : nightOf(game, messages);
+  if (daring && !narrow) story.splice(1, 0, { label: `${dares.filter((d) => d.state === 'done').length} of ${dares.length} dares`, text: daring });
   return (
     // On a computer the story stands beside the end, so that the felt keeps its height.
     <div className={`${className} text-center ${story.length ? 'lg:grid lg:grid-cols-[5fr_7fr] lg:items-center lg:gap-8' : ''}`}>
@@ -1617,6 +1656,77 @@ function EndPanel({ game, messages, acting, autoDeal, onSkip, onAutoDeal, classN
       </div>
       {story.length > 0 && <NightStory lines={story} className="hidden border-l border-line pl-8 lg:grid [&>div:nth-child(n+5)]:hidden" />}
     </div>
+  );
+}
+
+const DARE_MARK: Record<Dare['state'], { mark: string; look: string; says: string }> = {
+  open: { mark: '', look: 'border-line', says: 'open' },
+  done: { mark: '✓', look: 'border-gold bg-gold text-ink', says: 'done' },
+  missed: { mark: '×', look: 'border-line text-sage-dim', says: 'missed' },
+};
+
+/** The dares of the night, with what it takes. */
+function DareList({ dares }: { dares: Dare[] }) {
+  return (
+    <ul className="grid gap-3">
+      {dares.map((d) => (
+        <li key={d.id} className="flex items-start gap-3">
+          <span aria-label={DARE_MARK[d.state].says} className={`mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full border text-[12px] leading-none ${DARE_MARK[d.state].look}`}>
+            {DARE_MARK[d.state].mark}
+          </span>
+          <div className="min-w-0">
+            <div className={`text-[14px] leading-snug ${d.state === 'missed' ? 'text-sage line-through' : 'text-cream'}`}>{d.text}</div>
+            {d.state === 'open' && <div className="text-[12px] leading-snug text-sage">{d.hint}</div>}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function DareDialog({ dares, onClose }: { dares: Dare[]; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-5 backdrop-blur-md" onClick={onClose}>
+      <div role="dialog" aria-label="Dares for tonight" className="r-md max-h-full w-full max-w-sm overflow-y-auto border border-line bg-panel p-5 shadow-theme" onClick={(e) => e.stopPropagation()}>
+        <h2 className="font-serif text-2xl leading-tight text-cream">Dares for tonight</h2>
+        <p className="mb-4 mt-1 text-[13px] text-sage">Win or lose, these are yours to take home.</p>
+        <DareList dares={dares} />
+        <div className="mt-5 flex justify-end">
+          <button onClick={onClose} className="r-sm border border-line px-4 py-2 text-[13px] text-sage transition hover:border-gold hover:text-cream">Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const dareCount = (dares: Dare[]): string => `Dares ${dares.filter((d) => d.state === 'done').length}/${dares.length}`;
+
+/** Says so for a few seconds when a dare is done. What was done before the page opened is no news. */
+function DareToast({ dares, onOpen }: { dares: Dare[]; onOpen: () => void }) {
+  const done = dares.filter((d) => d.state === 'done');
+  const key = done.map((d) => d.id).join();
+  const [seen, setSeen] = useState(key);
+  const [news, setNews] = useState<Dare | null>(null);
+  if (key !== seen) {
+    setSeen(key);
+    setNews(done.find((d) => !seen.split(',').includes(d.id)) ?? null);
+  }
+  useEffect(() => {
+    if (!news) return;
+    const timer = setTimeout(() => setNews(null), DARE_MS);
+    return () => clearTimeout(timer);
+  }, [news]);
+  if (!news) return null;
+  return (
+    <button
+      type="button"
+      role="status"
+      onClick={() => { setNews(null); onOpen(); }}
+      className="row-in r-md fixed left-1/2 top-[68px] z-[45] w-max max-w-[88vw] -translate-x-1/2 border border-gold bg-panel px-5 py-2.5 text-center shadow-theme lg:top-[132px]"
+    >
+      <span className="block text-[10px] uppercase tracking-[0.2em] text-gold">Dare done</span>
+      <span className="block font-serif text-lg leading-tight text-gold-pale">You {news.did}</span>
+    </button>
   );
 }
 
@@ -1960,6 +2070,7 @@ function MobileTopBar({
   onState,
   onTalk,
   onEvent,
+  dares,
 }: {
   game: Game;
   lastEvent: GameMessage | undefined;
@@ -1970,6 +2081,7 @@ function MobileTopBar({
   onState: () => void;
   onTalk: () => void;
   onEvent: () => void;
+  dares?: ReactNode;
 }) {
   const street =
     game.status === 'BETTING' && game.hand && !game.hand.complete
@@ -2009,6 +2121,7 @@ function MobileTopBar({
       ) : (
         <div className="flex-1" />
       )}
+      {dares}
       <button
         onClick={onTalk}
         aria-label="Table talk"
@@ -2096,18 +2209,25 @@ function TalkPreview({
   game,
   messages,
   onOpen,
+  dares,
+  newDares,
+  onDares,
 }: {
   game: Game;
   messages: GameMessage[];
   onOpen: () => void;
+  dares: Dare[];
+  newDares: boolean;
+  onDares: () => void;
 }) {
   const parting = new Set(lastWords(game, messages).values());
   const talk = messages
     .filter((m) => [...TALK_TYPES, ...FEELING_TYPES, 'HUMAN_PLAYER_MESSAGE'].includes(m.messageType))
     .slice(-3);
   return (
-    <button onClick={onOpen} className="flex h-[152px] flex-none flex-col overflow-hidden px-3 text-left">
-      <div className="flex flex-none items-center justify-between border-b border-line pb-1">
+    <div className="relative h-[152px] flex-none">
+    <button onClick={onOpen} className="flex h-full w-full flex-col overflow-hidden px-3 text-left">
+      <div className="flex w-full flex-none items-center justify-between border-b border-line pb-1">
         <span className="text-[9px] uppercase tracking-[0.18em] text-sage">Table talk</span>
         <span className="text-[9px] uppercase tracking-[0.1em] text-sage-dim">Tap to open</span>
       </div>
@@ -2132,6 +2252,13 @@ function TalkPreview({
         {talk.length === 0 && <span className="pb-2 text-[12px] text-sage-dim">Quiet table, for now.</span>}
       </div>
     </button>
+    {dares.length > 0 && (
+      // On the line of the strip, but tall enough for a thumb.
+      <button type="button" onClick={onDares} className="absolute -top-3.5 left-1/2 flex h-10 -translate-x-1/2 items-center px-2">
+        <span className={`rounded-full border px-2.5 py-0.5 text-[10px] uppercase tracking-[0.12em] ${newDares ? 'border-gold bg-panel text-gold-pale' : 'border-line bg-panel text-sage'}`}>{dareCount(dares)}</span>
+      </button>
+    )}
+    </div>
   );
 }
 

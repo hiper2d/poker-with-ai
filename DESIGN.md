@@ -89,6 +89,10 @@ Everything is ordered by how often it changes, because providers cache an exact 
 - `lib/game/night.ts` (pure) tells the night in up to six lines from the hand records, the relations and the log: big pots, who went home and their
   last words, what the player said that moved the most people, who will remember. A computer shows the first four, a short phone three.
 - Whoever goes out speaks before the winner (`resultSpeakers` in `lib/game/chat-router.ts`), with a turn of its own (`buildReplyTail`). The talk marks it.
+- Whoever is out can skip to the end (`skipToEnd` in `app/actions/play-actions.ts`, `lib/game/play-out.ts`): code plays the other hands with the same
+  engine (`lib/game/hand-step.ts` is shared with the table's own steps), without a model call, and only when no person is left in the game.
+- Three dares give a night more goals than winning it (`lib/game/dares.ts`, pure). They are worked out from the table's id, the log and the hand
+  records each time and stored nowhere, so the sentences in `lib/game/talk.ts` are what the dares about words look for. A test ties the two together.
 - "Play them again" (`playAgain` in `app/actions/game-actions.ts`, rules in `lib/game/rematch.ts`) opens a new table with the same characters. It
   costs no story call, and the portraits are copied. A model that today's tier doesn't allow is replaced (`allowedCast`). It passes the same checks as any new table and counts as one. Host only.
 - What stays: relations, and one step less for whoever sent a character home. The winner starts bold, the first to go cautious or bold.
