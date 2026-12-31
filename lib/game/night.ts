@@ -1,7 +1,8 @@
 /** The story of a night, for the moment a player has won or gone out. Pure, from what the table keeps anyway. */
 import { feels, RELATIONS, relationOf, type Relation } from '@/lib/game/relations';
 import { nameList, sentHomeBy } from '@/lib/game/result-view';
-import type { Game } from '@/models/game';
+import { isWordsShowing } from '@/lib/game/play-style';
+import type { Game, GameMessage } from '@/models/game';
 
 const chips = (n: number) => n.toLocaleString('en-US');
 
@@ -19,8 +20,36 @@ const pots = (game: Played) =>
     .flatMap((h) => h.winners.map((w) => ({ ...w, handNumber: h.handNumber, how: h.showdown && w.hand ? ` with ${w.hand}` : ', and nobody called' })))
     .sort((a, b) => b.amountWon - a.amountWon);
 
-/** The biggest pots, whom the player sent home, and who will remember them. Only lines that have something to say. */
-export function nightOf(game: Played): NightLine[] {
+const QUOTE_MAX = 90;
+const quote = (said: string): string => {
+  const line = said.replace(/\s+/g, ' ').trim();
+  if (line.length > QUOTE_MAX) return `"${line.slice(0, QUOTE_MAX).replace(/\s\S*$/, '')}..."`;
+  return `"${line}${/[.!?]$/.test(line) ? '' : '.'}"`;
+};
+
+/**
+ * What the player said that moved the most people, the newest of two that did the same, and what it did:
+ * '"You play like a coward." It got under Vex's skin.' The log has both, one after the other (lib/game/talk.ts).
+ */
+export function wordsThatLanded(you: string, messages: GameMessage[]): string | null {
+  let best: { said: string; did: string[] } | null = null;
+  let now: { said: string; did: string[]; hand: number } | null = null;
+  for (const m of messages) {
+    if (typeof m.msg !== 'string') continue;
+    if (m.messageType === 'HUMAN_PLAYER_MESSAGE') now = m.authorName === you ? { said: m.msg, did: [], hand: m.handNumber } : null;
+    if (!now || m.handNumber !== now.hand || isWordsShowing(m)) continue;
+    const what = m.messageType === 'PLAY_STYLE' && m.msg.startsWith(`${you} `)
+      ? `It ${m.msg.slice(you.length + 1).split(': ')[0]}.`
+      : m.messageType === 'RELATION' ? m.msg.match(/^.+ (?:liked|didn't like) what /)?.[0].replace(/ what $/, ' it.') : null;
+    if (!what || (m.messageType === 'RELATION' && !m.msg.includes(` what ${you} said`))) continue;
+    now.did.push(what);
+    if (!best || now.did.length >= best.did.length) best = now;
+  }
+  return best && `${quote(best.said)} ${best.did.slice(0, 2).join(' ')}`;
+}
+
+/** The biggest pots, whom the player sent home, what they said, and who will remember them. Only lines that have something to say. */
+export function nightOf(game: Played, messages: GameMessage[] = []): NightLine[] {
   const you = game.humanPlayerName;
   const all = pots(game);
   const biggest = all[0];
@@ -36,6 +65,9 @@ export function nightOf(game: Played): NightLine[] {
   }
   const gone = game.seats.filter((s) => s.name !== you && s.status === 'eliminated' && sentHomeBy(game, s.name) === you);
   if (gone.length) lines.push({ label: 'You sent home', text: nameList(gone.map((s) => s.name)) });
+
+  const words = wordsThatLanded(you, messages);
+  if (words) lines.push({ label: 'Your words that landed', text: words });
 
   const feelings = game.bots.map((b) => ({ name: b.name, relation: relationOf(game, b.name, you), state: game.relations?.[b.name]?.[you] }));
   /** The strongest feeling on one side, the newest of two that are equal. */

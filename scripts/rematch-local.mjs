@@ -1,4 +1,4 @@
-// Plays the local game to its end, all in, then presses "Play them again" and says what the second night starts with.
+// Insults somebody, plays the local game to its end, all in, then presses "Play them again" and says what the second night starts with.
 //   node scripts/rematch-local.mjs http://localhost:3214 [seats] [width height]
 import { pathToFileURL } from 'node:url';
 
@@ -29,6 +29,18 @@ await press('Deal the characters');
 if (!(await until(`!!${buttonAt('open the table|take your seat')}`))) await fail('no table to open');
 await press('open the table|take your seat');
 await until(`location.pathname.startsWith('/games/') && !location.pathname.endsWith('/new')`);
+
+// The end of the night quotes it.
+const phone = Number(width) < 1024;
+if (phone) await press('talk');
+if (await until(`(() => { const e = [...document.querySelectorAll('textarea, input')].find((x) => x.offsetParent && /Say something/.test(x.placeholder)); if (!e || e.disabled) return false; e.setAttribute('data-say', '1'); return true })()`, 8000)) {
+  await p.click('[data-say]');
+  await p.type('Mara, you play like a pathetic coward');
+  await p.wait(150);
+  for (const type of ['keyDown', 'keyUp']) await p.cmd('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined });
+  await p.wait(1000);
+} else console.log('nothing could be said');
+if (phone) await press('talk|close|hide');
 
 const end = Date.now() + 50_000;
 while (!(await p.eval(`!!${buttonAt('^play them again$')}`))) {

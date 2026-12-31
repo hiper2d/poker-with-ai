@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { HandRecord } from '@/models/game';
-import { nightOf } from './night';
+import type { GameMessage, HandRecord } from '@/models/game';
+import { nightOf, wordsThatLanded } from './night';
 import { gameWith } from './test-fixtures';
 
 const record = (handNumber: number, name: string, amountWon: number, over: Partial<HandRecord> = {}): HandRecord => ({
@@ -35,5 +35,39 @@ describe('nightOf', () => {
       { label: 'Won\'t forget you', relation: 'hates', text: 'Vex hates you. Paul laughed.' },
       { label: 'On your side', relation: 'likes', text: 'Mara likes you.' },
     ]);
+  });
+});
+
+describe('wordsThatLanded', () => {
+  const line = (messageType: GameMessage['messageType'], msg: string, authorName = 'GM', handNumber = 3): GameMessage => ({
+    messageType, msg, authorName, handNumber, recipientName: 'ALL', timestamp: 0,
+  });
+  const you = (msg: string, hand = 3) => line('HUMAN_PLAYER_MESSAGE', msg, 'Paul', hand);
+
+  it('quotes the words that did the most, and says what they did', () => {
+    expect(wordsThatLanded('Paul', [
+      you('You play like a coward'),
+      line('PLAY_STYLE', "Paul got under Vex's skin: Vex is bold now."),
+      line('RELATION', "Vex didn't like what Paul said and dislikes Paul now."),
+      you('Nice hand, Mara.', 5),
+      line('RELATION', 'Mara liked what Paul said and likes Paul now.', 'GM', 5),
+    ])).toBe(`"You play like a coward." It got under Vex's skin. Vex didn't like it.`);
+  });
+
+  it('is silent when nothing the player said did anything', () => {
+    expect(wordsThatLanded('Paul', [
+      you('Hello.'),
+      line('PLAY_STYLE', 'Mara lost a big pot: Mara is cautious now.'),
+      line('PLAY_STYLE', "Vex is bold and raises, because Paul got under Vex's skin."),
+      line('RELATION', "Vex didn't like what Mara said and dislikes Mara now."),
+      line('HUMAN_PLAYER_MESSAGE', 'Coward!', 'Rita'),
+      line('PLAY_STYLE', "Rita got under Vex's skin: Vex is reckless now."),
+    ])).toBeNull();
+  });
+
+  it('cuts a speech at a word', () => {
+    const text = wordsThatLanded('Paul', [you('word '.repeat(60)), line('PLAY_STYLE', 'Paul made Mara nervous: Mara is scared now.')])!;
+    expect(text).toMatch(/word\.\.\." It made Mara nervous\.$/);
+    expect(text.length).toBeLessThan(130);
   });
 });

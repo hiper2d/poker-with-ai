@@ -731,6 +731,7 @@ export default function GameRoom({
             {!talkOpen && game.status !== 'GAME_OVER' && <TalkPreview game={game} messages={messages} onOpen={openTalk} />}
             <ActionPanel
               game={game}
+              messages={messages}
               myTurn={myTurn}
               acting={acting}
               onAction={onHumanAction}
@@ -754,6 +755,7 @@ export default function GameRoom({
             ) : (
               <ActionPanel
                 game={game}
+                messages={messages}
                 myTurn={myTurn}
                 acting={acting}
                 onAction={onHumanAction}
@@ -919,7 +921,7 @@ export default function GameRoom({
 
         {dialogs}
 
-        <HeroBar game={game} paused={paused} myTurn={myTurn} acting={acting} onAction={onHumanAction} onNextHand={onNextHand} autoDeal={autoDeal} onAutoDeal={setAutoDeal} />
+        <HeroBar game={game} messages={messages} paused={paused} myTurn={myTurn} acting={acting} onAction={onHumanAction} onNextHand={onNextHand} autoDeal={autoDeal} onAutoDeal={setAutoDeal} />
       </div>
 
       <Rail
@@ -1511,7 +1513,7 @@ interface EndProps {
  * The player's own end: won, or sent home. After going out they can leave or watch the others, one
  * hand at a time or to the end. It is their choice, because every hand costs model calls.
  */
-function EndPanel({ game, acting, autoDeal, onNextHand, onAutoDeal, className, narrow = false }: { game: Game; className: string; /** The rail of a phone on its side: only the buttons fit. */ narrow?: boolean } & EndProps) {
+function EndPanel({ game, messages, acting, autoDeal, onNextHand, onAutoDeal, className, narrow = false }: { game: Game; messages: GameMessage[]; className: string; /** The rail of a phone on its side: only the buttons fit. */ narrow?: boolean } & EndProps) {
   const place = finalPlace(game, game.humanPlayerName);
   const how = lastStand(game, game.humanPlayerName);
   const champion = game.status === 'GAME_OVER' ? game.seats.find((s) => s.status === 'active') : undefined;
@@ -1532,7 +1534,7 @@ function EndPanel({ game, acting, autoDeal, onNextHand, onAutoDeal, className, n
     }
     setOpening(false);
   };
-  const story = narrow ? [] : nightOf(game);
+  const story = narrow ? [] : nightOf(game, messages);
   return (
     // On a computer the story stands beside the end, so that the felt keeps its height.
     <div className={`${className} text-center ${story.length ? 'lg:grid lg:grid-cols-[5fr_7fr] lg:items-center lg:gap-8' : ''}`}>
@@ -1545,7 +1547,8 @@ function EndPanel({ game, acting, autoDeal, onNextHand, onAutoDeal, className, n
             ? `You outlasted ${game.seats.length === 2 ? 'your rival' : `all ${game.seats.length - 1} rivals`} in ${game.handNumber} ${game.handNumber === 1 ? 'hand' : 'hands'}. ${winningHand(game, game.humanPlayerName) ?? ''}`
             : `${champion ? `You came in ${ordinal(place ?? game.seats.length)}. ` : ''}${how ?? ''}`}
         </div>
-        {story.length > 0 && <NightStory lines={story} className="mt-3 grid lg:hidden" />}
+        {/* A short phone gets the first three, or nothing is left of the felt. */}
+        {story.length > 0 && <NightStory lines={story} className="mt-3 grid lg:hidden [@media(max-height:700px)]:[&>div:nth-child(n+4)]:hidden" />}
         {problem && <div className="mt-2 text-[13px] text-loss">{problem}</div>}
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
           {canRepeat && (
@@ -1683,7 +1686,7 @@ function MobileTable({
   paused: boolean;
 }) {
   const areaRef = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState({ tw: 320, th: 198, mt: 10 });
+  const [box, setBox] = useState({ tw: 320, th: 198, mt: 10, below: 0 });
   useEffect(() => {
     const el = areaRef.current;
     if (!el) return;
@@ -1694,7 +1697,8 @@ function MobileTable({
       const hFit = Math.max(110, (h - 60) / 1.28);
       const tw = Math.round(Math.max(200, Math.min(w, hFit * 1.62)));
       const th = Math.round(tw / 1.62);
-      setBox({ tw, th, mt: Math.round(th * 0.06) });
+      const mt = Math.round(th * 0.06);
+      setBox({ tw, th, mt, below: (h - th - mt) / 2 });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -1731,10 +1735,12 @@ function MobileTable({
       ? new Map((lastRecord.showdown ?? []).map((s) => [s.name, { ...s, won: lastRecord.winners.some((w) => w.name === s.name) }]))
       : openHands(game);
   // Shown hands hang under their seat: the middle of a phone's felt is full. The player's own cards are
-  // at the bottom of the screen already, so only their worth is said.
+  // at the bottom of the screen already, so only their worth is said. When the night is over the panel
+  // there has no cards any more: then they lie under the seat, too, if the felt leaves the room.
+  const ownCards = game.status === 'GAME_OVER' && box.below >= 90;
   const shownPos = (i: number) => {
     const [x, y, a] = slotFor(i);
-    if (seats[i].isHuman) return { left: x, top: y - 17 };
+    if (seats[i].isHuman) return { left: x, top: ownCards ? y + 5200 / box.th : y - 17 };
     return { left: a === 'l' ? Math.max(x, 12) : a === 'r' ? Math.min(x, 88) : x, top: y + 27 };
   };
   // bet chips sit between seat and pot, closer to the seat than on desktop
@@ -1790,7 +1796,7 @@ function MobileTable({
                         className="absolute z-[21]"
                         style={{ left: `${pos.left}%`, top: `${pos.top}%`, transform: `translate(-50%,-50%) scale(${k})` }}
                       >
-                        <ShownHand {...shown} cards={seat.isHuman ? [] : shown.cards} />
+                        <ShownHand {...shown} cards={seat.isHuman && !ownCards ? [] : shown.cards} />
                       </div>
                     );
                   })}
@@ -2078,6 +2084,7 @@ function TalkPreview({
  */
 function ActionPanel({
   game,
+  messages,
   myTurn,
   acting,
   onAction,
@@ -2087,6 +2094,8 @@ function ActionPanel({
   rail,
 }: {
   game: Game;
+  /** For the end of the night, which quotes the player. */
+  messages: GameMessage[];
   myTurn: boolean;
   acting: boolean;
   autoDeal: boolean;
@@ -2111,7 +2120,7 @@ function ActionPanel({
     ? 'flex w-[168px] flex-none flex-col justify-center gap-3 overflow-y-auto border-l border-line py-2 pl-3.5 pr-3'
     : 'flex flex-none flex-col gap-2.5 border-t border-line px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2';
 
-  if (isOut(game)) return <EndPanel game={game} acting={acting} autoDeal={autoDeal} onNextHand={onNextHand} onAutoDeal={onAutoDeal} className={shell} narrow={rail} />;
+  if (isOut(game)) return <EndPanel game={game} messages={messages} acting={acting} autoDeal={autoDeal} onNextHand={onNextHand} onAutoDeal={onAutoDeal} className={shell} narrow={rail} />;
   if (justSat(game)) return <JustSat game={game} acting={acting} onNextHand={onNextHand} className={shell} />;
   if (!hand || !me) return <div className={rail ? 'w-[168px] flex-none border-l border-line' : 'h-3 flex-none'} />;
   const behind = chipsOf(game, me.name);
@@ -2174,9 +2183,7 @@ function ActionPanel({
         </Button>
       ) : legal && !me.folded ? (
         <div className={rail ? 'flex flex-col gap-2' : 'flex gap-2'}>
-          <Button variant="dark" size="lg" disabled={acting || !myTurn} onClick={() => onAction('fold')} className="w-full uppercase tracking-[0.08em]">
-            Fold
-          </Button>
+          <FoldButton key={foldKey(hand, myTurn)} free={!legal.callAmount} disabled={acting || !myTurn} onFold={() => onAction('fold')} className="w-full" />
           <Button
             variant="moss"
             size="lg"
@@ -2472,6 +2479,7 @@ function PokerTable({
 
 function HeroBar({
   game,
+  messages,
   paused,
   myTurn,
   acting,
@@ -2481,6 +2489,8 @@ function HeroBar({
   onAutoDeal,
 }: {
   game: Game;
+  /** For the end of the night, which quotes the player. */
+  messages: GameMessage[];
   paused: boolean;
   myTurn: boolean;
   acting: boolean;
@@ -2503,7 +2513,7 @@ function HeroBar({
   }, [hand?.street, hand?.currentBet, myTurn]);
 
   if (isOut(game)) {
-    return <EndPanel game={game} acting={acting} autoDeal={autoDeal} onNextHand={onNextHand} onAutoDeal={onAutoDeal} className="mx-6 mb-3 mt-3 flex-none r-md shadow-theme border border-line bg-panel px-4 py-3" />;
+    return <EndPanel game={game} messages={messages} acting={acting} autoDeal={autoDeal} onNextHand={onNextHand} onAutoDeal={onAutoDeal} className="mx-6 mb-3 mt-3 flex-none r-md shadow-theme border border-line bg-panel px-4 py-3" />;
   }
   if (justSat(game)) return <JustSat game={game} acting={acting} onNextHand={onNextHand} className="flex flex-none items-center gap-4 px-3 pb-2.5 sm:px-6 sm:pb-5" />;
   if (!hand || !me) return <div className="h-5 flex-none" />;
@@ -2589,15 +2599,7 @@ function HeroBar({
                 {paused ? 'The game is paused' : hand.toAct ? `Waiting for ${hand.toAct}…` : 'dealing…'}
               </span>
             )}
-            <Button
-              variant="dark"
-              size="lg"
-              disabled={acting || !myTurn}
-              onClick={() => onAction('fold')}
-              className="uppercase tracking-[0.08em]"
-            >
-              Fold
-            </Button>
+            <FoldButton key={foldKey(hand, myTurn)} free={!legal.callAmount} disabled={acting || !myTurn} onFold={() => onAction('fold')} />
             <Button
               variant="moss"
               size="lg"
@@ -2632,6 +2634,26 @@ function HeroBar({
         )}
       </div>
     </div>
+  );
+}
+
+/** A new decision asks again. */
+const foldKey = (hand: HandState, myTurn: boolean) => `${hand.street}-${hand.currentBet}-${myTurn}`;
+
+/** Folding when a check costs nothing is allowed and almost always a slip, so it takes a second press. */
+function FoldButton({ free, disabled, onFold, className = '' }: { free: boolean; disabled: boolean; onFold: () => void; className?: string }) {
+  const [asked, setAsked] = useState(false);
+  return (
+    <Button
+      variant="dark"
+      size="lg"
+      disabled={disabled}
+      title={free ? 'Checking costs nothing' : undefined}
+      onClick={() => (free && !asked ? setAsked(true) : onFold())}
+      className={`uppercase tracking-[0.08em] ${className}`}
+    >
+      {asked ? 'Fold anyway?' : 'Fold'}
+    </Button>
   );
 }
 
