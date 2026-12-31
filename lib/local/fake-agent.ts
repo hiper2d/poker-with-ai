@@ -8,6 +8,7 @@ import type { AbstractAgent, TokenUsage } from '@hiper2d/ai-agents';
 import { PERSONAS } from '@/config/personas';
 import { StoryGenSchema } from '@/lib/ai/prompts/story-gen';
 import { BotTurnSchema, type BotTurnAnswer } from '@/lib/ai/bot-turn';
+import { handAppeal } from '@/lib/game/quick-move';
 import { ChatRoutingSchema } from '@/lib/ai/types';
 
 interface Message {
@@ -29,21 +30,8 @@ const LAST_LINES = [
   'Enjoy the chips. They never stay with anybody.',
 ];
 const NAMES = ['Mara', 'Silas', 'Odette', 'Bruno', 'Wren'];
-const RANKS = '23456789TJQKA';
 
 const pick = <T>(list: readonly T[], random: () => number): T => list[Math.floor(random() * list.length)];
-
-/** 0..1, how much a beginner likes these two cards with this board. */
-export function handAppeal(hole: string[], board: string[]): number {
-  const ranks = hole.map((c) => RANKS.indexOf(c[0]));
-  const boardRanks = board.map((c) => RANKS.indexOf(c[0]));
-  const pair = ranks[0] === ranks[1];
-  const hits = ranks.filter((r) => boardRanks.includes(r)).length;
-  const suited = hole[0]?.[1] === hole[1]?.[1];
-  const flush = [...hole, ...board].filter((c) => c[1] === hole[0]?.[1]).length >= 5;
-  const base = (ranks[0] + ranks[1]) / 30 + (pair ? 0.35 : 0) + (suited ? 0.05 : 0);
-  return Math.min(1, base * (board.length ? 0.6 : 1) + hits * 0.3 + (flush ? 0.5 : 0));
-}
 
 /** Reads the turn's options out of the turn (buildMoveTail) and picks one. */
 export function fakeDecision(prompt: string, random: () => number = Math.random): BotTurnAnswer {

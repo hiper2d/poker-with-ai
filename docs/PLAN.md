@@ -80,9 +80,10 @@ Marlow's own idea: the last screen is where somebody decides whether to play aga
       "Pot" and "½ pot" left out your own call; the headline was a move behind during an all-in; a seat's "all in 9,500" beside a bet of 9,300;
       a win much smaller than the pot said nothing about the bet that went back; an amount can be typed now; the talk takes your words while
       somebody speaks; whoever is out has "out" on the seat and not 0; with four seats on a phone the shown cards lay on the board.
-- [ ] From the same two, still open: watching to the end after going out is long (20 hands in 3 minutes; now 2 seconds
-      less for each hand that nobody called, but no way to skip). A reload stops it, on purpose: every hand costs model calls;
-      at six seats on a phone the lower side seats still touch the board.
+- [x] "Skip to the end" for whoever is out (`lib/game/play-out.ts`): the rest is played at once by simple code (`quick-move.ts`) that knows
+      each character's play style, without a model call. It works at a table that a limit has stopped, too. The log tells who went out,
+      then the last one to go and the winner speak (two calls at most). Never while a person still plays. "Watch" shows every hand, as before.
+- [x] On a phone with a narrow felt the side seats move out, off the board. Still crowded: six people who all show on a very small phone.
 - [x] On a computer a speech bubble stands beside its seat's bet (before, about one in six lay on a bet)
 - `node scripts/rematch-local.mjs http://localhost:3214 2 390 844` plays a night to its end and into the second one.
 
@@ -178,4 +179,5 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 - [ ] A rematch with real models: do the characters bring up the last night in their greeting, and does it stay alive after a few hands? Are the
       portraits the same as before (copied, nothing drawn, nothing charged)? A free table's rematch still counts towards the five a day.
 - [ ] Last words: send a character home. Do they say goodbye to the right person, about something that really happened, in two sentences?
+- [ ] Skip to the end after going out: do the last words and the winner's fit a night whose hands they only know from the log?
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away

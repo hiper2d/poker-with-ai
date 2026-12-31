@@ -22,10 +22,11 @@ import { WAITING, withLease } from '@/lib/game/lease';
 import { chatBudget, liveBots, resultSpeakers, shouldRouteReaction } from '@/lib/game/chat-router';
 import { routeChat } from '@/lib/ai/pit-boss';
 import { isAiCallError, isResponseFormatFailure, type AiCallError } from '@/lib/ai/errors';
-import { blindLevelForHand, nextPositions } from '@/lib/game/flow';
+import { actionMessage, boardMessage, dealHand, fromGm, payOut, wentOut } from '@/lib/game/hand-step';
+import { canPlayOut, playOut } from '@/lib/game/play-out';
 import { isHost, seatOf } from '@/lib/game/players';
 import { nextState } from '@/config/state-graph';
-import { applyAction, settleHand, startHand } from '@/lib/engine/betting';
+import { applyAction } from '@/lib/engine/betting';
 import type { ActionType, BettingAction, HandState } from '@/lib/engine/types';
 import { COLLECTIONS, db, stripUndefined } from '@/lib/firebase/server';
 import type {
@@ -34,7 +35,6 @@ import type {
   Game,
   GameErrorState,
   GameMessage,
-  HandRecord,
   Lane,
   RetryPlan,
   RoutingCause,
@@ -538,6 +538,33 @@ export const nextHand = gameAction(
 );
 
 /**
+ * "Skip to the end": everybody who is left plays the night out at once, without a model call, so a used-up
+ * limit doesn't stop it either. Then the last one to go out and the winner say something, as after every hand.
+ */
+export const skipToEnd = gameAction(
+  'skipToEnd',
+  { expectState: [GAME_STATES.HAND_RESULTS, GAME_STATES.BETTING], drives: true },
+  async (ctx: ActionContext): Promise<PlayResult> => {
+    const { game } = ctx;
+    if (!canPlayOut(game)) throw new PlayerError('Somebody at the table is still playing.');
+    readAt.set(game, stepOf(game));
+    const { says, feel, last } = playOut(game);
+    try {
+      await saveGame(game, says, () => feel);
+    } catch (error) {
+      // A bot's move came in between. The player can press again.
+      if (error instanceof StaleStepError) return waitingResult(ctx, game);
+      throw error;
+    }
+    await clearLaneError(game, 'game');
+    const budget = chatBudget(game, await fetchMessages(game.id));
+    const speakers = resultSpeakers(last.winners, last.stackDeltas, last.out, game.bots.map((b) => b.name)).slice(0, budget.remaining);
+    game.chatQueue = await replaceChat(game.id, speakers.map((actor) => ({ actor, kind: 'CHAT_REPLY', trigger: 'result', cause: { author: 'GM', text: last.text } })));
+    return { game: ctx.view(game), messages: await fetchMessages(game.id), progressed: true, chatQueued: game.chatQueue.length, gameError: null };
+  },
+);
+
+/**
  * Retry a stopped lane — werewolf's flow exactly: clearing the error IS the retry. The
  * lane's pump wakes up and re-runs whatever step is still pending (the queue head is
  * untouched, so a failed bot speaks again), and what the clear leaves behind is a one-shot
@@ -739,6 +766,19 @@ async function enqueueChat(gameId: string, events: ChatEvent[]): Promise<ChatEve
   });
 }
 
+/** What was still to be said is about a hand long gone. Only somebody who is speaking right now keeps the first place. */
+async function replaceChat(gameId: string, events: ChatEvent[]): Promise<ChatEvent[]> {
+  const ref = db.collection(COLLECTIONS.games).doc(gameId);
+  return db.runTransaction(async (tx) => {
+    const now = (await tx.get(ref)).data() as Game;
+    const head = now.chatQueue?.[0];
+    const speaking = head && (now.leases?.[head.actor]?.until ?? 0) > Date.now();
+    const chatQueue = [...(speaking ? [head] : []), ...events];
+    tx.update(ref, { chatQueue: stripUndefined(chatQueue) });
+    return chatQueue;
+  });
+}
+
 /**
  * Drop the head event the chat pump just played out. Transactional for the same reason as
  * enqueueChat: a plain write of `queue.slice(1)` computed from a stale read would silently
@@ -853,101 +893,15 @@ async function tidiedMemory(game: Game, bot: Bot, log: BotLog, apiKeys: ApiKeyMa
   return true;
 }
 
-const fromGm = (game: Game, messageType: GameMessage['messageType'], msg: string): NewMessage => ({
-  recipientName: RECIPIENT_ALL, authorName: 'GM', msg, messageType, handNumber: game.handNumber,
-});
-
-const actionMessage = (game: Game, action: BettingAction): NewMessage => ({
-  recipientName: RECIPIENT_ALL,
-  authorName: action.player,
-  msg: actionText(action.player, action, !!game.hand?.players.find((p) => p.name === action.player)?.allIn),
-  messageType: 'GAME_ACTION',
-  handNumber: game.handNumber,
-});
-
-/** The cards that came since `dealt`, for the record: bots and players read them in the log. */
-function boardMessage(game: Game, dealt: number): NewMessage[] {
-  const board = game.hand?.board ?? [];
-  if (board.length === dealt) return [];
-  const streets: [string, string[]][] = [['Flop', board.slice(0, 3)], ['Turn', board.slice(3, 4)], ['River', board.slice(4, 5)]];
-  const text = streets
-    .slice(dealt === 0 ? 0 : dealt - 2)
-    .filter(([, cards]) => cards.length)
-    .map(([name, cards]) => `${name}: ${cards.join(' ')}.`)
-    .join(' ');
-  return [fromGm(game, 'BOARD', text)];
-}
-
 async function startNextHand(game: Game): Promise<void> {
-  game.handNumber += 1;
-  const raised = blindLevelForHand(game.handNumber) > game.blindLevel;
-  game.blindLevel = blindLevelForHand(game.handNumber);
-  const { smallBlind, bigBlind } = GAME_CONFIG.blindLevels[game.blindLevel];
-  const { button, small, big } = nextPositions(game.seats, game.buttonSeat, game.blindSeats ?? null);
-  const deadSmallBlind = !game.seats.some((s) => s.seatIndex === small && s.status === 'active');
-  game.buttonSeat = button;
-  game.blindSeats = { small, big };
-  game.hand = startHand(game.seats, button, game.handNumber, smallBlind, bigBlind, deadSmallBlind);
-  game.status = GAME_STATES.BETTING;
-  await saveGame(game, [fromGm(game, 'GAME_ACTION', `Hand #${game.handNumber}: ${raised ? 'the blinds go up to' : 'blinds'} ${smallBlind}/${bigBlind}.${deadSmallBlind ? ' The small blind has left the table, so nobody posts it.' : ''}`), ...boardMessage(game, 0)]);
+  await saveGame(game, dealHand(game));
 }
 
 /** Pay out the pot, record the hand, and queue the winner's/loser's table reactions.
  *  Returns the chat-queue length when reactions were queued, so the client wakes the chat pump. */
 async function settleAndRecord(game: Game): Promise<number | undefined> {
   const hand = game.hand!;
-  const result = settleHand(hand);
-
-  for (const seat of game.seats) {
-    const delta = result.stackDeltas[seat.name];
-    if (delta !== undefined) seat.stack += delta;
-    if (seat.status === 'active' && seat.stack <= 0) {
-      seat.status = 'eliminated';
-      seat.eliminatedInHand = game.handNumber;
-    }
-  }
-
-  // A showdown shows every live hand, winners and losers alike — folded pots show nothing.
-  const { showdown } = result;
-
-  const record: HandRecord = {
-    handNumber: game.handNumber,
-    winners: result.winners.map((w) => ({
-      name: w.name,
-      amountWon: w.amountWon,
-      shownCards: w.shownCards ? [...w.shownCards] : undefined,
-      hand: w.hand,
-    })),
-    potSize: result.winners.reduce((sum, w) => sum + w.amountWon, 0),
-    board: [...hand.board],
-    keyActions: hand.actionLog
-      .map((a) => `${a.player} ${a.type}${a.amount ? ` ${a.amount}` : ''} (${a.street})`)
-      .join(', '),
-    eliminated: game.seats
-      .filter((s) => s.eliminatedInHand === game.handNumber)
-      .map((s) => s.name),
-    ...(showdown ? { showdown } : {}),
-    ...(result.returned ? { returned: result.returned } : {}),
-  };
-  game.handHistory = [...game.handHistory, record];
-  game.status = GAME_STATES.HAND_RESULTS;
-
-  const lines = result.winners.map(
-    (w) =>
-      `${w.name} wins ${w.amountWon.toLocaleString()}${w.hand ? ` with ${w.hand}` : ''}${
-        w.shownCards ? ` (${w.shownCards.join(' ')})` : ''
-      }`,
-  );
-  const busted = record.eliminated.length
-    ? ` ${record.eliminated.join(', ')} ${record.eliminated.length > 1 ? 'are' : 'is'} out.`
-    : '';
-  // Losing showdown hands go on the record too — the table (and every bot's reads) sees them.
-  const winnerSet = new Set(result.winners.map((w) => w.name));
-  const shows = (showdown ?? [])
-    .filter((s) => !winnerSet.has(s.name))
-    .map((s) => `${s.name} shows ${s.hand} (${s.cards.join(' ')})`);
-  const back = record.returned && showdown ? ` ${record.returned.amount.toLocaleString('en-US')} that nobody called went back to ${record.returned.name}.` : '';
-  const resultText = `${lines.join('; ')}.${shows.length ? ` ${shows.join('; ')}.` : ''}${back}${busted}`;
+  const { result, text: resultText } = payOut(game, hand);
   await saveGame(game, [fromGm(game, 'HAND_RESULT', resultText)], (now) => ({
     styles: styleChanges(now, hand, result),
     relations: relationChanges(now, hand, result),
@@ -957,7 +911,7 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
   // vents, a bot that just busted has its last words. No Pit Boss call: who
   // reacts to a result is deterministic. Budgeted like every other reply.
   const budget = chatBudget(game, await fetchMessages(game.id));
-  const reactors = resultSpeakers([...winnerSet], result.stackDeltas, record.eliminated, game.bots.map((b) => b.name)).slice(0, budget.remaining);
+  const reactors = resultSpeakers(result.winners.map((w) => w.name), result.stackDeltas, wentOut(game), game.bots.map((b) => b.name)).slice(0, budget.remaining);
   if (!reactors.length) return undefined;
   const queue = await enqueueChat(
     game.id,
@@ -970,22 +924,6 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
   );
   game.chatQueue = queue; // keep the in-memory copy fresh — the client mirrors it
   return queue.length;
-}
-
-function actionText(name: string, action: BettingAction, allIn: boolean): string {
-  const end = allIn ? ' and is all in.' : '.';
-  switch (action.type) {
-    case 'fold':
-      return `${name} folds.`;
-    case 'check':
-      return `${name} checks.`;
-    case 'call':
-      return `${name} calls${end}`;
-    case 'bet':
-      return `${name} bets ${action.amount?.toLocaleString()}${end}`;
-    case 'raise':
-      return `${name} raises to ${action.amount?.toLocaleString()}${end}`;
-  }
 }
 
 function chatVisible(messages: GameMessage[]): GameMessage[] {

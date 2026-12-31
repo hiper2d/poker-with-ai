@@ -1,9 +1,9 @@
 // Insults somebody, plays the local game to its end, all in, then presses "Play them again" and says what the second night starts with.
-//   node scripts/rematch-local.mjs http://localhost:3214 [seats] [width height]
+//   node scripts/rematch-local.mjs http://localhost:3214 [seats] [width height] [watch]    (watch: not skipping the rest after going out)
 import { pathToFileURL } from 'node:url';
 
 const { open } = await import(pathToFileURL(`${process.cwd()}/browser.mjs`));
-const [base = 'http://localhost:3214', seats = '2', width = '1280', height = '900'] = process.argv.slice(2);
+const [base = 'http://localhost:3214', seats = '2', width = '1280', height = '900', watch] = process.argv.slice(2);
 const p = await open(`${base}/games/new`, Number(width), Number(height));
 const shot = (name) => p.shot(`shots/rematch-${width}-${name}.png`);
 const buttonAt = (text) => `[...document.querySelectorAll('button')].find((b) => !b.disabled && b.offsetParent && new RegExp(${JSON.stringify(text)}, 'i').test(b.innerText.trim()))`;
@@ -45,7 +45,11 @@ if (phone) await press('talk|close|hide');
 const end = Date.now() + 50_000;
 while (!(await p.eval(`!!${buttonAt('^play them again$')}`))) {
   if (Date.now() > end) await fail('the night did not end in a minute');
-  if (await press('^watch to the end$')) await shot('out');
+  if (await p.eval(`!!${buttonAt('^skip to the end$')}`)) {
+    await shot('out');
+    await press(watch ? '^watch$' : '^skip to the end$');
+    if (!watch) { await p.wait(900); await shot('skipping'); }
+  }
   else if (!(await press('^deal next hand$')) && (await p.eval(`!!${buttonAt('^fold$')}`))) {
     if (await press('^(raise|bet)')) {
       await p.wait(100);
@@ -57,7 +61,7 @@ while (!(await p.eval(`!!${buttonAt('^play them again$')}`))) {
   }
   await p.wait(120);
 }
-await p.wait(1200); // the felt takes its new size
+await p.wait(2500); // the last words are said, and the felt takes its new size
 await shot('over');
 const first = await p.eval('location.pathname');
 await press('^play them again$');

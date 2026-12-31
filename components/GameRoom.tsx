@@ -13,6 +13,7 @@ import {
   humanAction,
   nextHand,
   passTurn,
+  skipToEnd,
   takeOver,
   retryLane,
   selectChatSpeakers,
@@ -24,6 +25,7 @@ import ModelSelect from '@/components/ModelSelect';
 import { Avatar, Button, CapsLabel, ChatBubble, Pill, PlayingCard, SeatPill, TableFelt } from '@/components/ui';
 import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
 import InviteDialog from '@/components/InviteDialog';
+import { canPlayOut } from '@/lib/game/play-out';
 import { watchTable } from '@/lib/watch-table';
 import { turnEnds } from '@/lib/game/clock';
 import { beforeRunOut, isBehind, laterLog } from '@/lib/game/live-view';
@@ -39,7 +41,7 @@ import { isWordsShowing, STYLE_MEANS, styleOf } from '@/lib/game/play-style';
 import { feels, RELATION_MEANS, relationOf } from '@/lib/game/relations';
 import { raiseSizes, withinRange } from '@/lib/game/bet-size';
 import { lastWords, nightOf, type NightLine } from '@/lib/game/night';
-import { cardText, chipsOf, finalPlace, isSettled, lastStand, nameList, ordinal, resultView, runOut, winningHand, type ResultView } from '@/lib/game/result-view';
+import { beforePayout, cardText, chipsOf, finalPlace, isSettled, lastStand, nameList, ordinal, resultView, runOut, winningHand, type ResultView } from '@/lib/game/result-view';
 import { chatBudget, liveBots } from '@/lib/game/chat-router';
 import { getModelPickerOptions, type ModelPickerOption } from '@/lib/model-access';
 import type { Game, GameErrorState, Lane, GameMessage, TokenUsageTotals } from '@/models/game';
@@ -301,7 +303,7 @@ export default function GameRoom({
     // Who called is no secret. Without it the headline still names the bet while the cards come.
     if (boards.length) setMessages((prev) => laterLog(prev, beforeRunOut(prev, log)));
     for (const cards of boards) {
-      setGame({ ...next, hand: { ...next.hand!, board: next.hand!.board.slice(0, cards) } });
+      setGame({ ...beforePayout(next), hand: { ...next.hand!, board: next.hand!.board.slice(0, cards) } });
       await new Promise((r) => setTimeout(r, RUN_OUT_MS[cards] ?? 1500));
     }
     setGame(next);
@@ -375,6 +377,8 @@ export default function GameRoom({
       try {
         while (!chatCancelledRef.current && chatRemainingRef.current > 0) {
           const res = await advanceChat(gameRef.current.id);
+          // Its log may already know how the hand ends whose board is still coming.
+          await showingRef.current;
           chatRemainingRef.current = res.queue.length;
           setChatQueue(res.queue);
           setMessages((prev) => laterLog(prev, res.messages));
@@ -588,8 +592,31 @@ export default function GameRoom({
     }
   }, []);
 
-  // Out, and watching the others to the end: the next hand comes by itself. It stops when the page closes.
   const [autoDeal, setAutoDeal] = useState(false);
+  const onSkip = useCallback(async () => {
+    setActing(true);
+    actingRef.current = true;
+    setError(null);
+    setAutoDeal(false);
+    try {
+      const res = await skipToEnd(gameRef.current.id);
+      setHeardEnough([]);
+      await present(res.game, res.messages);
+      setGameError(res.gameError);
+      setChatQueue(res.game.chatQueue.map((e) => e.actor));
+      if (res.chatQueued) {
+        chatRemainingRef.current = res.chatQueued;
+        setChatTick((t) => t + 1);
+      }
+    } catch (e) {
+      setError(playerMessage(e));
+    } finally {
+      actingRef.current = false;
+      setActing(false);
+    }
+  }, [present]);
+
+  // Out, and watching the others to the end: the next hand comes by itself. It stops when the page closes.
   const autoDue = autoDeal && isOut(game) && game.status === 'HAND_RESULTS';
   useEffect(() => {
     if (!autoDue) return;
@@ -743,6 +770,7 @@ export default function GameRoom({
               acting={acting}
               onAction={onHumanAction}
               onNextHand={onNextHand}
+              onSkip={onSkip}
               autoDeal={autoDeal}
               onAutoDeal={setAutoDeal}
               rail={false}
@@ -767,6 +795,7 @@ export default function GameRoom({
                 acting={acting}
                 onAction={onHumanAction}
                 onNextHand={onNextHand}
+                onSkip={onSkip}
                 autoDeal={autoDeal}
                 onAutoDeal={setAutoDeal}
                 rail
@@ -928,7 +957,7 @@ export default function GameRoom({
 
         {dialogs}
 
-        <HeroBar game={game} messages={messages} paused={paused} myTurn={myTurn} acting={acting} onAction={onHumanAction} onNextHand={onNextHand} autoDeal={autoDeal} onAutoDeal={setAutoDeal} />
+        <HeroBar game={game} messages={messages} paused={paused} myTurn={myTurn} acting={acting} onAction={onHumanAction} onNextHand={onNextHand} onSkip={onSkip} autoDeal={autoDeal} onAutoDeal={setAutoDeal} />
       </div>
 
       <Rail
@@ -1510,17 +1539,18 @@ function HandOutcome({ result, size, compact = false }: { result: ResultView; si
 
 interface EndProps {
   acting: boolean;
+  /** Play the rest out at once, without the models. */
+  onSkip: () => void;
   /** The next hands come by themselves. */
   autoDeal: boolean;
-  onNextHand: () => void;
   onAutoDeal: (on: boolean) => void;
 }
 
 /**
- * The player's own end: won, or sent home. After going out they can leave or watch the others, one
- * hand at a time or to the end. It is their choice, because every hand costs model calls.
+ * The player's own end: won, or sent home. After going out they can skip to the end, watch the others play it
+ * out, or leave. It is their choice, because every hand they watch costs model calls.
  */
-function EndPanel({ game, messages, acting, autoDeal, onNextHand, onAutoDeal, className, narrow = false }: { game: Game; messages: GameMessage[]; className: string; /** The rail of a phone on its side: only the buttons fit. */ narrow?: boolean } & EndProps) {
+function EndPanel({ game, messages, acting, autoDeal, onSkip, onAutoDeal, className, narrow = false }: { game: Game; messages: GameMessage[]; className: string; /** The rail of a phone on its side: only the buttons fit. */ narrow?: boolean } & EndProps) {
   const place = finalPlace(game, game.humanPlayerName);
   const how = lastStand(game, game.humanPlayerName);
   const champion = game.status === 'GAME_OVER' ? game.seats.find((s) => s.status === 'active') : undefined;
@@ -1528,6 +1558,7 @@ function EndPanel({ game, messages, acting, autoDeal, onNextHand, onAutoDeal, cl
   const router = useRouter();
   const [opening, setOpening] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const canSkip = runsTable(game) && canPlayOut(game);
   const canRepeat = !!champion && !!game.createdBy && game.bots.length > 0;
   const again = async () => {
     setOpening(true);
@@ -1563,24 +1594,26 @@ function EndPanel({ game, messages, acting, autoDeal, onNextHand, onAutoDeal, cl
               {opening ? 'Opening the table...' : 'Play them again'}
             </Button>
           )}
-          {runsTable(game) && game.status === 'HAND_RESULTS' && !autoDeal && (
-            <Button variant="moss" size="lg" onClick={onNextHand} disabled={acting}>
-              {acting ? 'Dealing...' : 'Watch the next hand'}
+          {canSkip && (
+            <Button variant="gold" size="lg" onClick={onSkip} disabled={acting}>
+              {acting && !autoDeal ? 'Playing it out...' : 'Skip to the end'}
             </Button>
           )}
           {runsTable(game) && game.status !== 'GAME_OVER' && (
             <Button variant="dark" size="lg" onClick={() => onAutoDeal(!autoDeal)}>
-              {autoDeal ? 'Stop after this hand' : 'Watch to the end'}
+              {autoDeal ? 'Stop after this hand' : 'Watch'}
             </Button>
           )}
           <Link
             href="/games/new"
-            className={`${canRepeat ? 'r-sm border border-line text-parchment transition hover:border-gold' : 'btn-gold'} inline-flex min-h-[46px] items-center px-5 text-[13px]`}
+            className={`${canRepeat || canSkip ? 'r-sm border border-line text-parchment transition hover:border-gold' : 'btn-gold'} inline-flex min-h-[46px] items-center px-5 text-[13px]`}
           >
             New table
           </Link>
         </div>
-        {canRepeat && !narrow && <div className="mt-2 text-[12px] text-sage">They remember tonight.</div>}
+        {!narrow && (canRepeat || canSkip) && (
+          <div className="mt-2 text-[12px] text-sage">{canRepeat ? 'They remember tonight.' : 'Skipping plays the other hands out at once, without the talk.'}</div>
+        )}
       </div>
       {story.length > 0 && <NightStory lines={story} className="hidden border-l border-line pl-8 lg:grid [&>div:nth-child(n+5)]:hidden" />}
     </div>
@@ -1702,7 +1735,7 @@ function MobileTable({
   paused: boolean;
 }) {
   const areaRef = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState({ tw: 320, th: 198, mt: 10, below: 0 });
+  const [box, setBox] = useState({ tw: 320, th: 198, mt: 10, below: 0, beside: 0 });
   useEffect(() => {
     const el = areaRef.current;
     if (!el) return;
@@ -1714,7 +1747,7 @@ function MobileTable({
       const tw = Math.round(Math.max(200, Math.min(w, hFit * 1.62)));
       const th = Math.round(tw / 1.62);
       const mt = Math.round(th * 0.06);
-      setBox({ tw, th, mt, below: (h - th - mt) / 2 });
+      setBox({ tw, th, mt, below: (h - th - mt) / 2, beside: Math.min(56, (w - tw) / 2) });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -1750,6 +1783,11 @@ function MobileTable({
     isSettled(game) && lastRecord?.handNumber === game.handNumber
       ? new Map((lastRecord.showdown ?? []).map((s) => [s.name, { ...s, won: lastRecord.winners.some((w) => w.name === s.name) }]))
       : openHands(game);
+  // A low area makes the felt narrower than the screen. The side seats move out into that room, away from the board.
+  const outward = (i: number) => {
+    const [x, , a] = slotFor(i);
+    return x < 10 && a === 'l' ? -box.beside : x > 90 && a === 'r' ? box.beside : 0;
+  };
   // Shown hands hang under their seat: the middle of a phone's felt is full. The player's own cards are
   // at the bottom of the screen already, so only their worth is said. When the night is over the panel
   // there has no cards any more: then they lie under the seat, too, if the felt leaves the room.
@@ -1810,7 +1848,7 @@ function MobileTable({
                       <div
                         key={`show-${seat.name}`}
                         className="absolute z-[21]"
-                        style={{ left: `${pos.left}%`, top: `${pos.top}%`, transform: `translate(-50%,-50%) scale(${k})` }}
+                        style={{ left: `calc(${pos.left}% + ${outward(i)}px)`, top: `${pos.top}%`, transform: `translate(-50%,-50%) scale(${k})` }}
                       >
                         <ShownHand {...shown} cards={seat.isHuman && !ownCards ? [] : shown.cards} />
                       </div>
@@ -1846,7 +1884,7 @@ function MobileTable({
                       key={seat.seatIndex}
                       className="absolute z-20"
                       style={{
-                        left: `${x}%`,
+                        left: `calc(${x}% + ${outward(i)}px)`,
                         top: `${y}%`,
                         transform: `translate(${tx}, -50%) scale(${k})`,
                         transformOrigin: origin,
@@ -2108,6 +2146,7 @@ function ActionPanel({
   acting,
   onAction,
   onNextHand,
+  onSkip,
   autoDeal,
   onAutoDeal,
   rail,
@@ -2118,6 +2157,7 @@ function ActionPanel({
   myTurn: boolean;
   acting: boolean;
   autoDeal: boolean;
+  onSkip: () => void;
   onAutoDeal: (on: boolean) => void;
   onAction: (type: ActionType, amount?: number) => void;
   onNextHand: () => void;
@@ -2139,7 +2179,7 @@ function ActionPanel({
     ? 'flex w-[168px] flex-none flex-col justify-center gap-3 overflow-y-auto border-l border-line py-2 pl-3.5 pr-3'
     : 'flex flex-none flex-col gap-2.5 border-t border-line px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2';
 
-  if (isOut(game)) return <EndPanel game={game} messages={messages} acting={acting} autoDeal={autoDeal} onNextHand={onNextHand} onAutoDeal={onAutoDeal} className={shell} narrow={rail} />;
+  if (isOut(game)) return <EndPanel game={game} messages={messages} acting={acting} autoDeal={autoDeal} onSkip={onSkip} onAutoDeal={onAutoDeal} className={shell} narrow={rail} />;
   if (justSat(game)) return <JustSat game={game} acting={acting} onNextHand={onNextHand} className={shell} />;
   if (!hand || !me) return <div className={rail ? 'w-[168px] flex-none border-l border-line' : 'h-3 flex-none'} />;
   const behind = chipsOf(game, me.name);
@@ -2500,6 +2540,7 @@ function HeroBar({
   acting,
   onAction,
   onNextHand,
+  onSkip,
   autoDeal,
   onAutoDeal,
 }: {
@@ -2510,6 +2551,7 @@ function HeroBar({
   myTurn: boolean;
   acting: boolean;
   autoDeal: boolean;
+  onSkip: () => void;
   onAutoDeal: (on: boolean) => void;
   onAction: (type: ActionType, amount?: number) => void;
   onNextHand: () => void;
@@ -2528,7 +2570,7 @@ function HeroBar({
   }, [hand?.street, hand?.currentBet, myTurn]);
 
   if (isOut(game)) {
-    return <EndPanel game={game} messages={messages} acting={acting} autoDeal={autoDeal} onNextHand={onNextHand} onAutoDeal={onAutoDeal} className="mx-6 mb-3 mt-3 flex-none r-md shadow-theme border border-line bg-panel px-4 py-3" />;
+    return <EndPanel game={game} messages={messages} acting={acting} autoDeal={autoDeal} onSkip={onSkip} onAutoDeal={onAutoDeal} className="mx-6 mb-3 mt-3 flex-none r-md shadow-theme border border-line bg-panel px-4 py-3" />;
   }
   if (justSat(game)) return <JustSat game={game} acting={acting} onNextHand={onNextHand} className="flex flex-none items-center gap-4 px-3 pb-2.5 sm:px-6 sm:pb-5" />;
   if (!hand || !me) return <div className="h-5 flex-none" />;

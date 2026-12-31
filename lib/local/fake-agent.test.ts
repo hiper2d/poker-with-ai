@@ -4,7 +4,7 @@ import { buildMoveTail } from '@/lib/ai/prompts/bot-prompts';
 import { applyAction, legalActions, settleHand, startHand } from '@/lib/engine/betting';
 import { gameWith } from '@/lib/game/test-fixtures';
 import type { Seat } from '@/models/game';
-import { fakeDecision, handAppeal } from './fake-agent';
+import { fakeDecision } from './fake-agent';
 
 describe('fakeDecision', () => {
   it('answers the real betting turn with a legal action, hand after hand', () => {
@@ -25,9 +25,5 @@ describe('fakeDecision', () => {
       expect(total).toBe(0);
     }
     expect([...used].sort()).toEqual(expect.arrayContaining(['call', 'check', 'fold', 'raise']));
-  });
-
-  it('likes aces more than seven-deuce', () => {
-    expect(handAppeal(['As', 'Ah'], [])).toBeGreaterThan(handAppeal(['7s', '2h'], []));
   });
 });

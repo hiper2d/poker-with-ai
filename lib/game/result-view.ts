@@ -29,6 +29,13 @@ export function runOut(before: number, hand: Pick<HandState, 'board' | 'complete
 /** The last hand is paid out and lies on the table: between two hands, and when the game is over. */
 export const isSettled = (game: Pick<Game, 'status'>): boolean => game.status === 'HAND_RESULTS' || game.status === 'GAME_OVER';
 
+/** A settled hand as it looked before the payout, to show while its board still runs out: nobody has won, nobody is out yet. */
+export function beforePayout(game: Game): Game {
+  if (!isSettled(game) || !game.hand) return game;
+  const played = new Set(game.hand.players.map((p) => p.name));
+  return { ...game, status: 'BETTING', seats: game.seats.map((s) => (played.has(s.name) ? { ...s, status: 'active' as const, eliminatedInHand: undefined } : s)) };
+}
+
 /** What a player has left in front of them. During a hand the seat still holds the chips from before it. */
 export function chipsOf(game: Game, name: string): number {
   const player = isSettled(game) ? undefined : game.hand?.players.find((p) => p.name === name);
