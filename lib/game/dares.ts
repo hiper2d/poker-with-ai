@@ -20,7 +20,7 @@ export interface Dare {
   state: 'open' | 'done' | 'missed';
 }
 
-type Played = Pick<Game, 'id' | 'status' | 'seats' | 'bots' | 'handHistory' | 'humanPlayerName'>;
+type Played = Pick<Game, 'id' | 'status' | 'seats' | 'bots' | 'handHistory' | 'humanPlayerName' | 'rival'>;
 type Rule = Omit<Dare, 'state'> & { done: boolean; missed?: boolean };
 
 const STEAL = 1_500;
@@ -55,7 +55,9 @@ export function daresOf(game: Played, messages: GameMessage[]): Dare[] {
       .filter((n) => n !== not || game.bots.length === 1)
       .sort((a, b) => hash(`${game.id}|${salt}|${a}`) - hash(`${game.id}|${salt}|${b}`))[0];
   const pick = (salt: string, rules: Rule[]): Rule => rules[hash(`${game.id}|${salt}`) % rules.length];
-  const target = pickBot('rival');
+  // Whoever sent the player home last time, if they are here.
+  const owed = game.bots.find((b) => b.name === game.rival)?.name;
+  const target = owed ?? pickBot('rival');
   if (!target) return [];
   const listener = pickBot('talk', target)!;
   const gone = (name: string) => seat(name)?.status === 'eliminated';
@@ -83,7 +85,7 @@ export function daresOf(game: Played, messages: GameMessage[]): Dare[] {
   ]);
   const by = gone(target) ? sentHomeBy(game, target) : null;
   const rival: Rule = {
-    id: 'rival', text: `Send ${target} home yourself`, did: `sent ${target} home`,
+    id: 'rival', text: owed ? `Send ${target} home, as they did to you` : `Send ${target} home yourself`, did: owed ? `paid ${target} back and sent them home` : `sent ${target} home`,
     hint: 'Win the hand that takes their last chips, before somebody else does.',
     done: by === you, missed: !!by && by !== you,
   };

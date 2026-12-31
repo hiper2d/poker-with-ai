@@ -44,6 +44,7 @@ export function viewGame(game: Game, email: string): Game {
     paidBy: undefined,
     bill: billFor(game, email),
     invite: host ? game.invite : undefined,
+    rival: host ? game.rival : undefined,
     createdBy: host ? email : '',
     humanPlayerName: mine?.name ?? '',
     seats: game.seats.map(({ player: _player, ...seat }) => ({

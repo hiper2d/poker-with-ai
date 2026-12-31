@@ -68,7 +68,11 @@ await press('^play them again$');
 if (!(await until(`location.pathname.startsWith('/games/') && location.pathname !== ${JSON.stringify(first)}`))) await fail('no second table');
 await p.wait(1200);
 await shot('second');
+await press('^dares \\d');
+await p.wait(300);
+console.log(await p.eval(`document.querySelector('[role=dialog]')?.innerText`)); // whoever sent you home is in it
+await press('^close$');
 console.log({ first, second: await p.eval('location.pathname') });
-console.log((await p.eval('document.body.innerText')).slice(0, 900));
+console.log((await p.eval('document.body.innerText')).slice(0, 400));
 console.log(p.logs.filter((l) => /error/i.test(l)).slice(0, 5).join('\n'));
 await p.close();

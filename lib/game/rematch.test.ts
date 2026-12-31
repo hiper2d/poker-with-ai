@@ -45,6 +45,16 @@ describe('rematch', () => {
     expect([next.night, rematchOf(finished({ night: 2 }), 'u').night]).toEqual([2, 3]);
   });
 
+  it('remembers which character sent the player home', () => {
+    expect(rematchOf(finished(), 'u').rival).toBeUndefined();
+    const lost = finished();
+    lost.seats = lost.seats.map((s) => (s.name === 'Paul' ? { ...s, status: 'eliminated', eliminatedInHand: 9 } : s.name === 'Vex' ? { ...s, status: 'active' } : s));
+    for (const [by, rival] of [['Vex', 'Vex'], ['Rita', undefined]]) {
+      lost.handHistory = [{ ...lost.handHistory[2], winners: [{ name: by!, amountWon: 9 }] }];
+      expect(rematchOf(lost, 'u').rival).toBe(rival);
+    }
+  });
+
   it('keeps what they feel, and being sent home costs one step', () => {
     const { relations } = rematchOf(finished(), 'u');
     expect(relations).toEqual({

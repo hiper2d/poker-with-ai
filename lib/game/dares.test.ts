@@ -66,6 +66,16 @@ describe('daresOf', () => {
     expect(state({ ...base, seats, handHistory: [win(3, 'Somebody')] }, 'rival')).toBe('missed');
   });
 
+  it('is after whoever sent the player home the night before', () => {
+    for (let n = 0; n < 20; n++) {
+      const [talk, rival] = daresOf(gameWith({ id: `dune-${n}`, rival: 'Mara' }), []);
+      expect(rival.text).toBe('Send Mara home, as they did to you');
+      expect(talk.text).not.toContain('Mara');
+    }
+    // A friend took Mara's place, or an old night's name.
+    expect(daresOf(gameWith({ rival: 'Zed' }), [])[1].text).toMatch(/^Send (Vex|Mara) home yourself$/);
+  });
+
   it('counts hands in a row, pots without a call, and showdowns with nothing', () => {
     const streak = tableWith('streak');
     expect(state({ ...streak, handHistory: [win(1, 'Paul'), win(2, 'Paul'), win(3, 'Vex'), win(4, 'Paul')] }, 'streak')).toBe('open');

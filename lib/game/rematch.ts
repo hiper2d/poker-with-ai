@@ -20,6 +20,8 @@ export interface Rematch {
   playStyles: Record<string, PlayStyleState>;
   relations: Record<string, Record<string, RelationState>>;
   night: number;
+  /** The character who sent this player home, if one did. The new night dares them to return it. */
+  rival?: string;
   /** The first line of the new talk. */
   story: string;
   /** Portraits move with their people: the old seat of every new one. */
@@ -80,6 +82,7 @@ export function rematchOf(game: Game, email: string): Rematch {
     }),
   );
   const night = (game.night ?? 1) + 1;
+  const by = sentHomeBy(game, game.humanPlayerName);
   return {
     seats: old.map((s, seatIndex) => ({
       seatIndex, name: s.name, isHuman: s.isHuman, ...(s.isHuman ? { player: email } : {}), stack: GAME_CONFIG.startingStack, status: 'active',
@@ -88,6 +91,7 @@ export function rematchOf(game: Game, email: string): Rematch {
     playStyles,
     relations,
     night,
+    ...(by && game.bots.some((b) => b.name === by) ? { rival: by } : {}),
     story: `Night ${night}. ${winner} won last time${names.includes(winner) ? '' : " and isn't here tonight"}. The same table, ${missing ? 'not everybody is back' : 'the same faces'}, new chips.`,
     oldSeats: old.map((s) => s.seatIndex),
   };

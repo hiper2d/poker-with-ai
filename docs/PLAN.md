@@ -95,6 +95,7 @@ asked you to deal with the characters.
 - [x] Three dares for each night and player (`lib/game/dares.ts`): move somebody with words, send one rival home yourself, and one for the cards.
       They follow from the table's id, and the log says whether they are done: nothing is stored, no model is asked.
 - [x] A pill with the count, gold until somebody has looked, a dialog with what it takes, a message when one is done, a line at the end of the night
+- [x] In a rematch the rival is whoever sent the host home the night before (`rival` in the game document, set by `lib/game/rematch.ts`)
 - [ ] Are they too hard or too easy? Only real models can tell for the two about play styles. The numbers are at the top of the file.
 - `node scripts/dares-local.mjs http://localhost:3214 390 844` shows them and plays until one is done.
 

@@ -205,6 +205,8 @@ export interface Game {
   scene: string; // why these characters sat down at this table
   /** The same characters' second night is 2. Missing in the first (lib/game/rematch.ts). */
   night?: number;
+  /** In a rematch: the character who sent the host home the night before (lib/game/dares.ts). */
+  rival?: string;
   status: GameState;
   createdBy: string; // the host's email; empty in a guest's view
   createdWithTier: string;
