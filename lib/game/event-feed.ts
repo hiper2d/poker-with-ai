@@ -86,3 +86,21 @@ export function eventFeed(game: Pick<Game, 'handHistory' | 'humanPlayerName'>, m
   flush();
   return items;
 }
+
+/**
+ * The one line over the table. The log's own line says everything, and was cut off just where the news was. The hand's
+ * number and the shown hands stand on the table anyway, and a press on the line opens the whole text.
+ */
+export function headline(game: Pick<Game, 'handHistory' | 'humanPlayerName'>, m: GameMessage): string {
+  const text = String(m.msg);
+  if (m.messageType === 'GAME_ACTION' && m.authorName === 'GM') {
+    const blinds = text.match(/^Hand #\d+: ([^.]*\.)/)?.[1];
+    return blinds ? blinds[0].toUpperCase() + blinds.slice(1) : text;
+  }
+  const record = m.messageType === 'HAND_RESULT' ? game.handHistory.find((h) => h.handNumber === m.handNumber) : undefined;
+  const result = record && recordView(record, game.humanPlayerName);
+  if (!record || !result) return withSuits(text);
+  const how = !result.line ? '.' : record.showdown && record.winners.length === 1 ? ` with ${result.line}.` : `. ${result.line}.`;
+  const { out } = result;
+  return `${result.title}${how}${out.length ? ` ${andList(out)} ${out.length > 1 || out[0] === 'You' ? 'are' : 'is'} out.` : ''}`;
+}

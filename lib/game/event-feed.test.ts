@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventFeed, isBigMoment, withSuits } from './event-feed';
+import { eventFeed, headline, isBigMoment, withSuits } from './event-feed';
 import { gameWith, msg } from './test-fixtures';
 
 const game = gameWith({
@@ -63,5 +63,28 @@ describe('eventFeed', () => {
 
   it('leaves ordinary words in brackets alone', () => {
     expect(withSuits('Vex (As usual) shows (As Kd)')).toBe('Vex (As usual) shows (A♠ K♦)');
+  });
+});
+
+describe('headline', () => {
+  const result = (over: object, text = 'the long line') => {
+    const record = { handNumber: 2, winners: [{ name: 'Vex', amountWon: 21_500 }], potSize: 0, board: [], keyActions: '', eliminated: [], ...over };
+    return headline(gameWith({ handHistory: [record] }), msg(9, 'HAND_RESULT', text, 'GM', 2));
+  };
+  const showdown = [{ name: 'Vex', cards: ['Jd', 'Ks'], hand: "Two Pair, J's & 3's" }];
+
+  it('has the news of a result, without what lies on the table', () => {
+    expect(result({ showdown, winners: [{ name: 'Vex', amountWon: 21_500, hand: "Two Pair, J's & 3's" }], eliminated: ['Paul'] }))
+      .toBe("Vex wins 21,500 with Two Pair, J's & 3's. You are out.");
+    expect(result({ winners: [{ name: 'Paul', amountWon: 100 }] })).toBe('You win 100. Nobody called.');
+    expect(result({ showdown, winners: [{ name: 'Vex', amountWon: 50 }, { name: 'Paul', amountWon: 50 }] })).toBe('Vex 50 · You 50. The pot is shared.');
+  });
+
+  it('starts a hand with the blinds, and leaves every other line alone', () => {
+    expect(headline(game, msg(1, 'GAME_ACTION', 'Hand #7: blinds 50/100. The small blind has left the table, so nobody posts it.', 'GM'))).toBe('Blinds 50/100.');
+    expect(headline(game, msg(1, 'GAME_ACTION', 'Hand #9: the blinds go up to 100/200.', 'GM'))).toBe('The blinds go up to 100/200.');
+    expect(headline(game, act(2, 'Vex', 'raises to 900 and is all in.'))).toBe('Vex raises to 900 and is all in.');
+    // A result whose hand is no longer known.
+    expect(headline(game, msg(3, 'HAND_RESULT', 'Vex wins 90 with Pair (Ts 9h).', 'GM', 77))).toBe('Vex wins 90 with Pair (10♠ 9♥).');
   });
 });

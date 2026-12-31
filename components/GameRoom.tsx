@@ -34,7 +34,7 @@ import { findModelConfig } from '@/config/models';
 import { imagesInFlight, portraitOf, sceneUrlOf } from '@/lib/images/view';
 import { handSoFar, legalActions } from '@/lib/engine';
 import type { ActionType, Card, HandState } from '@/lib/engine/types';
-import { eventFeed, isBigMoment, withSuits, type FeedItem } from '@/lib/game/event-feed';
+import { eventFeed, isBigMoment, headline, withSuits, type FeedItem } from '@/lib/game/event-feed';
 import { isWordsShowing, STYLE_MEANS, styleOf } from '@/lib/game/play-style';
 import { feels, RELATION_MEANS, relationOf } from '@/lib/game/relations';
 import { raiseSizes, withinRange } from '@/lib/game/bet-size';
@@ -874,7 +874,7 @@ export default function GameRoom({
           </Pill>
         </div>
 
-        {/* last event banner — truncates when long; click for the full text */}
+        {/* last event banner: a short headline; click for the full text */}
         {lastEvent && typeof lastEvent.msg === 'string' && (
           <div className="flex-none px-3 pt-2 sm:px-6 sm:pt-3">
             <button
@@ -886,7 +886,7 @@ export default function GameRoom({
               <span className="h-2 w-2 flex-none rounded-full bg-gold shadow-[0_0_12px_2px_color-mix(in_srgb,var(--t-acc)_50%,transparent)]" />
               <div className="flex min-w-0 flex-col">
                 <div className="text-[10px] uppercase tracking-[0.2em] text-sage">Last event</div>
-                <div className={`truncate font-serif text-lg leading-tight text-cream sm:text-xl ${isBigMoment(lastEvent) || isWordsShowing(lastEvent) ? '!text-gold-pale' : ''}`}>{withSuits(lastEvent.msg)}</div>
+                <div className={`truncate font-serif text-lg leading-tight text-cream sm:text-xl ${isBigMoment(lastEvent) || isWordsShowing(lastEvent) ? '!text-gold-pale' : ''}`}>{headline(game, lastEvent)}</div>
               </div>
               <div className="flex-1" />
               <div className="flex-none text-[11px] tracking-[0.1em] text-sage">
@@ -1955,9 +1955,9 @@ function MobileTopBar({
         <button
           key={lastEvent.id}
           onClick={onEvent}
-          className={`row-in min-w-0 flex-1 text-left font-serif leading-tight ${isWordsShowing(lastEvent) || lastEvent.messageType === 'GAME_STORY' ? 'line-clamp-2 text-[15px] text-gold-pale' : `truncate text-[17px] ${isBigMoment(lastEvent) ? 'text-gold-pale' : 'text-cream'}`}`}
+          className={`row-in min-w-0 flex-1 text-left font-serif leading-tight ${headline(game, lastEvent).length > 22 ? 'line-clamp-2 text-[15px]' : 'truncate text-[17px]'} ${isWordsShowing(lastEvent) || lastEvent.messageType === 'GAME_STORY' || isBigMoment(lastEvent) ? 'text-gold-pale' : 'text-cream'}`}
         >
-          {withSuits(lastEvent.msg)}
+          {headline(game, lastEvent)}
         </button>
       ) : (
         <div className="flex-1" />
