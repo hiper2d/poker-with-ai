@@ -204,7 +204,7 @@ class MemoryDoc {
 }
 
 class MemoryQuery {
-  constructor(private db: MemoryDb, private path: string, private filters: [string, unknown, boolean?][] = [], private most = Infinity) {}
+  constructor(private db: MemoryDb, private path: string, private filters: [string, unknown, boolean?][] = [], private most = Infinity, private from = '') {}
   doc(id: string = crypto.randomUUID()): MemoryDoc {
     return new MemoryDoc(this.db, `${this.path}/${id}`);
   }
@@ -214,12 +214,12 @@ class MemoryQuery {
     return ref;
   }
   where(field: string, op: string, value: unknown): MemoryQuery {
-    if (op === 'array-contains') return new MemoryQuery(this.db, this.path, [...this.filters, [field, value, true]], this.most);
+    if (op === 'array-contains') return new MemoryQuery(this.db, this.path, [...this.filters, [field, value, true]], this.most, this.from);
     if (op !== '==') throw new Error(`The local database has no "${op}" query yet`);
-    return new MemoryQuery(this.db, this.path, [...this.filters, [field, value]], this.most);
+    return new MemoryQuery(this.db, this.path, [...this.filters, [field, value]], this.most, this.from);
   }
   limit(most: number): MemoryQuery {
-    return new MemoryQuery(this.db, this.path, this.filters, most);
+    return new MemoryQuery(this.db, this.path, this.filters, most, this.from);
   }
   /** Changes when the result would. */
   fingerprint(): string {
@@ -228,11 +228,16 @@ class MemoryQuery {
   private found(): string[] {
     return this.db
       .list(this.path)
+      .filter((path) => path.slice(this.path.length + 1) >= this.from)
       .filter((path) => this.filters.every(([field, value, inside]) => {
         const stored = this.db.read(path)?.[field];
         return inside ? Array.isArray(stored) && stored.includes(value) : stored === value;
       }))
       .slice(0, this.most);
+  }
+  /** With orderBy('__name__'): from this id on. */
+  startAt(id: string): MemoryQuery {
+    return new MemoryQuery(this.db, this.path, this.filters, this.most, id);
   }
   orderBy(field: string): MemoryQuery {
     if (field !== '__name__') throw new Error('The local database orders by document id only');

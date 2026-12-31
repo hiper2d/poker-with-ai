@@ -1,4 +1,5 @@
 /** Table + tournament rules. Pure data — no logic. */
+import { CAN_LISTEN } from '@/config/firebase-client';
 import { isLocalPlay } from '@/lib/local/mode';
 
 export const GAME_CONFIG = {
@@ -48,7 +49,7 @@ export const GAME_CONFIG = {
 } as const;
 
 /**
- * Inviting friends to a table (docs/plan-multiplayer.md). Closed until a guest's page follows the game
- * by itself in production, too. Open in local play, where it is being built.
+ * Inviting friends to a table (docs/plan-multiplayer.md). Open where a guest's page can follow
+ * the game by itself: with the public Firebase config, and in local play. Without the config nobody can invite.
  */
-export const INVITES_OPEN = isLocalPlay();
+export const INVITES_OPEN = isLocalPlay() || CAN_LISTEN;

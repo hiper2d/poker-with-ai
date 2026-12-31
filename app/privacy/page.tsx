@@ -97,7 +97,7 @@ export default function PrivacyPage() {
         <ul>
           <li><b>AI providers</b> (OpenAI, Anthropic, Google and the others on the Models page) get the talk and the state of the table, to play the characters and draw them.</li>
           <li><b>typesafe.ai and OpenAI</b> check what you type and judge what it does to the characters.</li>
-          <li><b>Google Cloud</b> holds the database and <b>Vercel</b> runs the site.</li>
+          <li><b>Google Cloud</b> holds the database and <b>Vercel</b> runs the site. At a table with friends your browser also talks to the database itself, so Google sees your IP address.</li>
           <li>
             <b>BetterStack</b> keeps the technical logs, to find out what went wrong. They contain your email address, what you
             did, and what was sent to the characters and came back, so also what you typed.

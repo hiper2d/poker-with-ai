@@ -4,6 +4,8 @@ import { Logger, logger } from '@/lib/logging/logger';
 import { withAway } from '@/lib/game/clock';
 import { mayDrive } from '@/lib/game/driver';
 import { belongsTo, isHost, seatOf, viewGame } from '@/lib/game/players';
+import { isShared } from '@/lib/game/bill';
+import { publishViews } from '@/lib/live/views';
 import { ERROR_FIELD } from '@/lib/game/retry';
 import type { Game, GameErrorState, Lane, GameState } from '@/models/game';
 import { coerceTier } from '@/models/user';
@@ -148,6 +150,9 @@ export function gameAction<TArgs extends unknown[], TResult>(
         });
       }
       throw error;
+    } finally {
+      // The others see what happened. A table becomes shared only in joinTable, which does this itself.
+      if (isShared(game)) publishViews(gameId);
     }
   };
 }

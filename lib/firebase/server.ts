@@ -4,8 +4,8 @@ import { localDb } from '@/lib/local/memory-db';
 import { isLocalPlay } from '@/lib/local/mode';
 
 /**
- * Firebase Admin SDK — server-side only. Firestore is never read from the browser;
- * all access goes through server actions.
+ * Firebase Admin SDK — server-side only. A browser reads nothing from Firestore but its own view of a
+ * shared table (`poker_views`, lib/watch-table.ts); everything else goes through server actions.
  */
 function initAdmin() {
   if (getApps().length > 0) return getApps()[0];
@@ -56,6 +56,8 @@ export const COLLECTIONS = {
   images: 'poker_images',
   /** Subcollection of a game: each bot's closed turns, hole cards included. Never sent to a client. */
   turns: 'poker_turns',
+  /** What each person at a shared table may see: the only documents a browser reads itself (lib/live/views.ts). */
+  views: 'poker_views',
   config: 'config',
 } as const;
 

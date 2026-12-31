@@ -25,9 +25,22 @@ a payout has waited 30 seconds, or the next deal 60, the host is gone and a gues
 the table until the host's page makes a step again. Meanwhile the host is off the bill and that guest is on it. A person who doesn't act for 60 seconds while others wait is checked or folded, and sits out
 until they come back.
 
-**Live changes.** As in Werewolf: at the end of every action the server writes each player's cut view to `poker_views/{gameId}__{uid}`,
-and the browser listens to its own document only, with a Firebase custom token. Local development has no Firebase, so the listener sits
-behind one function (`watchTable`) that asks the server every second there.
+**Live changes.** As in Werewolf: after every action at a shared table the server writes each player's cut view to `poker_views/{gameId}__{uid}`
+(`lib/live/views.ts`), and the browser listens to its own document only, with a Firebase custom token (`livePass`). One transaction reads the
+game and writes the views, so an older table never replaces a newer one, and a view that didn't change isn't written. A view carries the newest 30
+messages; a page that misses some in between fetches the log once. `watchTable` never puts an older table over the page's own step (`isBehind`).
+Local play has no Firebase and asks the server for the same document every second, so everything but the SDK is played there. The same asking,
+every 4 seconds, stands in when Firebase refuses.
+
+The uid is `poker_` and a hash of the email, apart from Werewolf's, so a pass from here opens nothing there. The rule, beside Werewolf's own:
+
+    match /poker_views/{viewId} {
+      allow get: if request.auth != null
+                 && viewId.split('__')[1] == request.auth.uid
+                 && (resource == null || resource.data.uid == request.auth.uid);
+    }
+
+`resource == null` is needed: the host listens before the first friend sits down, when there is no view yet.
 
 **The bill** (`lib/game/bill.ts`, pure). What the table does is divided equally: bots, Pit Boss, the judge of table talk. On the bill are the
 host (unless a guest's page stands in for them) and every guest who is in the game and not away. Who is out watches for free, as in Werewolf. Each pays on their own
@@ -46,7 +59,7 @@ A guest on free play needs the device check, like somebody who opens a free tabl
 1. [x] Who sits where, and one view per player (`lib/game/players.ts`), used by every action. Nothing changes for one person.
 2. [x] Invite link, the join page, taking a bot's place
 3. [x] `watchTable` (`lib/watch-table.ts`) with the local stand-in, and a second local player: cookie `local-player=Rita`
-   [ ] The real one: views written after each action, the token, the listener
+   [x] The real one: views written after each action, the token, the listener. Never tried against a real Firebase
 4. [x] The host's page drives, guests only act and talk
    [x] The clock for a person who doesn't act: 60 seconds, then 8 until they act again (`lib/game/clock.ts`)
    [x] A guest takes over when the host is gone (`node scripts/join-local.mjs <url> 1280 900 gone`)
@@ -56,10 +69,11 @@ A guest on free play needs the device check, like somebody who opens a free tabl
 7. [ ] Two strangers at one table, on a computer and a phone. First round 2026-12-30 (Tom hosts, Rita on a phone). Fixed: an all-in result
    shown before the board had run out, "Raise" opening at the amount of an earlier hand, a raise offered when nobody could call it, the
    host's short clock after coming back, a seat that opened nothing, costs that didn't add up. Open: Rita's first chat line never appeared
-   (not reproduced, perhaps the test tool), and nobody but me has looked at the pictures. A guest who has just sat down sees no "The host
+   (most likely the test tool: the send button had no name to press, it has one now. `scripts/live-local.mjs` watches a line arrive), and nobody but me has looked at the pictures. A guest who has just sat down sees no "The host
    deals next" until their first hand. Second round after the real listener
 
-## Needed from Alex or Simona, before step 3 can go live
+## Needed from Alex or Simona, before it can go live
 
-- The public Firebase config of the shared project for poker's pages (`NEXT_PUBLIC_FIREBASE_*`, as Werewolf has it)
-- A rule for `poker_views`: a signed-in user may read documents whose `uid` field is theirs. Nobody may write.
+- The public Firebase config of the shared project for poker's pages (`NEXT_PUBLIC_FIREBASE_*`, four values, `.env.example`). **Setting them opens invites**, so
+  the rule and the TTL policy come first
+- The rule for `poker_views` above, and a TTL policy on its `expireAt`

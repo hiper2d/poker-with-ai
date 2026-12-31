@@ -13,13 +13,13 @@ What gets built, in which order. The design and Alex's reasons are in `docs/rede
 | 4 | Play styles and relations, faces on the seats | high (Alex) | built, needs a try with real models |
 | 5 | The game itself: whole tournaments, the engine's open points | high (Alex) | built, the length waits for real models |
 | 6 | Duplicate accounts | high (Alex) | built, needs setup and a try with real accounts |
-| 7 | Several people at one table | high (Alex) | **being built**, steps 1 to 6 of 7 work in local play (3 without the real listener), closed in production |
+| 7 | Several people at one table | high (Alex) | **being built**, steps 1 to 6 of 7 are built, closed in production until the Firebase config is set |
 
 ## Now: several people at one table
 
 The design and the seven steps are in `docs/plan-multiplayer.md`. Nobody can invite in production yet: `INVITES_OPEN` in
-`config/game.ts` opens only in local play, until the browser can listen to Firestore.
-`node scripts/join-local.mjs` plays two people at one local table.
+`config/game.ts` opens with the public Firebase config (and in local play).
+`node scripts/join-local.mjs` plays two people at one local table, `node scripts/live-local.mjs` then checks that words and a deleted table arrive.
 
 ## Built: play styles and relations
 
@@ -112,8 +112,12 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 - `AUTH_SECRET` keys the hashes. When it changes, computers and addresses are no longer recognised, browsers still are.
 
 - New server-only fields in `poker_games`: `driver`, `noMoney`, `paidBy`. All three hold emails, so no client may read a game document directly.
-- For several people at one table: poker's pages need the public Firebase config (`NEXT_PUBLIC_FIREBASE_*`, as Werewolf has it), and a rule
-  for a new collection `poker_views`: a signed-in user may read documents whose `uid` is theirs, nobody may write.
+- For several people at one table, in this order, because the last step opens invites:
+  1. The rule for the new collection `poker_views`. Its text is in `docs/plan-multiplayer.md`, under "Live changes".
+  2. A Firestore TTL policy on `expireAt` for `poker_views` (it holds each player's own cards).
+  3. If the project's web API key is limited to certain websites, poker's have to be on the list.
+  4. The public web config, the same four values as Werewolf's: `NEXT_PUBLIC_FIREBASE_API_KEY`, `_AUTH_DOMAIN`, `_PROJECT_ID`, `_APP_ID`.
+     Try it in a preview first. Who sits at a shared table then also appears as a user `poker_...` in the project's Firebase Authentication.
 - A Firestore TTL policy on `expireAt` for the subcollection `poker_turns`. It holds the bots' closed turns with their hole cards,
   read by the server only.
 - New collection `poker_ledgers` (what all free play spent today), and a field `dailySpend` in `poker_users`. No client may
@@ -145,6 +149,8 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
       second browser on the same computer. And a private window on a phone, which should not link.
 - [ ] Chrome, Firefox and Safari on one computer: do they name the same graphics card? If not, the computer sign is weaker than planned.
 - [ ] Say something that moves a bot, then play on: a line says when it shows in a move
+- [ ] The listener with the real Firebase: two browsers at one table, a move in one shows in the other within a second, and the network tab shows no
+      `myView` calls every 4 seconds (those mean that Firebase refused; the console says why). Reading somebody else's view must be refused.
 - [ ] Two accounts of two different people at one table, once invites are open: both profiles count half of each hand. One paid and one free: the paid
       one pays with the markup. Use one up and play on: the other pays all of it, and the dialog behind the table's name says so.
 - [ ] The host closes the browser in the middle of a hand: after half a minute a guest's page goes on, and the host has the table back on return.

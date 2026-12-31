@@ -1,19 +1,20 @@
 'use server';
 
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { auth } from '@/auth';
 import { INVITES_OPEN } from '@/config/game';
 import { gameAction } from '@/lib/actions/game-action';
-import { fetchMessages, writeMessages } from '@/lib/actions/messages';
+import { writeMessages } from '@/lib/actions/messages';
 import { getTierAndKeys } from '@/lib/api-keys';
 import { assertDeviceSeen } from '@/lib/duplicates/check';
 import { COLLECTIONS, db, stripUndefined } from '@/lib/firebase/server';
 import { freePlaces, joinProblem, sitDown } from '@/lib/game/join';
-import { belongsTo, seatOf, viewGame } from '@/lib/game/players';
+import { belongsTo, seatOf } from '@/lib/game/players';
+import { publishViews } from '@/lib/live/views';
 import { logger } from '@/lib/logging/logger';
 import { PlayerError } from '@/lib/player-error';
 import { screenHumanInput } from '@/lib/screen/screen';
-import { RECIPIENT_ALL, type Game, type GameMessage } from '@/models/game';
+import { RECIPIENT_ALL, type Game } from '@/models/game';
 import { USER_TIERS } from '@/models/user';
 
 /** The path of the host's invite link. A new link makes the old one useless. */
@@ -101,25 +102,9 @@ export async function joinTable(gameId: string, key: string, wanted: { name: str
     tx.update(ref, { ...stripUndefined(sitDown(now, who)), messageCounter });
     return null;
   });
-  if (!problem) logger.info('a player joined', { gameId });
+  if (!problem) {
+    logger.info('a player joined', { gameId });
+    publishViews(gameId);
+  }
   return problem;
-}
-
-export interface TableNow {
-  game: Game;
-  messages: GameMessage[];
-  /** Say it next time, and nothing comes back until something has changed. */
-  mark: string;
-}
-
-/** The table as this player sees it, when it differs from what they have seen; 'gone' when the host has deleted it. For `watchTable`. */
-export async function tableNow(gameId: string, seen: string): Promise<TableNow | 'gone' | null> {
-  const email = (await auth())?.user?.email;
-  if (!INVITES_OPEN || !email) return null;
-  const stored = (await db.collection(COLLECTIONS.games).doc(gameId).get()).data() as Game | undefined;
-  if (!stored) return 'gone';
-  if (!belongsTo(stored, email)) return null;
-  const game = viewGame(stored, email);
-  const mark = createHash('sha256').update(JSON.stringify([game, stored.messageCounter])).digest('base64url');
-  return mark === seen ? null : { game, messages: await fetchMessages(gameId), mark };
 }

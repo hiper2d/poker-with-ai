@@ -110,7 +110,7 @@ wins). The engine is format-agnostic; cash games can slot in later.
 
 ## Infrastructure (cloned from werewolf)
 
-- **Firebase**: Firestore via Admin SDK, server-side only. **Shares the werewolf project**
+- **Firebase**: Firestore via Admin SDK. The browser reads one thing itself, its own view of a shared table (`poker_views`). **Shares the werewolf project**
   (project-limit constraint). Only `config` is shared between the two games; all other
   poker collections carry the `poker_` prefix: `poker_games/{id}` (+ `messages`
   subcollection, `{counter-author-recipient}` ids), `poker_users/{email}`,
@@ -129,7 +129,7 @@ wins). The engine is format-agnostic; cash games can slot in later.
   call passes it; pictures and the chat ask it themselves. `lib/cost-tracking.ts` writes the
   ledgers (`poker_users.dailySpend`, `poker_ledgers/freePlay`) in the same transaction as the
   charge. A reached limit stops the lane like a failed call, with `limit` set on the error.
-- **Several people at one table** (`docs/plan-multiplayer.md`, only in local play yet): `viewGame` cuts what each person may see,
+- **Several people at one table** (`docs/plan-multiplayer.md`, closed in production until the public Firebase config is set): `viewGame` cuts what each person may see,
   `lib/game/bill.ts` splits the cost (who pays, the parts), `lib/game/clock.ts` passes over who doesn't act, `lib/game/driver.ts` lets a
   guest's page run the bots when the host is gone. `assertTableCanPay` is the guard for a call that a table makes.
 - **Local play**: `POKER_LOCAL=1 npm run dev` plays the whole game without keys, database or
@@ -145,7 +145,7 @@ wins). The engine is format-agnostic; cash games can slot in later.
 - **Tiers**: code wired from day one (free / api / paid), launching API-tier only.
   Stripe + platform keys deferred.
 - **Cost tracking**: per-call transaction — balance, spendings, bot/game usage, requestStats.
-- **No realtime**: client pumps drain queues one server-action call at a time
+- **Live changes** only at shared tables (`lib/live/views.ts` writes, `lib/watch-table.ts` listens). Otherwise client pumps drain queues one server-action call at a time
   (in-flight ref per pump), errors persist to `game.errorState` with retry UI.
 
 ## Setup flow

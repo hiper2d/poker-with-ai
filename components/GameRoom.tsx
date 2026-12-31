@@ -25,6 +25,7 @@ import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
 import InviteDialog from '@/components/InviteDialog';
 import { watchTable } from '@/lib/watch-table';
 import { turnEnds } from '@/lib/game/clock';
+import { isBehind } from '@/lib/game/live-view';
 import { overdueAt } from '@/lib/game/driver';
 import ShownHand from '@/components/ui/ShownHand';
 import { GAME_CONFIG } from '@/config/game';
@@ -280,6 +281,10 @@ export default function GameRoom({
   const bubbleSeenRef = useRef(new Set(initialMessages.map((m) => m.id)));
   const bubbleTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   gameRef.current = game;
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   /** Put a step on the table. When everybody is all in, the rest of the board comes card by card. */
   const showingRef = useRef<Promise<void>>(Promise.resolve());
@@ -496,8 +501,9 @@ export default function GameRoom({
   const actingRef = useRef(false);
   useEffect(() => {
     if (!shared) return;
-    return watchTable(gameRef.current.id, (now) => {
+    return watchTable(gameRef.current.id, () => messagesRef.current, (now) => {
       if (actingRef.current || inFlightRef.current || chatInFlightRef.current) return false;
+      if (isBehind(now.game, { game: gameRef.current, messages: messagesRef.current })) return true;
       void present(now.game, now.messages);
       setChatQueue(now.game.chatQueue.map((e) => e.actor));
       setGameError(now.game.gameError ?? null);
@@ -2958,6 +2964,7 @@ function Rail({
             />
             <button
               onClick={() => void submit()}
+              aria-label="Send"
               disabled={sending || chatStalled || queueBusy || !draft.trim()}
               className="h-[34px] w-[34px] flex-none rounded-full border border-[#3f4a35] bg-[rgba(216,178,90,0.14)] text-sm text-cream hover:border-gold disabled:opacity-50"
             >

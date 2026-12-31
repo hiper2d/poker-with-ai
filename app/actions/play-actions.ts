@@ -13,6 +13,8 @@ import { hearWords, type Heard } from '@/lib/ai/judge';
 import { addMessageToGame, fetchMessages, writeMessages, type NewMessage } from '@/lib/actions/messages';
 import { decideBotAction, speak, tidyMemory, type BotLog } from '@/lib/ai/bot-player';
 import { memoryStep } from '@/lib/ai/context/memory';
+import { isShared } from '@/lib/game/bill';
+import { writeViews } from '@/lib/live/views';
 import { fetchTurns, saveTurn, updateBot } from '@/lib/game/bot-memory';
 import { WAITING, withLease } from '@/lib/game/lease';
 import { chatBudget, liveBots, shouldRouteReaction } from '@/lib/game/chat-router';
@@ -302,6 +304,8 @@ export const sendChatMessage = gameAction(
       messageType: 'HUMAN_PLAYER_MESSAGE',
       handNumber: game.handNumber,
     });
+    // The others read it now, not when the characters have made up their minds.
+    if (isShared(game)) await writeViews(game.id).catch((error) => ctx.logger.warn('could not write the live views', { error: String(error) }));
 
     let messages = await fetchMessages(game.id);
     // Words count even when nobody has breath left to answer. Runs beside the routing call.

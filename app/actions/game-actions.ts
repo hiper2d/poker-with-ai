@@ -17,6 +17,7 @@ import { logger } from '@/lib/logging/logger';
 import { shuffle } from '@/lib/engine/deck';
 import { COLLECTIONS, db, stripUndefined } from '@/lib/firebase/server';
 import { assertDeviceSeen } from '@/lib/duplicates/check';
+import { deleteViews } from '@/lib/live/views';
 import { belongsTo, viewGame } from '@/lib/game/players';
 import { gameExpiry, withoutExpiry } from '@/lib/game/ttl';
 import type { Bot, Game, GameMessage, Seat } from '@/models/game';
@@ -290,6 +291,7 @@ export async function deleteGame(gameId: string): Promise<void> {
   if (!snapshot.exists) return; // already gone — deleting twice is fine
   if (snapshot.data()?.createdBy !== email) throw new Error('Not your table');
   await db.recursiveDelete(ref);
+  await deleteViews(gameId);
 }
 
 export async function listGames(): Promise<Game[]> {
