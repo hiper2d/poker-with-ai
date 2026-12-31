@@ -38,7 +38,7 @@ import { eventFeed, isBigMoment, withSuits, type FeedItem } from '@/lib/game/eve
 import { isWordsShowing, STYLE_MEANS, styleOf } from '@/lib/game/play-style';
 import { feels, RELATION_MEANS, relationOf } from '@/lib/game/relations';
 import { nightOf, type NightLine } from '@/lib/game/night';
-import { cardText, chipsOf, finalPlace, isSettled, lastStand, nameList, ordinal, resultView, runOut, type ResultView } from '@/lib/game/result-view';
+import { cardText, chipsOf, finalPlace, isSettled, lastStand, nameList, ordinal, resultView, runOut, winningHand, type ResultView } from '@/lib/game/result-view';
 import { chatBudget, liveBots } from '@/lib/game/chat-router';
 import { getModelPickerOptions, type ModelPickerOption } from '@/lib/model-access';
 import type { Game, GameErrorState, Lane, GameMessage, TokenUsageTotals } from '@/models/game';
@@ -594,7 +594,10 @@ export default function GameRoom({
   // Stopped by an error or a limit: nobody is thinking, and the seats must not say so.
   const paused = !myTurn && !!(gameError || error);
   const banners = messages.filter((m) => BANNER_TYPES.includes(m.messageType) || isWordsShowing(m));
-  const lastEvent = banners[banners.length - 1];
+  const newest = banners[banners.length - 1];
+  // Another night with the same people opens with who won the last one, not with the blinds.
+  const opening = (game.night ?? 1) > 1 && (!newest || String(newest.msg).startsWith('Hand #1:'));
+  const lastEvent = (opening && messages.find((m) => m.messageType === 'GAME_STORY')) || newest;
   // Before the first deal, show the level the next hand will be played at instead of 0 · 0.
   const { smallBlind, bigBlind } =
     game.hand ?? GAME_CONFIG.blindLevels[game.blindLevel] ?? GAME_CONFIG.blindLevels[0];
@@ -1539,7 +1542,7 @@ function EndPanel({ game, acting, autoDeal, onNextHand, onAutoDeal, className, n
         </div>
         <div className="mt-0.5 text-[13px] text-sage">
           {won
-            ? `${game.seats.length === 2 ? 'Your rival' : `All ${game.seats.length - 1} rivals`} outlasted in ${game.handNumber} ${game.handNumber === 1 ? 'hand' : 'hands'}.`
+            ? `You outlasted ${game.seats.length === 2 ? 'your rival' : `all ${game.seats.length - 1} rivals`} in ${game.handNumber} ${game.handNumber === 1 ? 'hand' : 'hands'}. ${winningHand(game, game.humanPlayerName) ?? ''}`
             : `${champion ? `You came in ${ordinal(place ?? game.seats.length)}. ` : ''}${how ?? ''}`}
         </div>
         {story.length > 0 && <NightStory lines={story} className="mt-3 grid lg:hidden" />}
@@ -1938,7 +1941,7 @@ function MobileTopBar({
         <button
           key={lastEvent.id}
           onClick={onEvent}
-          className={`row-in min-w-0 flex-1 text-left font-serif leading-tight ${isWordsShowing(lastEvent) ? 'line-clamp-2 text-[15px] text-gold-pale' : `truncate text-[17px] ${isBigMoment(lastEvent) ? 'text-gold-pale' : 'text-cream'}`}`}
+          className={`row-in min-w-0 flex-1 text-left font-serif leading-tight ${isWordsShowing(lastEvent) || lastEvent.messageType === 'GAME_STORY' ? 'line-clamp-2 text-[15px] text-gold-pale' : `truncate text-[17px] ${isBigMoment(lastEvent) ? 'text-gold-pale' : 'text-cream'}`}`}
         >
           {withSuits(lastEvent.msg)}
         </button>

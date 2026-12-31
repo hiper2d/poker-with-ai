@@ -91,7 +91,7 @@ export interface HandRecord {
   /** compact engine-written line, e.g. "Vex raised pre, c-bet flop, Duchess folded river" */
   keyActions: string;
   eliminated: string[];
-  /** After a showdown: the end of a bet nobody called, which went back. */
+  /** The end of a bet nobody called, which went back. Not in `amountWon`. */
   returned?: { name: string; amount: number };
   /** Everyone who reached showdown and their cards — absent when the pot was folded to. */
   showdown?: { name: string; cards: string[]; hand?: string }[];

@@ -68,6 +68,9 @@ Marlow's own idea: the last screen is where somebody decides whether to play aga
 - [x] The night in up to five lines on the end screen (`lib/game/night.ts`)
 - [x] "Play them again": the same characters with their feelings and a memory of the last night (`lib/game/rematch.ts`)
 - [x] The name of your own hand beside your cards
+- [x] Found by a stranger (2026-12-31): a bet that everybody folded to counted as won ("You win 4,100" for a gain of 300). Now it goes back first, as at a
+      showdown. Hands from before keep their old sums.
+- [x] Portraits that a used-up day stopped are drawn on the next visit
 - `node scripts/rematch-local.mjs http://localhost:3214 2 390 844` plays a night to its end and into the second one.
 
 ## Built: duplicate accounts

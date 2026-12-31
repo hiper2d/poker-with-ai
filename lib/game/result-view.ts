@@ -50,7 +50,8 @@ export function recordView(record: HandRecord, you: string, more = false): Resul
   const next = blindLevelForHand(record.handNumber + 1);
   const blinds = GAME_CONFIG.blindLevels[next];
   const notes = [
-    ...(record.returned ? [`${chips(record.returned.amount)} nobody called went back to ${record.returned.name === you ? 'you' : record.returned.name}`] : []),
+    // A bet that everybody folded to surprises nobody when it comes back.
+    ...(record.returned && record.showdown ? [`${chips(record.returned.amount)} nobody called went back to ${record.returned.name === you ? 'you' : record.returned.name}`] : []),
     ...(more && next > blindLevelForHand(record.handNumber) ? [`Blinds go up to ${chips(blinds.smallBlind)} / ${chips(blinds.bigBlind)}`] : []),
   ];
   const [first, ...rest] = winners;
@@ -95,6 +96,12 @@ export function lastStand(game: Pick<Game, 'seats' | 'handHistory'>, name: strin
   const [theirs, yours] = [by, name].map((n) => showdown?.find((s) => s.name === n));
   if (!theirs || !yours) return `${by} sent you home.`;
   return `${by} sent you home: ${theirs.hand} against your ${yours.hand} (${yours.cards.map(cardText).join(' ')}).`;
+}
+
+/** The hand that won the night: "Your last hand: Two Pair, 9's & 2's (9♠ 2♦)." Null when nobody called. */
+export function winningHand(game: Pick<Game, 'handHistory'>, name: string): string | null {
+  const shown = game.handHistory.at(-1)?.showdown?.find((s) => s.name === name);
+  return shown ? `Your last hand: ${shown.hand} (${shown.cards.map(cardText).join(' ')}).` : null;
 }
 
 export const ordinal = (n: number): string => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;

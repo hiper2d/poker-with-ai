@@ -946,7 +946,7 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
   const shows = (showdown ?? [])
     .filter((s) => !winnerSet.has(s.name))
     .map((s) => `${s.name} shows ${s.hand} (${s.cards.join(' ')})`);
-  const back = record.returned ? ` ${record.returned.amount.toLocaleString('en-US')} that nobody called went back to ${record.returned.name}.` : '';
+  const back = record.returned && showdown ? ` ${record.returned.amount.toLocaleString('en-US')} that nobody called went back to ${record.returned.name}.` : '';
   const resultText = `${lines.join('; ')}.${shows.length ? ` ${shows.join('; ')}.` : ''}${back}${busted}`;
   await saveGame(game, [fromGm(game, 'HAND_RESULT', resultText)], (now) => ({
     styles: styleChanges(now, hand, result),

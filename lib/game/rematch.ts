@@ -88,7 +88,7 @@ export function rematchOf(game: Game, email: string): Rematch {
     playStyles,
     relations,
     night,
-    story: `Night ${night}. The same table, ${missing ? 'not everybody is back' : 'the same faces'}, new chips. ${winner} won last time${names.includes(winner) ? '' : " and isn't here tonight"}.`,
+    story: `Night ${night}. ${winner} won last time${names.includes(winner) ? '' : " and isn't here tonight"}. The same table, ${missing ? 'not everybody is back' : 'the same faces'}, new chips.`,
     oldSeats: old.map((s) => s.seatIndex),
   };
 }

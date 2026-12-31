@@ -12,7 +12,12 @@ const until = async (js, ms = 15_000) => {
   for (const end = Date.now() + ms; Date.now() < end; await p.wait(80)) if (await p.eval(js)) return true;
   return false;
 };
-const fail = async (why) => { await shot('stuck'); throw new Error(`${why}: ${(await p.eval('document.body.innerText')).slice(-400)}`); };
+const fail = async (why) => {
+  await shot('stuck');
+  const text = (await p.eval('document.body.innerText')).slice(-400);
+  await p.close(); // an open tab would keep asking for its table
+  throw new Error(`${why}: ${text}`);
+};
 const fill = async (placeholder, text) => { await p.click(`input[placeholder^="${placeholder}"]`); await p.type(text); };
 
 await until(`!!${buttonAt('^\\d+$')}`);
@@ -45,7 +50,7 @@ await shot('over');
 const first = await p.eval('location.pathname');
 await press('^play them again$');
 if (!(await until(`location.pathname.startsWith('/games/') && location.pathname !== ${JSON.stringify(first)}`))) await fail('no second table');
-await p.wait(2500);
+await p.wait(1200);
 await shot('second');
 console.log({ first, second: await p.eval('location.pathname') });
 console.log((await p.eval('document.body.innerText')).slice(0, 900));

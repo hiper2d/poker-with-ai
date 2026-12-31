@@ -59,7 +59,7 @@ describe('rematch', () => {
   });
 
   it('opens with what is true: who is missing, and who won', () => {
-    expect(rematchOf(finished(), 'u').story).toBe('Night 2. The same table, not everybody is back, new chips. Paul won last time.');
+    expect(rematchOf(finished(), 'u').story).toBe('Night 2. Paul won last time. The same table, not everybody is back, new chips.');
     const guestWon = finished();
     guestWon.seats[0] = { ...guestWon.seats[0], status: 'eliminated', eliminatedInHand: 12 };
     guestWon.seats[1] = { ...guestWon.seats[1], status: 'active' };

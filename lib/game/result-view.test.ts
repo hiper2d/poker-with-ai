@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HandRecord } from '@/models/game';
-import { chipsOf, finalPlace, lastStand, ordinal, resultView, runOut, sentHomeBy } from './result-view';
+import { chipsOf, finalPlace, lastStand, ordinal, resultView, runOut, sentHomeBy, winningHand } from './result-view';
 import { gameWith } from './test-fixtures';
 
 const record = (over: Partial<HandRecord>): HandRecord => ({
@@ -30,7 +30,8 @@ describe('resultView', () => {
 
   it('says what would surprise: chips that went back, blinds that go up', () => {
     const over = { winners: [{ name: 'Vex', amountWon: 1 }], returned: { name: 'Paul', amount: 9_000 } };
-    expect(view(over)?.notes).toEqual(['9,000 nobody called went back to you']);
+    expect(view(over)?.notes).toEqual([]); // everybody folded: that a bet comes back is no news
+    expect(view({ ...over, showdown: shown })?.notes).toEqual(['9,000 nobody called went back to you']);
     const eighth = gameWith({ handNumber: 8, handHistory: [record({ handNumber: 8, winners: over.winners })] });
     expect(resultView(eighth)?.notes).toEqual(['Blinds go up to 100 / 200']);
   });
@@ -50,6 +51,11 @@ describe('the end of a game', () => {
     { seatIndex: 2, name: 'Mara', isHuman: false, stack: 9, status: 'active' },
     { seatIndex: 3, name: 'Zed', isHuman: false, stack: 0, status: 'eliminated', eliminatedInHand: 3 },
   ];
+
+  it('names the hand that won the night, when it was shown', () => {
+    expect(winningHand({ handHistory: [record({ showdown: shown })] }, 'Paul')).toBe("Your last hand: Pair, K's (K♠ K♦).");
+    expect(winningHand({ handHistory: [record({})] }, 'Paul')).toBeNull();
+  });
 
   it('counts places from the last one standing', () => {
     expect(['Mara', 'Vex', 'Paul', 'Zed'].map((n) => finalPlace(game, n))).toEqual([1, 2, 3, 3]);

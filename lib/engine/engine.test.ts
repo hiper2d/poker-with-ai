@@ -132,9 +132,9 @@ describe('settleHand', () => {
     applyAction(hand, { player: hand.toAct!, type: 'fold' });
     applyAction(hand, { player: hand.toAct!, type: 'fold' });
     const result = settleHand(hand);
-    // winner takes blinds (150) and their own 500 back
-    expect(result.winners).toHaveLength(1);
-    expect(result.winners[0].name).toBe(first);
+    // The pot is the blinds and the 100 that matched them. The other 400 were never called.
+    expect(result.winners.map((w) => [w.name, w.amountWon])).toEqual([[first, 250]]);
+    expect(result.returned).toEqual({ name: first, amount: 400 });
     expect(result.stackDeltas[first]).toBe(150);
     expect(Object.values(result.stackDeltas).reduce((a, b) => a + b, 0)).toBe(0);
   });
