@@ -18,10 +18,12 @@ export interface Dare {
   did: string;
   /** Missed when nobody can do it any more. */
   state: 'open' | 'done' | 'missed';
+  /** Why it was missed. */
+  why?: string;
 }
 
 type Played = Pick<Game, 'id' | 'status' | 'seats' | 'bots' | 'handHistory' | 'humanPlayerName' | 'rival'>;
-type Rule = Omit<Dare, 'state'> & { done: boolean; missed?: boolean };
+type Rule = Omit<Dare, 'state' | 'why'> & { done: boolean; /** Why it can't be done any more. */ missed?: string | false };
 
 const STEAL = 1_500;
 const STREAK = 3;
@@ -70,12 +72,12 @@ export function daresOf(game: Played, messages: GameMessage[]): Dare[] {
     {
       id: 'reckless', text: `Talk ${listener} into playing reckless`, did: `talked ${listener} into playing reckless`,
       hint: 'Get under their skin. Words move somebody one step in a hand, so it takes a few.',
-      done: talkedInto('reckless'), missed: gone(listener),
+      done: talkedInto('reckless'), missed: gone(listener) && `${listener} went home first.`,
     },
     {
       id: 'scared', text: `Talk ${listener} into being scared`, did: `scared ${listener} with words`,
       hint: 'Make them fear for their chips. Words move somebody one step in a hand, so it takes a few.',
-      done: talkedInto('scared'), missed: gone(listener),
+      done: talkedInto('scared'), missed: gone(listener) && `${listener} went home first.`,
     },
     {
       id: 'friend', text: 'Make a close friend at this table', did: 'made a close friend',
@@ -87,7 +89,7 @@ export function daresOf(game: Played, messages: GameMessage[]): Dare[] {
   const rival: Rule = {
     id: 'rival', text: owed ? `Send ${target} home, as they did to you` : `Send ${target} home yourself`, did: owed ? `paid ${target} back and sent them home` : `sent ${target} home`,
     hint: 'Win the hand that takes their last chips, before somebody else does.',
-    done: by === you, missed: !!by && by !== you,
+    done: by === you, missed: !!by && by !== you && `${by} got there first.`,
   };
   const cards = pick('cards', [
     {
@@ -108,7 +110,11 @@ export function daresOf(game: Played, messages: GameMessage[]): Dare[] {
   ]);
 
   const over = game.status === 'GAME_OVER' || gone(you);
-  return [talk, rival, cards].map(({ done, missed, ...dare }) => ({ ...dare, state: done ? 'done' : missed || over ? 'missed' : 'open' }));
+  const ended = gone(you) ? 'You went home first.' : 'The night ended first.';
+  return [talk, rival, cards].map(({ done, missed, ...dare }): Dare => {
+    if (done) return { ...dare, state: 'done' };
+    return missed || over ? { ...dare, state: 'missed', why: missed || ended } : { ...dare, state: 'open' };
+  });
 }
 
 /** "You sent Mara home and won 3 hands in a row." Null when there is nothing to be proud of. */

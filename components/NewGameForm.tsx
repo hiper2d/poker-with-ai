@@ -29,6 +29,9 @@ const DEFAULT_BOT_MODELS = SUPPORTED_MODELS.map((m) => m.id);
 
 const first = GAME_CONFIG.blindLevels[0];
 
+/** Outside the form, so that it runs when the error appears and not with every key that is pressed. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+
 export default function NewGameForm() {
   const router = useRouter();
   const [theme, setTheme] = useState('');
@@ -244,7 +247,8 @@ export default function NewGameForm() {
       </div>
 
       {error && (
-        <p className="r-md border border-loss bg-panel px-4 py-3 text-sm text-loss">{error}</p>
+        // On a phone it comes below the edge of the screen, and the button looks dead.
+        <p role="alert" ref={intoView} className="r-md border border-loss bg-panel px-4 py-3 text-sm text-loss">{error}</p>
       )}
 
       {preview && (

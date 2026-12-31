@@ -21,6 +21,21 @@ describe('nightOf', () => {
     expect(nightOf(gameWith({ handHistory: handHistory.slice(0, 2) })).map((l) => l.label)).toEqual(['Biggest pot so far']);
   });
 
+  it('tells who went home after you, and drops your small pots', () => {
+    const game = gameWith({
+      status: 'GAME_OVER',
+      handHistory: [record(2, 'Paul', 300), record(4, 'Vex', 9_000), record(7, 'Vex', 8_000), record(9, 'Silas', 7_000)],
+    });
+    const out = (name: string, hand: number) => ({ seatIndex: hand, name, isHuman: name === 'Paul', stack: 0, status: 'eliminated' as const, eliminatedInHand: hand });
+    game.seats = [out('Paul', 4), out('Vex', 9), out('Mara', 7), { seatIndex: 1, name: 'Silas', isHuman: false, stack: 40_000, status: 'active' }];
+    expect(nightOf(game)).toEqual([
+      { label: 'After you left', text: "Vex sent Mara home and Silas sent Vex home, with Pair, A's." },
+      { label: 'Biggest pot of the night', text: "Vex: 9,000 with Pair, A's" },
+    ]);
+    game.handHistory[2] = record(7, 'Silas', 8_000);
+    expect(nightOf(game)[0].text).toBe("Silas sent Mara and Vex home, with Pair, A's.");
+  });
+
   it('knows whom you sent home and who will remember you', () => {
     const game = gameWith({
       handHistory: [record(4, 'Paul', 900)],

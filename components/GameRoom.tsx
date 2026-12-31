@@ -61,7 +61,7 @@ const AUTO_DEAL_FOLDED_MS = 1200;
 const BUBBLE_MS = 15_000;
 const TALK_TYPES = ['TABLE_TALK', 'BOT_ANSWER', 'BOT_INTRO'];
 /** Shown in the "last event" banner — the Pit Boss's picks are trace, not headline news. */
-const BANNER_TYPES = ['GAME_ACTION', 'HAND_RESULT', 'COMPACTION'];
+const BANNER_TYPES = ['GAME_ACTION', 'HAND_RESULT'];
 /** What got to somebody, and why. Part of the conversation, so it shows even when events are hidden. */
 const FEELING_TYPES = ['PLAY_STYLE', 'RELATION'];
 /** Below this the player gets told the table is running out of things to say. */
@@ -578,6 +578,7 @@ export default function GameRoom({
     }
   }, []);
 
+  const [autoDeal, setAutoDeal] = useState(false);
   const onNextHand = useCallback(async () => {
     setActing(true);
     setError(null);
@@ -588,14 +589,14 @@ export default function GameRoom({
       setMessages((prev) => laterLog(prev, res.messages));
       setPumpTick((t) => t + 1);
     } catch {
-      // stale click (another tab already dealt) — resync via the pump
+      // stale click (another tab already dealt) — resync via the pump. Watching stops, or it would ask for ever.
+      setAutoDeal(false);
       setPumpTick((t) => t + 1);
     } finally {
       setActing(false);
     }
   }, []);
 
-  const [autoDeal, setAutoDeal] = useState(false);
   const onSkip = useCallback(async () => {
     setActing(true);
     actingRef.current = true;
@@ -619,8 +620,14 @@ export default function GameRoom({
     }
   }, [present]);
 
+  /** The first hand comes at once, or the button looks dead. */
+  const onWatch = useCallback((on: boolean) => {
+    setAutoDeal(on);
+    if (on && gameRef.current.status === 'HAND_RESULTS') void onNextHand();
+  }, [onNextHand]);
+
   // Out, and watching the others to the end: the next hand comes by itself. It stops when the page closes.
-  const autoDue = autoDeal && isOut(game) && game.status === 'HAND_RESULTS';
+  const autoDue = autoDeal && !acting && isOut(game) && game.status === 'HAND_RESULTS';
   useEffect(() => {
     if (!autoDue) return;
     const timer = setTimeout(() => void onNextHand(), gameRef.current.handHistory.at(-1)?.showdown ? AUTO_DEAL_MS : AUTO_DEAL_FOLDED_MS);
@@ -771,8 +778,8 @@ export default function GameRoom({
           }}
           onTalk={openTalk}
           onEvent={() => setEventOpen(true)}
-          // Upright, they are on the talk's strip under the felt.
-          dares={!portrait && dares.length > 0 && <Pill className="flex-none" selected={newDares} onClick={openDares}>{dareCount(dares)}</Pill>}
+          // Upright, they are on the talk's strip under the felt, which goes when the night is over.
+          dares={(!portrait || game.status === 'GAME_OVER') && dares.length > 0 && <Pill className="flex-none" selected={newDares} onClick={openDares}>{dareCount(dares)}</Pill>}
         />
         {(gameError || error) && (
           <FailureBanner lane="game" failure={gameError} fallbackMessage={error} onRetry={onRetry} compact />
@@ -791,7 +798,7 @@ export default function GameRoom({
               onNextHand={onNextHand}
               onSkip={onSkip}
               autoDeal={autoDeal}
-              onAutoDeal={setAutoDeal}
+              onAutoDeal={onWatch}
               rail={false}
             />
             {talkOpen && (
@@ -816,7 +823,7 @@ export default function GameRoom({
                 onNextHand={onNextHand}
                 onSkip={onSkip}
                 autoDeal={autoDeal}
-                onAutoDeal={setAutoDeal}
+                onAutoDeal={onWatch}
                 rail
               />
             )}
@@ -870,7 +877,7 @@ export default function GameRoom({
           </div>
           <div className="flex-1" />
           {!myTurn && game.status !== 'GAME_OVER' && (
-            <span className="min-w-0 truncate text-[11px] uppercase tracking-[0.2em] text-gold-pale">
+            <span className="min-w-0 truncate text-[11px] uppercase tracking-[0.08em] text-gold-pale">
               {paused
                 ? 'paused'
                 : game.hand && !game.hand.complete && game.hand.toAct
@@ -981,7 +988,7 @@ export default function GameRoom({
 
         {dialogs}
 
-        <HeroBar game={game} messages={messages} paused={paused} myTurn={myTurn} acting={acting} onAction={onHumanAction} onNextHand={onNextHand} onSkip={onSkip} autoDeal={autoDeal} onAutoDeal={setAutoDeal} />
+        <HeroBar game={game} messages={messages} paused={paused} myTurn={myTurn} acting={acting} onAction={onHumanAction} onNextHand={onNextHand} onSkip={onSkip} autoDeal={autoDeal} onAutoDeal={onWatch} />
       </div>
 
       <Rail
@@ -1678,7 +1685,7 @@ function DareList({ dares }: { dares: Dare[] }) {
           </span>
           <div className="min-w-0">
             <div className={`text-[14px] leading-snug ${d.state === 'missed' ? 'text-sage line-through' : 'text-cream'}`}>{d.text}</div>
-            {d.state === 'open' && <div className="text-[12px] leading-snug text-sage">{d.hint}</div>}
+            {d.state !== 'done' && <div className="text-[12px] leading-snug text-sage">{d.state === 'open' ? d.hint : d.why}</div>}
           </div>
         </li>
       ))}
@@ -1687,11 +1694,16 @@ function DareList({ dares }: { dares: Dare[] }) {
 }
 
 function DareDialog({ dares, onClose }: { dares: Dare[]; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-5 backdrop-blur-md" onClick={onClose}>
       <div role="dialog" aria-label="Dares for tonight" className="r-md max-h-full w-full max-w-sm overflow-y-auto border border-line bg-panel p-5 shadow-theme" onClick={(e) => e.stopPropagation()}>
         <h2 className="font-serif text-2xl leading-tight text-cream">Dares for tonight</h2>
-        <p className="mb-4 mt-1 text-[13px] text-sage">Win or lose, these are yours to take home.</p>
+        <p className="mb-4 mt-1 text-[13px] text-sage">Three things to go for besides winning.</p>
         <DareList dares={dares} />
         <div className="mt-5 flex justify-end">
           <button onClick={onClose} className="r-sm border border-line px-4 py-2 text-[13px] text-sage transition hover:border-gold hover:text-cream">Close</button>
@@ -1724,7 +1736,7 @@ function DareToast({ dares, onOpen }: { dares: Dare[]; onOpen: () => void }) {
       type="button"
       role="status"
       onClick={() => { setNews(null); onOpen(); }}
-      className="row-in r-md fixed left-1/2 top-[68px] z-[45] w-max max-w-[88vw] -translate-x-1/2 border border-gold bg-panel px-5 py-2.5 text-center shadow-theme lg:top-[132px]"
+      className="row-in r-md fixed left-1/2 top-[68px] z-[45] w-max max-w-[88vw] -translate-x-1/2 border border-gold bg-panel px-5 py-2.5 text-center shadow-theme lg:top-[206px]"
     >
       <span className="block text-[10px] uppercase tracking-[0.2em] text-gold">Dare done</span>
       <span className="block font-serif text-lg leading-tight text-gold-pale">You {news.did}</span>
@@ -1875,7 +1887,8 @@ function MobileTable({
   const k = Math.min(0.92, Math.max(orientation === 'portrait' ? 0.72 : 0.52, box.tw / 620));
   const pot = potOf(game);
   const result = resultView(game);
-  const potPx = Math.round(Math.min(44, Math.max(26, box.tw / 8)));
+  // A long number stays clear of the bets that the side seats put beside it.
+  const potPx = Math.round(Math.min(44, Math.max(26, box.tw / 8), (box.tw * 0.56) / pot.toLocaleString().length));
   const boardScale = Math.min(orientation === 'portrait' ? 0.84 : 0.8, Math.max(0.6, (box.tw - 40) / 320));
 
   const handPlayers = game.hand && !game.hand.complete ? game.hand.players : null;
@@ -2363,6 +2376,8 @@ function ActionPanel({
         <Button variant="gold" size="lg" onClick={onNextHand} disabled={acting || !runsTable(game)} className="w-full uppercase tracking-[0.08em]">
           {!runsTable(game) ? <DealsNext game={game} /> : acting ? 'Dealing…' : 'Deal next hand'}
         </Button>
+      ) : legal && me.allIn ? (
+        <span className="text-[10px] uppercase tracking-[0.14em] text-gold-pale">You are all in. The others decide</span>
       ) : legal && !me.folded ? (
         <div className={rail ? 'flex flex-col gap-2' : 'flex gap-2'}>
           <FoldButton key={foldKey(hand, myTurn)} free={!legal.callAmount} disabled={acting || !myTurn} onFold={() => onAction('fold')} className="w-full" />
@@ -2771,7 +2786,8 @@ function HeroBar({
         )}
         {/* Always visible while a hand runs — disabled until it's your turn, so the game
             controls have a fixed home and the wait state is spelled out next to them. */}
-        {legal && !me.folded && (
+        {legal && me.allIn && <span className="text-[11px] uppercase tracking-[0.18em] text-gold-pale">You are all in. The others decide</span>}
+        {legal && !me.folded && !me.allIn && (
           <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2.5">
             {/* narrow screens rely on the top bar's "X is thinking…" instead */}
             {!myTurn && (

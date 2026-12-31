@@ -22,6 +22,9 @@ const fill = async (placeholder, text) => { await p.click(`input[placeholder^="$
 
 await until(`!!${buttonAt('^\\d+$')}`);
 await p.wait(800); // hydration
+await press('Deal the characters');
+await p.wait(700);
+await shot('no-theme');
 await fill('Dune', 'A riverboat casino, 1890');
 await fill('Paul', 'Alex');
 await press(`^${seats}$`);

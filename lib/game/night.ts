@@ -67,9 +67,26 @@ export function nightOf(game: Played, messages: GameMessage[] = []): NightLine[]
   const biggest = all[0];
   const yours = all.find((p) => p.name === you);
   const lines: NightLine[] = [];
+  const left = game.seats.find((s) => s.name === you)?.eliminatedInHand;
+  if (game.status === 'GAME_OVER' && left) {
+    const later = game.seats
+      .filter((s) => (s.eliminatedInHand ?? 0) > left)
+      .sort((a, b) => a.eliminatedInHand! - b.eliminatedInHand!)
+      .map((s) => ({ name: s.name, by: sentHomeBy(game, s.name) }))
+      .filter((s) => s.by)
+      // Two in a row by the same hand share a sentence.
+      .reduce<{ names: string[]; by: string }[]>((runs, { name, by }) => {
+        if (runs.at(-1)?.by === by) runs.at(-1)!.names.push(name);
+        else runs.push({ names: [name], by: by! });
+        return runs;
+      }, []);
+    const hand = game.handHistory.at(-1)?.winners[0]?.hand;
+    if (later.length) lines.push({ label: 'After you left', text: `${nameList(later.map((s) => `${s.by} sent ${nameList(s.names)} home`))}${hand ? `, with ${hand}` : ''}.` });
+  }
   // Whoever goes out early sees this while the others play on.
   const top = game.status === 'GAME_OVER' ? 'Biggest pot of the night' : 'Biggest pot so far';
-  if (yours) {
+  // A small one beside a huge one is no news.
+  if (yours && yours.amountWon * 10 >= biggest.amountWon) {
     lines.push({ label: yours === biggest ? top : 'Your biggest pot', text: `${chips(yours.amountWon)}${yours.how}` });
   }
   if (biggest && biggest !== yours) {
