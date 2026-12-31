@@ -15,7 +15,7 @@ const until = async (js, ms = 20_000) => {
   await p.shot('shots/join-stuck.png');
   throw new Error(`waited in vain for ${js}`);
 };
-const fill = async (sel, text) => { await p.click(sel); await p.type(text); };
+const fill = async (sel, text) => { await p.click(sel); await p.eval("document.activeElement.select?.()"); await p.type(text); };
 const be = (name) => p.eval(`document.cookie = 'local-player=${name}; path=/${name ? '' : '; max-age=0'}'`);
 const table = () => p.eval('document.body.innerText');
 

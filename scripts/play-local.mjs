@@ -15,7 +15,7 @@ const until = async (js, ms = 15_000) => {
   for (const end = Date.now() + ms; Date.now() < end; await p.wait(80)) if (await p.eval(js)) return true;
   return false;
 };
-const fill = async (placeholder, text) => { await p.click(`input[placeholder^="${placeholder}"]`); await p.type(text); };
+const fill = async (placeholder, text) => { await p.click(`input[placeholder^="${placeholder}"]`); await p.eval("document.activeElement.select?.()"); await p.type(text); };
 
 await until(`!!${buttonAt('^\\d+$')}`);
 await p.wait(800); // hydration

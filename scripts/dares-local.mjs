@@ -19,6 +19,7 @@ await until(`!!${buttonAt('^\\d+$')}`);
 await p.wait(800); // hydration
 for (const [placeholder, text] of [['Dune', 'A night train'], ['Paul', 'Alex']]) {
   await p.click(`input[placeholder^="${placeholder}"]`);
+  await p.eval('document.activeElement.select()'); // the form remembers the last table
   await p.type(text);
 }
 await press('^2$');

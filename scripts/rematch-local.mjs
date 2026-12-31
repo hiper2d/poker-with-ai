@@ -18,7 +18,7 @@ const fail = async (why) => {
   await p.close(); // an open tab would keep asking for its table
   throw new Error(`${why}: ${text}`);
 };
-const fill = async (placeholder, text) => { await p.click(`input[placeholder^="${placeholder}"]`); await p.type(text); };
+const fill = async (placeholder, text) => { await p.click(`input[placeholder^="${placeholder}"]`); await p.eval("document.activeElement.select?.()"); await p.type(text); };
 
 await until(`!!${buttonAt('^\\d+$')}`);
 await p.wait(800); // hydration

@@ -109,7 +109,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="Cookies">
-        <p>One keeps you signed in. One holds the browser id of the device check, only for free accounts. The look you chose for the table is kept in your browser and sent nowhere.</p>
+        <p>One keeps you signed in. One holds the browser id of the device check, only for free accounts. The look you chose for the table is kept in your browser and sent nowhere. Your browser also remembers the theme, the art style, your character&apos;s name and the seats of your last table, to fill in the form for the next one.</p>
       </Section>
 
       <Section title="Questions, or delete everything">

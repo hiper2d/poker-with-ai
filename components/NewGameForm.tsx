@@ -29,6 +29,31 @@ const DEFAULT_BOT_MODELS = SUPPORTED_MODELS.map((m) => m.id);
 
 const first = GAME_CONFIG.blindLevels[0];
 
+const DEFAULT_SEATS = 4;
+const LAST_KEY = 'poker-last-table';
+type LastTable = Pick<GamePreviewInput, 'theme' | 'humanPlayerName' | 'playerCount' | 'artStyle'>;
+
+/** What the last table was opened with. It stays in this browser, and a browser that keeps nothing is fine. */
+function lastTable(): Partial<LastTable> {
+  try {
+    const { theme, humanPlayerName, playerCount, artStyle } = JSON.parse(localStorage.getItem(LAST_KEY) ?? '{}');
+    const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
+    return {
+      theme: text(theme), humanPlayerName: text(humanPlayerName), artStyle: text(artStyle),
+      playerCount: SEAT_OPTIONS.includes(playerCount) ? playerCount : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+function keepTable(table: LastTable): void {
+  try {
+    localStorage.setItem(LAST_KEY, JSON.stringify(table));
+  } catch {
+    // Next time the form is empty.
+  }
+}
+
 /** Outside the form, so that it runs when the error appears and not with every key that is pressed. */
 const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 
@@ -38,7 +63,7 @@ export default function NewGameForm() {
   const [artStyle, setArtStyle] = useState('');
   const [artStyleNotice, setArtStyleNotice] = useState<string | null>(null);
   const [humanPlayerName, setHumanPlayerName] = useState('');
-  const [playerCount, setPlayerCount] = useState(4);
+  const [playerCount, setPlayerCount] = useState(DEFAULT_SEATS);
   const [botModelIds, setBotModelIds] = useState<string[]>(DEFAULT_BOT_MODELS);
   const [gmModelId, setGmModelId] = useState<string>(LLM_CONSTANTS.CLAUDE_SONNET);
   const [access, setAccess] = useState<ModelAccess | null>(null);
@@ -54,6 +79,12 @@ export default function NewGameForm() {
       .catch((): ModelAccess => ({ tier: 'free' }))
       .then((loaded) => {
         setAccess(loaded);
+        // Never over something typed meanwhile.
+        const last = lastTable();
+        setTheme((now) => now || (last.theme ?? ''));
+        setArtStyle((now) => now || (last.artStyle ?? ''));
+        setHumanPlayerName((now) => now || (last.humanPlayerName ?? ''));
+        setPlayerCount((now) => (now === DEFAULT_SEATS ? (last.playerCount ?? now) : now));
         const enabled = new Set(
           getModelPickerOptions(loaded.tier)
             .filter((o) => !o.disabled)
@@ -105,6 +136,7 @@ export default function NewGameForm() {
       try {
         const answer = await createGame(input, preview);
         if (!answer.ok) return setError(answer.message);
+        keepTable({ theme, humanPlayerName, playerCount, artStyle });
         router.push(`/games/${answer.value}`);
       } catch (e) {
         console.error(e);
