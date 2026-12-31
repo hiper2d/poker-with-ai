@@ -33,8 +33,8 @@ export function rematchProblem(game: Pick<Game, 'status' | 'seats' | 'bots'>): s
   return null;
 }
 
-/** "in hand #7" would mean a hand of the new game. */
-const lastTime = (reason: string): string => reason.replace(/ in hand #\d+\.$/, ' last time.');
+/** "in hand #7" would mean a hand of the new game, and "last time" is true for one night only. */
+const lastTime = (reason: string): string => reason.replace(/ last time\.$/, ' on an earlier night.').replace(/ in hand #\d+\.$/, ' last time.');
 
 function lastNight(game: Game, bot: Bot): string {
   const place = finalPlace(game, bot.name);
@@ -53,7 +53,9 @@ export function rematchOf(game: Game, email: string): Rematch {
   const old = game.seats.filter((s) => (s.isHuman ? s.name === game.humanPlayerName : game.bots.some((b) => b.name === s.name)));
   const names = old.map((s) => s.name);
   const winner = game.seats.find((s) => s.status === 'active')!.name;
-  const last = Math.max(...game.bots.map((b) => finalPlace(game, b.name) ?? 0));
+  const missing = game.seats.length > old.length;
+  // Second is no early end, whoever else was there.
+  const last = Math.max(3, ...game.seats.map((s) => finalPlace(game, s.name) ?? 0));
 
   const playStyles = Object.fromEntries(
     game.bots.map((b): [string, PlayStyleState] => {
@@ -70,8 +72,9 @@ export function rematchOf(game: Game, email: string): Rematch {
         const now = relationOf(game, b.name, toward);
         const next = toward === by ? stepRelation(now, -1) : now;
         if (next === 'neutral') continue;
-        const reason = next !== now ? `${toward} sent ${b.name} home last time.` : game.relations?.[b.name]?.[toward]?.reason;
-        states[toward] = { relation: next, since: 0, ...(reason ? { reason: lastTime(reason) } : {}) };
+        const before = game.relations?.[b.name]?.[toward]?.reason;
+        const reason = next !== now ? `${toward} sent ${b.name} home last time.` : before && lastTime(before);
+        states[toward] = { relation: next, since: 0, ...(reason ? { reason } : {}) };
       }
       return [b.name, states];
     }),
@@ -85,7 +88,7 @@ export function rematchOf(game: Game, email: string): Rematch {
     playStyles,
     relations,
     night,
-    story: `Night ${night}. The same table, the same faces, new chips. ${winner} won last time.`,
+    story: `Night ${night}. The same table, ${missing ? 'not everybody is back' : 'the same faces'}, new chips. ${winner} won last time${names.includes(winner) ? '' : " and isn't here tonight"}.`,
     oldSeats: old.map((s) => s.seatIndex),
   };
 }

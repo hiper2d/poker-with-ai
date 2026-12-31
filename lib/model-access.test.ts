@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveModelId, SUPPORTED_MODELS } from '@/config/models';
 import { getFreeTierPolicy } from '@/config/tiers';
 import {
+  allowedCast,
   dealModels,
   deckCapacity,
   FREE_TIER_UNLIMITED,
@@ -184,5 +185,20 @@ describe('validateModelUsageForTier', () => {
 
   it('allows the full catalog on paid', () => {
     expect(() => validateModelUsageForTier('paid', 'claude-sonnet', ['gpt-astra', 'kimi'])).not.toThrow();
+  });
+});
+
+describe('allowedCast', () => {
+  it('keeps everybody on the paid tier', () => {
+    const paid = SUPPORTED_MODELS.filter((m) => getPerGameModelLimit(m.id, 'free') === 0).map((m) => m.id);
+    expect(allowedCast('paid', paid[0], [paid[0], paid[0]])).toEqual({ gm: paid[0], bots: [paid[0], paid[0]] });
+  });
+
+  it('replaces only what the free tier does not allow', () => {
+    const [dear] = SUPPORTED_MODELS.filter((m) => getPerGameModelLimit(m.id, 'free') === 0).map((m) => m.id);
+    const [open] = SUPPORTED_MODELS.filter((m) => getPerGameModelLimit(m.id, 'free') === FREE_TIER_UNLIMITED).map((m) => m.id);
+    const cast = allowedCast('free', dear, [open, dear, dear, dear, open]);
+    expect([cast.bots[0], cast.bots[4]]).toEqual([open, open]);
+    expect(() => validateModelUsageForTier('free', cast.gm, cast.bots)).not.toThrow();
   });
 });

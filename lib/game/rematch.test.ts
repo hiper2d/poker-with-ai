@@ -53,6 +53,29 @@ describe('rematch', () => {
     });
   });
 
+  it('says "last time" for one night only', () => {
+    const relations: Game['relations'] = { Vex: { Mara: { relation: 'hates', since: 0, reason: 'Mara sent Vex home last time.' } } };
+    expect(rematchOf(finished({ relations }), 'u').relations.Vex.Mara.reason).toBe('Mara sent Vex home on an earlier night.');
+  });
+
+  it('opens with what is true: who is missing, and who won', () => {
+    expect(rematchOf(finished(), 'u').story).toBe('Night 2. The same table, not everybody is back, new chips. Paul won last time.');
+    const guestWon = finished();
+    guestWon.seats[0] = { ...guestWon.seats[0], status: 'eliminated', eliminatedInHand: 12 };
+    guestWon.seats[1] = { ...guestWon.seats[1], status: 'active' };
+    expect(rematchOf(guestWon, 'u').story).toMatch(/Rita won last time and isn't here tonight/);
+    const alone = finished();
+    alone.seats.splice(1, 1);
+    expect(rematchOf(alone, 'u').story).toMatch(/the same faces/);
+  });
+
+  it('calls nobody an early loser who came second', () => {
+    const two = finished();
+    two.seats = [two.seats[0], two.seats[2]];
+    two.bots = [two.bots[0]];
+    expect(rematchOf(two, 'u').playStyles.Vex).toEqual({ style: 'steady', since: 0 });
+  });
+
   it('starts the first to go cautious and everybody else as usual', () => {
     const { playStyles } = rematchOf(finished(), 'u');
     expect([playStyles.Vex.style, playStyles.Mara.style]).toEqual(['steady', 'cautious']);

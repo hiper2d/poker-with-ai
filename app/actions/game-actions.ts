@@ -25,7 +25,7 @@ import type { Bot, Game, GameMessage, Seat } from '@/models/game';
 import { GAME_STATES, RECIPIENT_ALL } from '@/models/game';
 import type { GamePreview, GamePreviewInput } from '@/models/preview';
 import { getTierAndKeys } from '@/lib/api-keys';
-import { dealModels, validateModelUsageForTier } from '@/lib/model-access';
+import { allowedCast, dealModels, validateModelUsageForTier } from '@/lib/model-access';
 import { FREE_TIER_LIMITS } from '@/config/tiers';
 import { configureStoryAgent } from '@/config/models';
 import { getUserBalance } from '@/lib/user-balance';
@@ -283,9 +283,10 @@ async function openRematch(gameId: string): Promise<string> {
   // The texts were screened when the first table opened, and nobody could edit them since.
   const { tier } = await getTierAndKeys(email);
   await assertTierAllowsNewGame(email, tier);
-  validateModelUsageForTier(tier, last.gameMasterAiType, last.bots.map((b) => b.aiType));
+  const cast = allowedCast(tier, last.gameMasterAiType, last.bots.map((b) => b.aiType));
+  validateModelUsageForTier(tier, cast.gm, cast.bots);
 
-  const { story, oldSeats, ...next } = rematchOf(last, email);
+  const { story, oldSeats, ...next } = rematchOf({ ...last, bots: last.bots.map((b, i) => ({ ...b, aiType: cast.bots[i] })) }, email);
   const now = Date.now();
   const id = `${last.id.replace(/-\d+$/, '')}-${now}`;
   const pictures = last.images?.status === 'ready';
@@ -298,7 +299,7 @@ async function openRematch(gameId: string): Promise<string> {
     createdBy: email,
     createdWithTier: tier,
     humanPlayerName: last.humanPlayerName,
-    gameMasterAiType: last.gameMasterAiType,
+    gameMasterAiType: cast.gm,
     createdAt: now,
     ...(last.artStyle ? { artStyle: last.artStyle } : {}),
     // The same faces: copied, not drawn and paid for again.

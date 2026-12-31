@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MemoryDb } from '@/lib/local/memory-db';
 
-const who = vi.hoisted(() => ({ email: 'host@x.test', balance: 5, drawn: [] as (() => unknown)[] }));
+const who = vi.hoisted(() => ({ email: 'host@x.test', balance: 5, drawn: [] as (() => unknown)[], stop: null as Error | null }));
 vi.mock('next/server', () => ({ after: (run: () => unknown) => { who.drawn.push(run); } }));
 vi.mock('@/auth', () => ({ auth: async () => ({ user: { email: who.email } }) }));
 vi.mock('@/lib/logging/logger', () => {
@@ -9,6 +9,7 @@ vi.mock('@/lib/logging/logger', () => {
   return { logger, Logger: class {} };
 });
 vi.mock('@/lib/api-keys', () => ({ getApiKeysForUser: async () => ({}), getTierAndKeys: async () => ({ tier: 'paid', apiKeys: {} }) }));
+vi.mock('@/lib/spend-guard', () => ({ assertCanSpend: async () => { if (who.stop) throw who.stop; } }));
 vi.mock('@/lib/user-balance', () => ({ getUserBalance: async () => who.balance }));
 vi.mock('@/lib/firebase/server', async (original) => {
   const { MemoryDb } = await import('@/lib/local/memory-db');
@@ -22,6 +23,7 @@ vi.mock('@/lib/firebase/server', async (original) => {
 import { SUPPORTED_MODELS } from '@/config/models';
 import { db as realDb } from '@/lib/firebase/server';
 import { gameWith } from '@/lib/game/test-fixtures';
+import { SpendLimitError } from '@/lib/spend-limits';
 import type { Game } from '@/models/game';
 import { playAgain } from './game-actions';
 
@@ -31,7 +33,7 @@ const aiType = SUPPORTED_MODELS[0].id;
 const portrait = (x: number) => ({ framing: { card: { left: x, top: 0, width: 1, height: 1 }, circle: { x, y: 0, d: 1 } }, bg: { size: '1', position: String(x) } });
 
 beforeEach(async () => {
-  Object.assign(who, { email: 'host@x.test', balance: 5, drawn: [] });
+  Object.assign(who, { email: 'host@x.test', balance: 5, drawn: [], stop: null });
   const { bots } = gameWith({});
   const game = gameWith({
     id: 'dune-1',
@@ -77,6 +79,18 @@ describe('playAgain', () => {
     await games.doc('dune-1').update({ images: { status: 'failed' } });
     expect((await second()).images).toEqual({ status: 'pending' });
     expect(who.drawn).toHaveLength(1);
+  });
+
+  it('keeps pictures waiting when the day is used up, and gives up on a real failure', async () => {
+    await games.doc('dune-1').update({ images: { status: 'failed' } });
+    const { id } = await second();
+    const status = async () => ((await games.doc(id).get()).data() as unknown as Game).images?.status;
+    who.stop = new SpendLimitError('day', 'Used up.');
+    await who.drawn[0]();
+    expect(await status()).toBe('pending');
+    who.stop = new Error('broken');
+    await who.drawn[0]();
+    expect(await status()).toBe('failed');
   });
 
   it('is for the host, after the end, and with money left', async () => {

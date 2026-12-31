@@ -24,14 +24,17 @@ function describe(hands: { descr: string; cards: { value: string }[] }[]): strin
 
 /**
  * What a player holds right now, for their own eyes: "Two Pair, A's & Q's". Before the flop only a pair
- * is worth a word. When the board alone is as good, it says so: everybody has that hand.
+ * is worth a word. When what counts lies on the board, it says so, because everybody has that. Only a flush
+ * on the board can be beaten by a card that the name doesn't show.
  */
 export function handSoFar(holeCards: Card[], board: Card[]): string | null {
   if (holeCards.length < 2) return null;
   const mine = Hand.solve([...holeCards, ...board]);
   if (!board.length) return holeCards[0][0] === holeCards[1][0] ? describe([mine])[0] : null;
+  const shared = Hand.solve([...board]);
   const name = describe([mine])[0];
-  return name === describe([Hand.solve([...board])])[0] ? `${name}, on the board` : name;
+  const better = name.startsWith('Flush') && !Hand.winners([mine, shared]).includes(shared);
+  return name === describe([shared])[0] && !better ? `${name}, on the board` : name;
 }
 
 /**

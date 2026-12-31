@@ -14,11 +14,11 @@ describe('nightOf', () => {
 
   it('names your biggest pot, and the biggest one when it was somebody else\'s', () => {
     const handHistory = [record(1, 'Paul', 900), record(2, 'Paul', 2_000, { showdown: undefined }), record(3, 'Vex', 5_000)];
-    expect(nightOf(gameWith({ handHistory }))).toEqual([
+    expect(nightOf(gameWith({ status: 'GAME_OVER', handHistory }))).toEqual([
       { label: 'Your biggest pot', text: '2,000, and nobody called' },
       { label: 'Biggest pot of the night', text: "Vex: 5,000 with Pair, A's" },
     ]);
-    expect(nightOf(gameWith({ handHistory: handHistory.slice(0, 2) })).map((l) => l.label)).toEqual(['Biggest pot of the night']);
+    expect(nightOf(gameWith({ handHistory: handHistory.slice(0, 2) })).map((l) => l.label)).toEqual(['Biggest pot so far']);
   });
 
   it('knows whom you sent home and who will remember you', () => {

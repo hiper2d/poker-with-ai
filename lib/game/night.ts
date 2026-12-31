@@ -12,7 +12,7 @@ export interface NightLine {
   relation?: Relation;
 }
 
-type Played = Pick<Game, 'seats' | 'bots' | 'handHistory' | 'relations' | 'humanPlayerName'>;
+type Played = Pick<Game, 'status' | 'seats' | 'bots' | 'handHistory' | 'relations' | 'humanPlayerName'>;
 
 const pots = (game: Played) =>
   game.handHistory
@@ -26,11 +26,13 @@ export function nightOf(game: Played): NightLine[] {
   const biggest = all[0];
   const yours = all.find((p) => p.name === you);
   const lines: NightLine[] = [];
+  // Whoever goes out early sees this while the others play on.
+  const top = game.status === 'GAME_OVER' ? 'Biggest pot of the night' : 'Biggest pot so far';
   if (yours) {
-    lines.push({ label: yours === biggest ? 'Biggest pot of the night' : 'Your biggest pot', text: `${chips(yours.amountWon)}${yours.how}` });
+    lines.push({ label: yours === biggest ? top : 'Your biggest pot', text: `${chips(yours.amountWon)}${yours.how}` });
   }
   if (biggest && biggest !== yours) {
-    lines.push({ label: 'Biggest pot of the night', text: `${biggest.name}: ${chips(biggest.amountWon)}${biggest.how}` });
+    lines.push({ label: top, text: `${biggest.name}: ${chips(biggest.amountWon)}${biggest.how}` });
   }
   const gone = game.seats.filter((s) => s.name !== you && s.status === 'eliminated' && sentHomeBy(game, s.name) === you);
   if (gone.length) lines.push({ label: 'You sent home', text: nameList(gone.map((s) => s.name)) });

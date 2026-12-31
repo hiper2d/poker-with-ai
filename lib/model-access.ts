@@ -77,6 +77,27 @@ export function deckCapacity(modelIds: string[], tier: UserTier, gmModelId?: str
 }
 
 /**
+ * A cast from an earlier game on today's tier: whoever is allowed keeps their model, the others get the least
+ * used one that is. Somebody who paid then and plays for free now can still meet the same characters.
+ */
+export function allowedCast(tier: UserTier, gmModelId: string, botModelIds: string[]): { gm: string; bots: string[] } {
+  const used = new Map<string, number>();
+  const times = (id: string) => used.get(id) ?? 0;
+  const room = (id: string) => {
+    const limit = getPerGameModelLimit(id, tier);
+    return limit === FREE_TIER_UNLIMITED || times(id) < limit;
+  };
+  const seat = (wanted: string): string => {
+    const id = resolveModelId(wanted);
+    const taken = room(id) ? id : getCandidateModelIdsForTier(tier).filter(room).sort((a, b) => times(a) - times(b))[0];
+    if (!taken) throw new PlayerError('There are not enough models for these characters right now.');
+    used.set(taken, times(taken) + 1);
+    return taken;
+  };
+  return { gm: seat(gmModelId), bots: botModelIds.map(seat) };
+}
+
+/**
  * Deals bot models from the selected deck, shuffled, respecting free-tier per-model caps
  * (cycling freely on the paid tier). Throws when free-tier capacity can't cover botCount.
  */

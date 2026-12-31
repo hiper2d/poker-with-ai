@@ -11,7 +11,12 @@ describe('handSoFar', () => {
     expect(handSoFar(['Qd', '3s'], ['Qs', '3h', '7d', 'Ts'])).toBe("Two Pair, Q's & 3's");
     expect(handSoFar(['Qd', '3s'], ['Ts', '4h', '7d'])).toBe('Q High');
   });
-  it('says when the board alone is as good', () => {
+  it('tells a better flush from the one on the board', () => {
+    const board = ['Kh', 'Qh', '9h', '5h', '2h'] as const;
+    expect(handSoFar(['Jh', '3s'], [...board])).toBe('Flush, K High');
+    expect(handSoFar(['Jc', '3s'], [...board])).toBe('Flush, K High, on the board');
+  });
+  it('says when what counts lies on the board', () => {
     expect(handSoFar(['Ad', '6d'], ['7h', '4h', '3s', '2s', '4c'])).toBe("Pair, 4's, on the board");
     expect(handSoFar(['7d', '2c'], ['Ks', '9h', '4d'])).toBe('K High, on the board');
   });

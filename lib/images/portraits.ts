@@ -37,6 +37,7 @@ import { COLLECTIONS, db } from '@/lib/firebase/server';
 import { expiryDate } from '@/lib/game/ttl';
 import { sanitizeArtStyle } from '@/lib/images/art-style';
 import { assertCanSpend } from '@/lib/spend-guard';
+import { SpendLimitError } from '@/lib/spend-limits';
 import { logger } from '@/lib/logging/logger';
 import type { Game, GameImages, ImageRefusal, PortraitEntry } from '@/models/game';
 
@@ -278,7 +279,8 @@ export async function runPortraitGeneration(gameId: string): Promise<void> {
     const refused = isImageRefusalError(error);
     log[refused ? 'warn' : 'error']('portrait draw failed', { gameId, refused, error: String(error), costUSD: ledger.spentUSD });
     if (refused) await recordRefusal(gameId, 'cast', error);
-    await ref.update({ 'images.status': 'failed' }).catch(() => {});
+    // A used-up day is no failure: nothing was drawn yet, and the next visit asks again.
+    await ref.update({ 'images.status': error instanceof SpendLimitError ? 'pending' : 'failed' }).catch(() => {});
     if (ledger.spentUSD > 0) await bill(game, ledger.spentUSD);
   }
 }
