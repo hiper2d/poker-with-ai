@@ -128,6 +128,11 @@ export default function RulesPage() {
             characters again. Everybody gets new chips, but they keep what they feel about you, and whoever you sent home
             likes you a little less.
           </li>
+          <li>
+            <span className="text-cream">Word gets around.</span> Every night has three dares for you: one for your tongue,
+            one for a rival, one for the cards. The dares you have done decide what people call you, from a stranger to a
+            legend. Your nights are counted on the Tables page, and the characters of a new table have heard of you.
+          </li>
         </ul>
       </Section>
 

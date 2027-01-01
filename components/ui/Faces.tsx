@@ -32,7 +32,8 @@ const heart = (x: number) => `M${x} 12.8l-2.6-2.6a1.5 1.5 0 0 1 2.6-1.7 1.5 1.5 
 
 function Face({ look, label, size }: { look: Look; label: string; size: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={label} className="block flex-none">
+    // As a style and not as attributes, which a zoomed felt would enlarge in Chrome.
+    <svg style={{ width: size, height: size }} viewBox="0 0 24 24" role="img" aria-label={label} className="block flex-none">
       <title>{label}</title>
       <circle cx="12" cy="12" r="11" fill={look.color} stroke="#1b1b1b" strokeWidth="1.5" />
       {look.hearts ? (

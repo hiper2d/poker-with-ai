@@ -372,6 +372,28 @@ html {
   border: var(--t-bw) solid var(--t-felt-edge);
 }
 
+/* On a computer the felt fills the room between the headline and the buttons. On a low screen it gets
+   flatter, and below that everything on it smaller, so that it never lies on something else. */
+.felt-room {
+  container-type: size;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+.felt-room .table-felt {
+  flex: none;
+  width: min(100%, 880px);
+  height: min(100cqh, min(100cqw, 880px) / 1.62);
+  aspect-ratio: auto;
+}
+@container (max-height: 420px) {
+  .felt-room .table-felt > * { zoom: 0.85; }
+}
+@container (max-height: 340px) {
+  .felt-room .table-felt > * { zoom: 0.7; }
+}
+
 /* seat plate */
 .seat-pill {
   display: flex;

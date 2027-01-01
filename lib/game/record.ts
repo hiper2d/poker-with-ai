@@ -84,9 +84,9 @@ export function withNight(record: PlayerRecord | undefined, entry: NightEntry): 
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** "5 nights, 2 won, 6 sent home, 9 dares" */
+/** "5 nights, 2 won, 6 sent home, 9 dares". What has not happened yet is left out. */
 export const recordLine = (r: PlayerRecord): string =>
-  [count(r.nights, 'night', 'nights'), `${r.won} won`, `${r.sentHome} sent home`, count(r.dares, 'dare', 'dares')].join(', ');
+  [count(r.nights, 'night', 'nights'), r.won && `${r.won} won`, r.sentHome && `${r.sentHome} sent home`, r.dares && count(r.dares, 'dare', 'dares')].filter(Boolean).join(', ');
 
 /** The name this night has earned, when it is a new one. */
 export function newName(record: PlayerRecord, gameId: string): string | null {

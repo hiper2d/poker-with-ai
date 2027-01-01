@@ -34,6 +34,7 @@ describe('withNight', () => {
     expect(one).toMatchObject({ nights: 1, won: 1, sentHome: 2, dares: 2 });
     expect(withNight(one, entry({ place: 1, dares: 3 }))).toBe(one);
     expect(recordLine(one)).toBe('1 night, 1 won, 2 sent home, 2 dares');
+    expect(recordLine(withNight(undefined, entry()))).toBe('1 night');
   });
 
   it('keeps the last ten nights and all the sums', () => {

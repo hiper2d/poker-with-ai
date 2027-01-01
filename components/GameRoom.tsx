@@ -852,7 +852,7 @@ export default function GameRoom({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* top bar — a single line on phones: "Hand" and the blinds give way first,
             then the theme name and the thinking notice truncate */}
-        <div className="flex flex-none items-center gap-2.5 border-b border-line px-3 py-2 sm:gap-4 sm:px-6 sm:py-3">
+        <div className="flex flex-none items-center gap-2.5 border-b border-line px-3 py-2 sm:gap-4 sm:px-6 sm:py-3 [@media(max-height:800px)]:!py-1.5">
           <button
             type="button"
             onClick={() => setGameDialog(true)}
@@ -938,16 +938,16 @@ export default function GameRoom({
 
         {/* last event banner: a short headline; click for the full text */}
         {lastEvent && typeof lastEvent.msg === 'string' && (
-          <div className="flex-none px-3 pt-2 sm:px-6 sm:pt-3">
+          <div className="flex-none px-3 pt-2 sm:px-6 sm:pt-3 [@media(max-height:800px)]:!pt-2">
             <button
               key={lastEvent.id}
               onClick={() => setEventOpen(true)}
               title="Show the full event"
-              className={`event-banner row-in flex w-full items-center gap-3.5 rounded-2xl border bg-panel px-3.5 py-2 text-left shadow-theme transition hover:border-gold-dark sm:px-4.5 sm:py-3 ${isBigMoment(lastEvent) || isWordsShowing(lastEvent) ? 'border-gold' : 'border-line'}`}
+              className={`event-banner row-in flex w-full items-center gap-3.5 rounded-2xl border bg-panel px-3.5 py-2 text-left shadow-theme transition hover:border-gold-dark sm:px-4.5 sm:py-3 [@media(max-height:800px)]:!py-1.5 ${isBigMoment(lastEvent) || isWordsShowing(lastEvent) ? 'border-gold' : 'border-line'}`}
             >
               <span className="h-2 w-2 flex-none rounded-full bg-gold shadow-[0_0_12px_2px_color-mix(in_srgb,var(--t-acc)_50%,transparent)]" />
               <div className="flex min-w-0 flex-col">
-                <div className="text-[10px] uppercase tracking-[0.2em] text-sage">Last event</div>
+                <div className="text-[10px] uppercase tracking-[0.2em] text-sage [@media(max-height:800px)]:hidden">Last event</div>
                 <div className={`truncate font-serif text-lg leading-tight text-cream sm:text-xl ${isBigMoment(lastEvent) || isWordsShowing(lastEvent) ? '!text-gold-pale' : ''}`}>{headline(game, lastEvent)}</div>
               </div>
               <div className="flex-1" />
@@ -976,8 +976,8 @@ export default function GameRoom({
 
         {/* table */}
         {/* pt clears the top seat's overhang (half a pill + the ACTING badge) */}
-        <div className="flex min-h-0 flex-1 items-center justify-center px-3 pb-1 pt-4 sm:px-10 sm:pb-2 sm:pt-8 xl:px-24">
-          <div className="w-full max-w-[880px]">
+        <div className="flex min-h-0 flex-1 px-3 pb-1 pt-4 sm:px-10 sm:pb-2 sm:pt-8 xl:px-24">
+          <div className="felt-room">
             <PokerTable
               game={game}
               bubbles={bubbles}
@@ -1675,11 +1675,12 @@ function EndPanel({ game, messages, acting, autoDeal, onSkip, onAutoDeal, classN
             New table
           </Link>
         </div>
+        {!narrow && !champion && !canSkip && !runsTable(game) && <div className="end-hint mt-2 text-[12px] text-sage">The others play on. Stay and watch, if you like.</div>}
         {!narrow && (canRepeat || canSkip) && (
-          <div className="mt-2 text-[12px] text-sage">{canRepeat ? 'They remember tonight.' : 'Skipping plays the other hands out at once, without the talk.'}</div>
+          <div className="end-hint mt-2 text-[12px] text-sage">{canRepeat ? 'They remember tonight.' : 'Skipping plays the other hands out at once, without the talk.'}</div>
         )}
       </div>
-      {story.length > 0 && <NightStory lines={story} className="hidden border-l border-line pl-8 lg:grid [&>div:nth-child(n+5)]:hidden" />}
+      {story.length > 0 && <NightStory lines={story} className="hidden border-l border-line pl-8 lg:grid [&>div:nth-child(n+5)]:hidden [@media(max-height:800px)]:[&>div:nth-child(n+3)]:hidden" />}
     </div>
   );
 }
@@ -2730,7 +2731,7 @@ function HeroBar({
   }, [hand?.street, hand?.currentBet, myTurn]);
 
   if (isOut(game)) {
-    return <EndPanel game={game} messages={messages} acting={acting} autoDeal={autoDeal} onSkip={onSkip} onAutoDeal={onAutoDeal} className="mx-6 mb-3 mt-3 flex-none r-md shadow-theme border border-line bg-panel px-4 py-3" />;
+    return <EndPanel game={game} messages={messages} acting={acting} autoDeal={autoDeal} onSkip={onSkip} onAutoDeal={onAutoDeal} /* the top margin is for the bottom seat, which hangs below the felt */ className="mx-6 mb-3 mt-8 flex-none r-md shadow-theme border border-line bg-panel px-4 py-3 [@media(max-height:800px)]:mb-2 [@media(max-height:800px)]:py-2 [@media(max-height:800px)]:[&_.end-hint]:hidden" />;
   }
   if (justSat(game)) return <JustSat game={game} acting={acting} onNextHand={onNextHand} className="flex flex-none items-center gap-4 px-3 pb-2.5 sm:px-6 sm:pb-5" />;
   if (!hand || !me) return <div className="h-5 flex-none" />;

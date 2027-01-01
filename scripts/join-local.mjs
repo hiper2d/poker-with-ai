@@ -1,6 +1,7 @@
 // Two people at one local table (POKER_LOCAL=1): the host opens it and invites, Rita takes a character's seat.
-//   node scripts/join-local.mjs http://localhost:3214 [width height] [away|gone|short]
+//   node scripts/join-local.mjs http://localhost:3214 [width height] [away|gone|short|end]
 //   away: Rita never acts, for 75 seconds.  gone: the host deals and leaves, and Rita's page takes over after 30 seconds
+//   end: both go all in until the night is over, then both ends are photographed
 import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
@@ -94,8 +95,37 @@ try {
     console.log('the host left:', seen);
     await p.goto(base + path);
   }
+  if (manner === 'end') {
+    const over = (page) => page.eval(`/takes? it all/.test(document.body.innerText)`);
+    const allIn = async (page) => {
+      if (!(await page.eval(`!!${button('^fold$')}`))) return;
+      if (!(await pressIn(page, '^(raise|bet)'))) return pressIn(page, '^(check|call)');
+      await page.wait(100);
+      await pressIn(page, '^all in$');
+      await page.wait(100);
+      // Two buttons are called that now: the size, and behind it the move itself.
+      await page.eval(`[...document.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent && /^(all in|(raise|bet) [\\d,]+)$/i.test(b.innerText.trim())).at(-1)?.click()`);
+    };
+    const end = Date.now() + 35_000;
+    const seen = {};
+    while (Date.now() < end && !((await over(p)) && (await over(rita)))) {
+      await Promise.all([p, rita].map(allIn));
+      for (const [who, page] of [['host', p], ['guest', rita]]) {
+        if (!seen[who] && (await page.eval(`/You are out in/.test(document.body.innerText)`))) { seen[who] = 'went out'; await page.shot(`shots/join-${width}-${who}-out.png`); }
+      }
+      if (await press('^skip to the end$')) seen.skipped = true;
+      await press('^(deal next hand|watch)$');
+      await p.wait(50);
+    }
+    await p.wait(2000);
+    for (const [who, page] of [['host', p], ['guest', rita]]) {
+      await page.shot(`shots/join-${width}-${who}-end.png`);
+      console.log(who, await over(page), await page.eval(`document.body.innerText.match(/(They call you[^\\n]*|So far:[^\\n]*)/g)?.join(' ')`));
+    }
+    console.log(seen);
+  }
   const turns = { host: 0, rita: 0, hands: 0 };
-  for (const end = Date.now() + ({ away: 75_000, gone: 6_000, short: 2_000 }[manner] ?? 15_000); Date.now() < end; await p.wait(250)) {
+  for (const end = Date.now() + ({ away: 75_000, gone: 6_000, short: 2_000, end: 0 }[manner] ?? 15_000); Date.now() < end; await p.wait(250)) {
     if (await press('^(check|call)')) turns.host++;
     if (await press('^deal next hand$')) turns.hands++;
     if (manner === 'away') {
