@@ -129,11 +129,11 @@ What both strangers missed: dares and won nights led nowhere.
       (`scripts/felt-local.mjs` measures it).
 - [x] Found on the way: both the winner and the loser commented on every hand, so a free table had used its 60 replies after about 30 of 90 hands. After that nobody
       answered, and nobody had last words. The limit is the same, but now it lasts the night (`lib/game/chat-router.ts`).
-- [ ] Six shown hands at the end on a 650 pixel screen still touch the board and the result.
+- [x] Six shown hands on a low computer screen (650 and 720 pixels) no longer touch the board
 - [x] From two strangers (2026-12-31, three seats, a low laptop and a phone): the end panel and the talk squeezed the felt of a 740 pixel phone; "You are
       out in 2nd place" for a moment when the night was already decided; cut-off themes hid which night it was; a new table says that it has heard of you.
 - [ ] From the same two, still open: "You win 100" when 50 of it were your own; the final screen drops the quote that the first one had on a low screen;
-      your own losing hand touches the board on a low computer screen; they would like chips won, the best hand and a score against each rival on the profile.
+      they would like chips won, the best hand and a score against each rival on the profile.
 - [ ] Nights from before this don't count. Right thresholds for the names? They are at the top of `lib/game/record.ts`.
 
 ## Built: duplicate accounts

@@ -2515,9 +2515,9 @@ function PokerTable({
   // Shown hands lie right in front of their seat, clear of the middle, where the result is.
   const shownPos = (i: number) => {
     const { left, top } = seatPos(i);
-    if (Math.abs(left - 50) < 35) return { left, top: top + (50 - top) * 0.42 };
+    if (Math.abs(left - 50) < 35) return { left, top: top + (50 - top) * (top > 55 ? 0.38 : 0.42) };
     // Beside the lower seats the board is near, so those stay closer to the seat.
-    return top > 55 ? { left: left + (50 - left) * 0.46, top } : { left: left + (50 - left) * 0.53, top: top - 5 };
+    return top > 55 ? { left: left + (50 - left) * 0.42, top: top + 2 } : { left: left + (50 - left) * 0.53, top: top - 5 };
   };
 
   // Detect bets (chips fly seat → stack) and street changes (stacks sweep → pot).
