@@ -121,7 +121,8 @@ export default function RulesPage() {
           <li>
             <span className="text-cream">The cards get to them.</span> The face on a seat shows how
             a rival is playing: scared, cautious, steady, bold or reckless. Big wins and big losses
-            move it, quiet hands calm it down. Tap the seat to read why.
+            move it, quiet hands calm it down. Tap the seat to read why. When a bold or reckless rival turns over next to nothing
+            at a showdown, the table says what it cost them, and whether that was your doing.
           </li>
           <li>
             <span className="text-cream">You may show what nobody called.</span> When everybody folds to you, you can turn your

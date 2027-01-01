@@ -24,6 +24,7 @@ import { routeChat } from '@/lib/ai/pit-boss';
 import { isAiCallError, isResponseFormatFailure, type AiCallError } from '@/lib/ai/errors';
 import { actionMessage, boardMessage, dealHand, fromGm, payOut, wentOut } from '@/lib/game/hand-step';
 import { botShows, showHand } from '@/lib/game/show';
+import { tellText } from '@/lib/game/tell';
 import { canPlayOut, playOut } from '@/lib/game/play-out';
 import { isHost, seatOf } from '@/lib/game/players';
 import { recordNights } from '@/lib/player-record';
@@ -941,7 +942,9 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
   const winner = result.winners[0]?.name ?? '';
   const shown = botShows(game, winner) ? showHand(game, winner) : null;
   if (shown) game.handHistory = [...game.handHistory.slice(0, -1), shown.record];
-  const resultText = shown ? `${paid} ${shown.text}` : paid;
+  // Whoever lost their head hears it, too, and may have something to say about whose doing it was.
+  const tell = tellText(game.handHistory.at(-1)!, '');
+  const resultText = [paid, shown?.text, tell].filter(Boolean).join(' ');
   await saveGame(game, [fromGm(game, 'HAND_RESULT', paid), ...(shown ? [fromGm(game, 'SHOWN', shown.text)] : [])], (now) => ({
     styles: styleChanges(now, hand, result),
     relations: relationChanges(now, hand, result),
