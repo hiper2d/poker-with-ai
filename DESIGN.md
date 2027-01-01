@@ -79,6 +79,9 @@ Everything is ordered by how often it changes, because providers cache an exact 
 - `lib/game/event-feed.ts` (pure) turns the log into the events list: one paragraph for the moves of a street, all-ins and results
   that stand out, nothing about the Pit Boss. The log itself keeps a line per move, because the bots read it.
 - When the player's words changed a play style, the first move that fits it says so (`wordsShow` in `lib/game/play-style.ts`).
+- Whoever bet and got everybody to fold may show their cards (`lib/game/show.ts`, pure; `showCards` in `app/actions/play-actions.ts`). From four big blinds won, a
+  bluff makes each character who folded to it one step bolder, a strong hand one step more careful. Bold and reckless characters sometimes show a person a bluff. Code
+  decides that, and only the winner's own cards ever go into the record (`shown`). The last one who folded may answer, within the replies of the night.
 - While the board runs out, the log goes as far as the call (`beforeRunOut` in `lib/game/live-view.ts`), never as far as the cards that are still to come.
 - The sizes offered for a raise are in `lib/game/bet-size.ts`. A raise by the pot counts the call first.
 - Blinds and button follow the dead button rule (`nextPositions` in `lib/game/flow.ts`).

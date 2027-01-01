@@ -103,6 +103,19 @@ asked you to deal with the characters.
 - [ ] Are they too hard or too easy? Two of three were done by hand 3 with three seats, with stand-ins. Only real models can tell for the two about play styles. The numbers are at the top of the file.
 - `node scripts/dares-local.mjs http://localhost:3214 390 844` shows them and plays until one is done.
 
+## Built: showing your cards (2027-01-01)
+
+Marlow's own idea: a bluff that worked was a secret, and nothing came of it. Now it is a way to deal with the characters, like words.
+
+- [x] Whoever bet and got everybody to fold may show (`lib/game/show.ts`). From four big blinds won, a bluff makes those who folded bolder and a strong hand makes them
+      more careful, one step each. Only hot characters become reckless over it. The button says what it will do, and no model is asked for that.
+- [x] The last one who folded may answer it (one reply out of the night's budget). Everybody's notes say what was shown.
+- [x] Bold and reckless characters show a person their bluff about every second time. Code decides it.
+- [x] A fourth dare for the cards: win with a bluff and show it. This changes the third dare of tables that are open now.
+- [x] Shown bluffs are counted in the record, and the next table has heard of them
+- [ ] Is one step right, and four big blinds? With real models only. The numbers are at the top of the file.
+- `node scripts/show-local.mjs http://localhost:3214 1280 720 4` limps in, bets everything on the flop and shows. `/dev/table?show=bluff` and `shown` are the two layouts.
+
 ## Built: a record across nights (2026-12-31)
 
 What both strangers missed: dares and won nights led nowhere.
@@ -166,7 +179,7 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
   `poker_requestStats` and `poker_screenCalls` are on: /privacy names their times, too.
 - New collection `poker_devices` and the fields `sharesWith`, `sharesSince`, `sharesWithNobody`, `deviceSeenAt` in `poker_users`. No client may read or
   write them.
-- New server-only field `record` in `poker_users` (nights, wins, dares, the last ten tables with their themes). No client may write it.
+- New server-only field `record` in `poker_users` (nights, wins, dares, shown bluffs, the last ten tables with their themes). No client may write it.
 - `AUTH_SECRET` keys the hashes. When it changes, computers and addresses are no longer recognised, browsers still are.
 
 - New server-only fields in `poker_games`: `driver`, `noMoney`, `paidBy`. All three hold emails, so no client may read a game document directly.
@@ -220,4 +233,6 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 - [ ] Dares: can a character be talked into being reckless or scared in a night, or into a close friend, with words a person would really write?
 - [ ] The record: after a finished night the Tables page counts it. Do the characters of the next new table know it, without reciting the numbers?
 - [ ] Talk over a whole free night: does the table stay alive without using up its replies? The pace is in `chatBudget` in `config/game.ts`.
+- [ ] Show a bluff: does whoever folded answer it in character, and do they call more in the next hands? Then show a strong hand: do they fold more?
+- [ ] A character that shows a bluff: does its own line fit what it just showed?
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away

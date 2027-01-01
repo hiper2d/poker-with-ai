@@ -46,6 +46,22 @@ describe('withNight', () => {
   });
 });
 
+describe('shown bluffs', () => {
+  it('are counted, and the next table has heard of them', () => {
+    const shown = { ...won(2, 'Paul'), shown: { name: 'Paul', cards: ['7c', '2d'], bluff: true } };
+    const theirs = { ...won(3, 'Mara'), shown: { name: 'Mara', cards: ['7c', '2d'], bluff: true } };
+    const seats = [seat(0, 'Paul', { isHuman: true, player: 'u', ...out(4) }), seat(2, 'Mara'), seat(3, 'Vex')];
+    const night = nightEntry(gameWith({ seats, handHistory: [shown, theirs, won(4, 'Mara')] }), [], 'u', 5)!;
+    expect(night.bluffs).toBe(1);
+    // A record from before has no count yet.
+    const all = withNight(record({ bluffs: undefined }), { ...night, id: 'b' });
+    expect(all.bluffs).toBe(1);
+    expect(reputationOf(all, 'Paul')).toContain('Paul has shown off 1 bluff that somebody folded to.');
+    expect(reputationOf(record(), 'Paul')).not.toContain('bluff');
+    expect(recordLine(all)).toContain('1 bluff shown');
+  });
+});
+
 describe('names', () => {
   it('come from dares', () => {
     expect([0, 1, 2, 6, 15, 30, 99].map(nameFor)).toEqual(['a stranger', 'a stranger', 'a familiar face', 'a regular', 'trouble', 'a legend', 'a legend']);

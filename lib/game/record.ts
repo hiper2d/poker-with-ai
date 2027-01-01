@@ -19,6 +19,8 @@ export interface NightEntry {
   seats: number;
   sentHome: string[];
   dares: number;
+  /** Bluffs the player won with and then showed. Missing before 2027. */
+  bluffs?: number;
   at: number;
 }
 
@@ -27,6 +29,7 @@ export interface PlayerRecord {
   won: number;
   sentHome: number;
   dares: number;
+  bluffs?: number;
   /** The newest first. */
   recent: NightEntry[];
 }
@@ -65,6 +68,7 @@ export function nightEntry(game: Game, messages: GameMessage[], email: string, n
     seats: game.seats.length,
     sentHome: game.seats.filter((s) => s.name !== you && s.status === 'eliminated' && sentHomeBy(game, s.name) === you).map((s) => s.name),
     dares: daresOf(mine, messages).filter((d) => d.state === 'done').length,
+    bluffs: game.handHistory.filter((h) => h.shown?.name === you && h.shown.bluff).length,
     at: now,
   };
 }
@@ -78,6 +82,7 @@ export function withNight(record: PlayerRecord | undefined, entry: NightEntry): 
     won: old.won + (entry.place === 1 ? 1 : 0),
     sentHome: old.sentHome + entry.sentHome.length,
     dares: old.dares + entry.dares,
+    bluffs: (old.bluffs ?? 0) + (entry.bluffs ?? 0),
     recent: [entry, ...old.recent].slice(0, RECENT_MAX),
   };
 }
@@ -86,7 +91,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 /** "5 nights, 2 won, 6 rivals sent home, 9 dares". What has not happened yet is left out. */
 export const recordLine = (r: PlayerRecord): string =>
-  [count(r.nights, 'night', 'nights'), r.won && `${r.won} won`, r.sentHome && `${count(r.sentHome, 'rival', 'rivals')} sent home`, r.dares && count(r.dares, 'dare', 'dares')].filter(Boolean).join(', ');
+  [count(r.nights, 'night', 'nights'), r.won && `${r.won} won`, r.sentHome && `${count(r.sentHome, 'rival', 'rivals')} sent home`, r.dares && count(r.dares, 'dare', 'dares'), r.bluffs && `${count(r.bluffs, 'bluff', 'bluffs')} shown`].filter(Boolean).join(', ');
 
 /** The name this night has earned, when it is a new one. */
 export function newName(record: PlayerRecord, gameId: string): string | null {
@@ -111,6 +116,7 @@ export function reputationOf(record: PlayerRecord | undefined, name: string): st
     `${name} has played ${count(record.nights, 'night', 'nights')} at tables like this one and won ${record.won || 'none'}.`,
     record.sentHome ? `${name} has sent ${count(record.sentHome, 'player', 'players')} home.` : '',
     last && last.place > 1 && last.place === last.seats && last.seats > 2 ? `Last time ${name} was the first to go.` : last?.place === 1 ? `${name} won the last one.` : '',
+    record.bluffs ? `${name} has shown off ${count(record.bluffs, 'bluff', 'bluffs')} that somebody folded to.` : '',
     `People call ${name} ${nameFor(record.dares)}.`,
   ].filter(Boolean).join(' ');
 }
