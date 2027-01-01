@@ -1,9 +1,20 @@
 import Link from 'next/link';
 import { auth } from '@/auth';
 import { listGames } from '@/app/actions/game-actions';
+import { getMyRecord } from '@/app/actions/user-actions';
 import DeleteGameButton from '@/components/DeleteGameButton';
-import { chipsOf } from '@/lib/game/result-view';
+import RecordPanel from '@/components/RecordPanel';
+import { chipsOf, finalPlace, ordinal } from '@/lib/game/result-view';
 import { sceneUrlOf } from '@/lib/images/view';
+import type { Game } from '@/models/game';
+
+/** In words for the player: the night is theirs to go on with, or how it ended for them. */
+function howItStands(game: Game): string {
+  const place = finalPlace(game, game.humanPlayerName);
+  if (place) return place === 1 ? 'you won' : `you came in ${ordinal(place)}`;
+  if (game.status === 'GAME_OVER') return 'over';
+  return game.handNumber ? 'still playing' : 'not dealt yet';
+}
 
 export default async function GamesPage() {
   const session = await auth();
@@ -14,7 +25,7 @@ export default async function GamesPage() {
       </main>
     );
   }
-  const games = await listGames();
+  const [games, record] = await Promise.all([listGames(), getMyRecord()]);
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-9">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-5">
@@ -26,6 +37,7 @@ export default async function GamesPage() {
           Host a table
         </Link>
       </div>
+      {record && <RecordPanel record={record} className="mb-6" />}
       {games.length === 0 ? (
         <p className="text-sm text-sage">
           No tables yet. You can{' '}
@@ -52,7 +64,7 @@ export default async function GamesPage() {
                   <div className="flex items-center justify-between gap-3">
                     <span className="min-w-0 truncate font-serif text-2xl text-cream">{game.theme}{game.night ? `, night ${game.night}` : ''}</span>
                     <span className="flex-none rounded-full border border-line px-2.5 py-1 text-[10px] uppercase tracking-[0.18em] text-sage">
-                      {game.status.replaceAll('_', ' ').toLowerCase()}
+                      {howItStands(game)}
                     </span>
                     {game.createdBy && <DeleteGameButton gameId={game.id} theme={game.theme} />}
                   </div>
@@ -61,7 +73,7 @@ export default async function GamesPage() {
                   </div>
                   <div className="mt-0.5 truncate text-xs text-sage-dim">{game.scene}</div>
                 </div>
-                <div className="grid grid-cols-3 gap-2.5 px-4.5 pb-4">
+                <div className="grid grid-cols-3 gap-2.5 px-4.5 py-3.5">
                   <div>
                     <div className="text-[9px] uppercase tracking-[0.2em] text-olive">Seats</div>
                     <div className="text-[15px] tabular-nums text-parchment">

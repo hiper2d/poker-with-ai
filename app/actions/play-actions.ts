@@ -25,6 +25,7 @@ import { isAiCallError, isResponseFormatFailure, type AiCallError } from '@/lib/
 import { actionMessage, boardMessage, dealHand, fromGm, payOut, wentOut } from '@/lib/game/hand-step';
 import { canPlayOut, playOut } from '@/lib/game/play-out';
 import { isHost, seatOf } from '@/lib/game/players';
+import { recordNights } from '@/lib/player-record';
 import { nextState } from '@/config/state-graph';
 import { applyAction } from '@/lib/engine/betting';
 import type { ActionType, BettingAction, HandState } from '@/lib/engine/types';
@@ -910,7 +911,9 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
   // The result is a chat trigger of its own: the winning bot gloats, the hardest-hit bot
   // vents, a bot that just busted has its last words. No Pit Boss call: who
   // reacts to a result is deterministic. Budgeted like every other reply.
-  const budget = chatBudget(game, await fetchMessages(game.id));
+  const messages = await fetchMessages(game.id);
+  await recordNights(game, messages);
+  const budget = chatBudget(game, messages);
   const reactors = resultSpeakers(result.winners.map((w) => w.name), result.stackDeltas, wentOut(game), game.bots.map((b) => b.name)).slice(0, budget.remaining);
   if (!reactors.length) return undefined;
   const queue = await enqueueChat(

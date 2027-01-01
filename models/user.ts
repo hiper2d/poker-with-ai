@@ -1,4 +1,5 @@
 import type { SpendLedger } from '@hiper2d/ai-agents';
+import type { PlayerRecord } from '@/lib/game/record';
 
 /**
  * Two tiers, werewolf's scheme exactly:
@@ -45,6 +46,8 @@ export interface PokerUser {
   deviceSeenAt?: number;
   /** Set by hand after a wrong link: this account counts for itself. */
   sharesWithNobody?: boolean;
+  /** All nights so far, counted by the server when one is over (lib/player-record.ts). */
+  record?: PlayerRecord;
   createdAt: number;
 }
 

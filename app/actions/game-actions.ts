@@ -20,6 +20,8 @@ import { assertDeviceSeen } from '@/lib/duplicates/check';
 import { deleteViews } from '@/lib/live/views';
 import { belongsTo, viewGame } from '@/lib/game/players';
 import { rematchOf, rematchProblem } from '@/lib/game/rematch';
+import { reputationOf } from '@/lib/game/record';
+import { readRecord } from '@/lib/player-record';
 import { gameExpiry, withoutExpiry } from '@/lib/game/ttl';
 import type { Bot, Game, GameMessage, Seat } from '@/models/game';
 import { GAME_STATES, RECIPIENT_ALL } from '@/models/game';
@@ -229,6 +231,7 @@ async function openTable(input: GamePreviewInput, preview: GamePreview): Promise
     chatWatermark: 0,
   }));
 
+  const reputation = reputationOf(await readRecord(email), input.humanPlayerName);
   const game: Game = {
     ...newTable(seats, bots),
     id,
@@ -242,6 +245,7 @@ async function openTable(input: GamePreviewInput, preview: GamePreview): Promise
     playStyles: startingStyles(characters),
     relations: startingRelations(characters, input.humanPlayerName),
     gameMasterAiType: input.gmModelId,
+    ...(reputation ? { reputation } : {}),
     createdAt: now,
     ...(artStyle ? { artStyle } : {}),
     // Drawn after the response is sent (below); the table opens with initials meanwhile.
@@ -289,6 +293,7 @@ async function openRematch(gameId: string): Promise<string> {
   const { story, oldSeats, ...next } = rematchOf({ ...last, bots: last.bots.map((b, i) => ({ ...b, aiType: cast.bots[i] })) }, email);
   const now = Date.now();
   const id = `${last.id.replace(/-\d+$/, '')}-${now}`;
+  const reputation = reputationOf(await readRecord(email), last.humanPlayerName);
   const pictures = last.images?.status === 'ready';
   const game: Game = {
     ...newTable(next.seats, next.bots),
@@ -300,6 +305,7 @@ async function openRematch(gameId: string): Promise<string> {
     createdWithTier: tier,
     humanPlayerName: last.humanPlayerName,
     gameMasterAiType: cast.gm,
+    ...(reputation ? { reputation } : {}),
     createdAt: now,
     ...(last.artStyle ? { artStyle: last.artStyle } : {}),
     // The same faces: copied, not drawn and paid for again.

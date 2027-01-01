@@ -44,6 +44,7 @@ export function viewGame(game: Game, email: string): Game {
     paidBy: undefined,
     bill: billFor(game, email),
     invite: host ? game.invite : undefined,
+    reputation: host ? game.reputation : undefined,
     rival: host ? game.rival : undefined,
     createdBy: host ? email : '',
     humanPlayerName: mine?.name ?? '',

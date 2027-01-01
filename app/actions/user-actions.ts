@@ -7,6 +7,8 @@ import { COLLECTIONS, db } from '@/lib/firebase/server';
 import { getSpendLimits } from '@/lib/spend-guard';
 import { freeSpentToday } from '@/lib/spend-limits';
 import { formatPeriod, getSpendForPeriod } from '@/lib/spending';
+import type { PlayerRecord } from '@/lib/game/record';
+import { readRecord } from '@/lib/player-record';
 import { USER_TIERS, coerceTier, type PokerUser, type UserProfile, type UserTier } from '@/models/user';
 
 async function requireEmail(): Promise<string> {
@@ -66,6 +68,12 @@ export async function updateUserTier(tier: UserTier): Promise<UserProfile> {
 
 export interface ModelAccess {
   tier: UserTier;
+}
+
+/** The player's nights so far. Null before the first one is over, and for somebody who isn't signed in. */
+export async function getMyRecord(): Promise<PlayerRecord | null> {
+  const email = (await auth())?.user?.email;
+  return email ? ((await readRecord(email)) ?? null) : null;
 }
 
 /** Client-safe view for model pickers. */

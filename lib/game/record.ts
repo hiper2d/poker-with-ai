@@ -1,0 +1,112 @@
+/**
+ * What is left of all the nights: how many, how they ended, and the name a player has made for themselves.
+ * Tables are deleted after a while, so this is kept with the account (`record` in poker_users). Pure.
+ *
+ * A night counts as soon as the player's own part is over, won or sent home. Nobody has to watch the rest for it,
+ * and a table that is simply left doesn't count.
+ */
+import { daresOf } from '@/lib/game/dares';
+import { viewGame } from '@/lib/game/players';
+import { finalPlace, sentHomeBy } from '@/lib/game/result-view';
+import type { Game, GameMessage } from '@/models/game';
+
+export interface NightEntry {
+  /** The table's id, which also keeps a night from counting twice. */
+  id: string;
+  theme: string;
+  night?: number;
+  place: number;
+  seats: number;
+  sentHome: string[];
+  dares: number;
+  at: number;
+}
+
+export interface PlayerRecord {
+  nights: number;
+  won: number;
+  sentHome: number;
+  dares: number;
+  /** The newest first. */
+  recent: NightEntry[];
+}
+
+const RECENT_MAX = 10;
+
+/** What people call somebody, by the dares they have done. Dares and not wins: they are about the people at the table. */
+const NAMES = [
+  { from: 0, name: 'a stranger' },
+  { from: 2, name: 'a familiar face' },
+  { from: 6, name: 'a regular' },
+  { from: 15, name: 'trouble' },
+  { from: 30, name: 'a legend' },
+] as const;
+
+export const nameFor = (dares: number): string => NAMES.findLast((n) => dares >= n.from)!.name;
+
+/** The next name, and how many dares are missing. Null at the top. */
+export function nextName(dares: number): { name: string; missing: number } | null {
+  const next = NAMES.find((n) => n.from > dares);
+  return next ? { name: next.name, missing: next.from - dares } : null;
+}
+
+/** This player's night, or null while they still play or have no seat. */
+export function nightEntry(game: Game, messages: GameMessage[], email: string, now: number): NightEntry | null {
+  // Their own view has their own name and dares, also for a guest.
+  const mine = viewGame(game, email);
+  const you = mine.humanPlayerName;
+  const place = you ? finalPlace(mine, you) : null;
+  if (!place) return null;
+  return {
+    id: game.id,
+    theme: game.theme,
+    ...(game.night ? { night: game.night } : {}),
+    place,
+    seats: game.seats.length,
+    sentHome: game.seats.filter((s) => s.name !== you && s.status === 'eliminated' && sentHomeBy(game, s.name) === you).map((s) => s.name),
+    dares: daresOf(mine, messages).filter((d) => d.state === 'done').length,
+    at: now,
+  };
+}
+
+/** The record with one more night. The same record when it has that night already. */
+export function withNight(record: PlayerRecord | undefined, entry: NightEntry): PlayerRecord {
+  const old = record ?? { nights: 0, won: 0, sentHome: 0, dares: 0, recent: [] };
+  if (old.recent.some((n) => n.id === entry.id)) return old;
+  return {
+    nights: old.nights + 1,
+    won: old.won + (entry.place === 1 ? 1 : 0),
+    sentHome: old.sentHome + entry.sentHome.length,
+    dares: old.dares + entry.dares,
+    recent: [entry, ...old.recent].slice(0, RECENT_MAX),
+  };
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "5 nights, 2 won, 6 sent home, 9 dares" */
+export const recordLine = (r: PlayerRecord): string =>
+  [count(r.nights, 'night', 'nights'), `${r.won} won`, `${r.sentHome} sent home`, count(r.dares, 'dare', 'dares')].join(', ');
+
+/** The name this night has earned, when it is a new one. */
+export function newName(record: PlayerRecord, gameId: string): string | null {
+  const tonight = record.recent.find((n) => n.id === gameId);
+  if (!tonight || record.recent[0] !== tonight) return null;
+  const now = nameFor(record.dares);
+  return now === nameFor(record.dares - tonight.dares) ? null : now;
+}
+
+/**
+ * What the characters of a new table have heard about the host. It is part of their system prompt, so it is
+ * fixed when the table opens. Only numbers: the themes of other nights are typed by players and were screened for those tables.
+ */
+export function reputationOf(record: PlayerRecord | undefined, name: string): string | undefined {
+  if (!record?.nights) return undefined;
+  const last = record.recent[0];
+  return [
+    `${name} has played ${count(record.nights, 'night', 'nights')} at tables like this one and won ${record.won || 'none'}.`,
+    record.sentHome ? `${name} has sent ${count(record.sentHome, 'player', 'players')} home.` : '',
+    last && last.place > 1 && last.place === last.seats && last.seats > 2 ? `Last time ${name} was the first to go.` : last?.place === 1 ? `${name} won the last one.` : '',
+    `People call ${name} ${nameFor(record.dares)}.`,
+  ].filter(Boolean).join(' ');
+}

@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import {
   getGamesCreatedTodayCount,
+  getMyRecord,
   getUserProfile,
 } from '@/app/actions/user-actions';
 import { auth } from '@/auth';
 import BalanceTopUp from '@/components/BalanceTopUp';
 import ProfileTierCards from '@/components/ProfileTierCards';
+import RecordPanel from '@/components/RecordPanel';
 import { CapsLabel, Panel } from '@/components/ui';
 import { DISCORD_URL } from '@/config/links';
 import { FREE_TIER_LIMITS } from '@/config/tiers';
@@ -34,7 +36,7 @@ export default async function ProfilePage({
     );
   }
   const { payment } = await searchParams;
-  const [profile, gamesToday] = await Promise.all([getUserProfile(), getGamesCreatedTodayCount()]);
+  const [profile, gamesToday, record] = await Promise.all([getUserProfile(), getGamesCreatedTodayCount(), getMyRecord()]);
   const displayName = profile.name ?? profile.email;
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-9">
@@ -87,6 +89,7 @@ export default async function ProfilePage({
             <Link href="/privacy#device-check" className="text-gold underline">How we tell</Link>
           </p>
         )}
+        {record && <RecordPanel record={record} nights={5} />}
         {profile.tier === 'paid' && <BalanceTopUp />}
         <ProfileTierCards initialTier={profile.tier} />
       </div>

@@ -207,6 +207,8 @@ export interface Game {
   night?: number;
   /** In a rematch: the character who sent the host home the night before (lib/game/dares.ts). */
   rival?: string;
+  /** What the characters have heard about the host, fixed when the table opens (lib/game/record.ts). */
+  reputation?: string;
   status: GameState;
   createdBy: string; // the host's email; empty in a guest's view
   createdWithTier: string;

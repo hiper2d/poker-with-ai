@@ -41,6 +41,8 @@ import { isWordsShowing, STYLE_MEANS, styleOf } from '@/lib/game/play-style';
 import { feels, RELATION_MEANS, relationOf } from '@/lib/game/relations';
 import { raiseSizes, withinRange } from '@/lib/game/bet-size';
 import { lastWords, nightOf, type NightLine } from '@/lib/game/night';
+import { newName, recordLine, type PlayerRecord } from '@/lib/game/record';
+import { getMyRecord } from '@/app/actions/user-actions';
 import { daresDone, daresOf, type Dare } from '@/lib/game/dares';
 import { beforePayout, cardText, chipsOf, finalPlace, isSettled, lastStand, nameList, ordinal, resultView, runOut, winningHand, type ResultView } from '@/lib/game/result-view';
 import { chatBudget, liveBots } from '@/lib/game/chat-router';
@@ -1616,6 +1618,14 @@ function EndPanel({ game, messages, acting, autoDeal, onSkip, onAutoDeal, classN
     }
     setOpening(false);
   };
+  const [record, setRecord] = useState<PlayerRecord | null>(null);
+  useEffect(() => {
+    let here = true;
+    // Written with the player's last hand, so it is there by now. Without it the line is missing, nothing else.
+    getMyRecord().then((r) => { if (here) setRecord(r); }, () => {});
+    return () => { here = false; };
+  }, []);
+  const called = record && newName(record, game.id);
   const dares = daresOf(game, messages);
   const daring = daresDone(dares);
   // After the pots and before the people: short screens show the first lines only.
@@ -1633,6 +1643,12 @@ function EndPanel({ game, messages, acting, autoDeal, onSkip, onAutoDeal, classN
             ? `You outlasted ${game.seats.length === 2 ? 'your rival' : `all ${game.seats.length - 1} rivals`} in ${game.handNumber} ${game.handNumber === 1 ? 'hand' : 'hands'}. ${winningHand(game, game.humanPlayerName) ?? ''}`
             : `${champion ? `You came in ${ordinal(place ?? game.seats.length)}. ` : ''}${how ?? ''}`}
         </div>
+        {record && !narrow && (
+          <div className="mt-1.5 text-[12px] text-sage">
+            {called && <span className="text-gold">They call you {called} now. </span>}
+            So far: {recordLine(record)}.
+          </div>
+        )}
         {/* A short phone gets the first three lines and a computer two rows, or nothing is left of the felt. */}
         {story.length > 0 && <NightStory lines={story} className="mt-3 grid lg:hidden [@media(max-height:700px)]:[&>div:nth-child(n+4)]:hidden" />}
         {problem && <div className="mt-2 text-[13px] text-loss">{problem}</div>}
