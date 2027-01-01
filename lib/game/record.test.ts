@@ -62,6 +62,22 @@ describe('shown bluffs', () => {
   });
 });
 
+describe('the biggest pot', () => {
+  it('is the best of all nights, with the table it was won at', () => {
+    const big = { ...won(2, 'Paul'), winners: [{ name: 'Paul', amountWon: 4_000, hand: 'Flush, K High' }], showdown: [] };
+    const quiet = { ...won(3, 'Paul'), winners: [{ name: 'Paul', amountWon: 5_000, hand: 'Flush, K High' }] };
+    const seats = [seat(0, 'Paul', { isHuman: true, player: 'u', ...out(4) }), seat(2, 'Mara'), seat(3, 'Vex')];
+    const night = (handHistory: HandRecord[], id: string) => ({ ...nightEntry(gameWith({ seats, handHistory }), [], 'u', 5)!, id });
+    expect(night([won(4, 'Mara')], 'a')).not.toHaveProperty('best');
+    const one = withNight(undefined, night([big, won(4, 'Mara')], 'a'));
+    expect(one.best).toEqual({ won: 4_000, hand: 'Flush, K High', theme: 't' });
+    // A bet nobody called shows no hand.
+    expect(withNight(one, night([quiet, won(4, 'Mara')], 'b')).best).toEqual({ won: 5_000, theme: 't' });
+    expect(withNight(one, night([won(3, 'Paul'), won(4, 'Mara')], 'c')).best).toBe(one.best);
+    expect(withNight(record(), night([won(4, 'Mara')], 'd'))).not.toHaveProperty('best');
+  });
+});
+
 describe('names', () => {
   it('come from dares', () => {
     expect([0, 1, 2, 6, 15, 30, 99].map(nameFor)).toEqual(['a stranger', 'a stranger', 'a familiar face', 'a regular', 'trouble', 'a legend', 'a legend']);

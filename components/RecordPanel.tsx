@@ -25,6 +25,12 @@ export default function RecordPanel({ record, nights = 0, className = '' }: { re
           ))}
         </dl>
       </div>
+      {nights > 0 && record.best && (
+        <p className="mt-4 border-t border-line pt-3.5 text-[13px] leading-snug text-sage">
+          Your biggest pot: <span className="tabular-nums text-parchment">{record.best.won.toLocaleString('en-US')}</span>
+          {record.best.hand && ` with ${record.best.hand}`} at {record.best.theme}{!record.best.hand && ', and nobody called'}
+        </p>
+      )}
       {nights > 0 && (
         <ul className="mt-4 grid gap-2 border-t border-line pt-3.5 text-[13px]">
           {record.recent.slice(0, nights).map((n) => (

@@ -99,7 +99,7 @@ asked you to deal with the characters.
 - [x] From two strangers (2026-12-31, three seats on a computer, six on a phone): the end says who went home after you and to whom; a missed dare says why;
       Escape closes the dares; "Theme is required" scrolls into view; no dead buttons while you are all in; "Watch" deals at once; a memory line is
       never the headline; the form for a new table remembers the last one in the browser (/privacy says so); a long pot number stays clear of the bets on a phone; a tiny pot is not "your biggest pot" beside a huge one.
-- [ ] From the same two, still open: The end of the night quotes the words that moved the most people, also when they backfired.
+- [x] From the same two: words that backfired have another name at the end of the night (2027-01-01)
 - [ ] Are they too hard or too easy? Two of three were done by hand 3 with three seats, with stand-ins. Only real models can tell for the two about play styles. The numbers are at the top of the file.
 - `node scripts/dares-local.mjs http://localhost:3214 390 844` shows them and plays until one is done.
 
@@ -116,11 +116,23 @@ Marlow's own idea: a bluff that worked was a secret, and nothing came of it. Now
 - [x] From two strangers (2027-01-01, four seats on a computer, five on a phone): the button names who will change, and says why when nobody will; a shown bluff or a strong
       hand counts for the dares "make somebody play reckless / scared"; your shown cards lie on a phone's felt, too; your own bet no longer hides behind the board on a
       phone; "Your last 700 came back, uncalled"; the header doesn't say twice that a hand is over.
-- [ ] From the same two, still open: a pot-sized bet on the flop won five times out of five (stand-ins, look again with real models); a mood should show more clearly in
-      play; "no longer likes you" in the talk beside "has nothing against you" on the card reads like a contradiction; a long table name is cut off at 1280 pixels; on a phone the headline can
-      say "Odette folds." while the news is a raise.
+- [x] From the same two, later: a mood shows in play (the next section); "neither likes nor dislikes you" instead of "has nothing against you"; a cut-off table name is
+      whole when the mouse rests on it; the headline names the bet that a fold or a call answers.
+- [ ] Still open: a pot-sized bet on the flop won five times out of five (stand-ins, look again with real models).
 - [ ] Is one step right, and four big blinds? With real models only. The numbers are at the top of the file.
 - `node scripts/show-local.mjs http://localhost:3214 1280 720 4` limps in, bets everything on the flop and shows. `/dev/table?show=bluff` and `shown` are the two layouts.
+
+## Built: what a mood was worth (2027-01-01)
+
+Marlow's own idea: talking somebody into being reckless is the heart of the game, and when it paid, the table showed one more lost hand.
+
+- [x] At a showdown where a bold or reckless character put five big blinds or more in with next to nothing, the table says so, and whose doing it was: "Mara was reckless:
+      9,100 on a pair of 8's. Your doing." (`lib/game/tell.ts`). Code decides it from cards that everybody has seen. In 3,600 simulated hands it came once in about 40.
+- [x] The end of a night adds up what such hands put into pots that you won, and calls your words "Words you may regret" when they stirred up whoever sent you home
+- [x] The local stand-ins play their mood (`NERVE`, as in the quick end of a night). Before, they ignored it, so strangers could not see one.
+- [x] Found on the way: at a four-seat table on a computer the side players' cards lay on the board and the result
+- [ ] Nothing says what a scared character gave up: their cards are never shown. Is there an honest way to tell?
+- `node scripts/tell-local.mjs http://localhost:3214 1280 800 60` insults Mara in every hand and calls until the line comes. `/dev/table?show=tell` and `four` are the layouts.
 
 ## Built: a record across nights (2026-12-31)
 
@@ -139,7 +151,7 @@ What both strangers missed: dares and won nights led nowhere.
 - [x] From two strangers (2026-12-31, three seats, a low laptop and a phone): the end panel and the talk squeezed the felt of a 740 pixel phone; "You are
       out in 2nd place" for a moment when the night was already decided; cut-off themes hid which night it was; a new table says that it has heard of you.
 - [ ] From the same two, still open: "You win 100" when 50 of it were your own; the final screen drops the quote that the first one had on a low screen;
-      they would like chips won, the best hand and a score against each rival on the profile.
+      they would like a score against each rival on the profile. The biggest pot with its hand is there since 2027-01-01, for nights from then on.
 - [ ] Nights from before this don't count. Right thresholds for the names? They are at the top of `lib/game/record.ts`.
 
 ## Built: duplicate accounts
@@ -185,7 +197,7 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
   `poker_requestStats` and `poker_screenCalls` are on: /privacy names their times, too.
 - New collection `poker_devices` and the fields `sharesWith`, `sharesSince`, `sharesWithNobody`, `deviceSeenAt` in `poker_users`. No client may read or
   write them.
-- New server-only field `record` in `poker_users` (nights, wins, dares, shown bluffs, the last ten tables with their themes). No client may write it.
+- New server-only field `record` in `poker_users` (nights, wins, dares, shown bluffs, the biggest pot, the last ten tables with their themes). No client may write it.
 - `AUTH_SECRET` keys the hashes. When it changes, computers and addresses are no longer recognised, browsers still are.
 
 - New server-only fields in `poker_games`: `driver`, `noMoney`, `paidBy`. All three hold emails, so no client may read a game document directly.
@@ -240,5 +252,6 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 - [ ] The record: after a finished night the Tables page counts it. Do the characters of the next new table know it, without reciting the numbers?
 - [ ] Talk over a whole free night: does the table stay alive without using up its replies? The pace is in `chatBudget` in `config/game.ts`.
 - [ ] Show a bluff: does whoever folded answer it in character, and do they call more in the next hands? Then show a strong hand: do they fold more?
+- [ ] Make somebody reckless and call them down: does "Your doing" come often enough with real models, and only when it is deserved?
 - [ ] A character that shows a bluff: does its own line fit what it just showed?
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away

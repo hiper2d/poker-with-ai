@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Card, HandState } from '@/lib/engine/types';
 import type { HandRecord } from '@/models/game';
+import { talkChanges } from './talk';
 import { tellOf, tellsThatPaid, tellText } from './tell';
 import { gameWith } from './test-fixtures';
 
@@ -28,6 +29,13 @@ describe('tellOf', () => {
     expect(tell(game('reckless', "Paul got under Vex's skin in hand #2."), ['Qh', '7s'])).toEqual({ name: 'Vex', style: 'reckless', put: 2_400, by: 'Paul' });
     expect(tell(game('bold', "Vex folded to Paul's bluff in hand #2."), ['Qh', '7s'])?.by).toBe('Paul');
     expect(tell(game('bold', 'Vex came out 900 ahead in hand #2.'), ['Qh', '7s'])).toEqual({ name: 'Vex', style: 'bold', put: 2_400 });
+  });
+
+  it('knows the sentences that words leave behind', () => {
+    for (const push of ['provokes', 'encourages'] as const) {
+      const [change] = talkChanges(game('steady'), [{ listener: 'Vex', speaker: 'Paul', style: { push, probability: 1 } }]).styles;
+      expect(tell(gameWith({ playStyles: { Vex: change } }), ['Qh', '7s'])).toMatchObject({ style: 'bold', by: 'Paul' });
+    }
   });
 
   it('says nothing about other moods, a real hand or small change', () => {

@@ -48,7 +48,7 @@ export default function PrivacyPage() {
             <b>Your tables:</b> the cards, the moves and everything that is said. A table is deleted{' '}
             {GAME_CONFIG.gameTtlDays} days after it was opened.
           </li>
-          <li><b>Your record:</b> how many nights you played and won, whom you sent home, the dares you did and the bluffs you showed, with your last ten tables. It is kept with your account. The characters of a new table are told the numbers.</li>
+          <li><b>Your record:</b> how many nights you played and won, whom you sent home, the dares you did, the bluffs you showed and your biggest pot, with your last ten tables. It is kept with your account. The characters of a new table are told the numbers.</li>
           <li><b>What play costs:</b> which AI model was called when, and for how much. Single calls are kept for 180 days, monthly sums with your account.</li>
           <li><b>What you type:</b> an automatic check reads it before the characters do. The text and the result are kept for 180 days.</li>
           <li><b>Payments:</b> Stripe handles them. The game learns that you paid and how much, never your card number.</li>
