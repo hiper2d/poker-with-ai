@@ -125,6 +125,12 @@ export default function RulesPage() {
             at a showdown, the table says what it cost them, and whether that was your doing. So it does when somebody you frightened folds to you.
           </li>
           <li>
+            <span className="text-cream">They give themselves away.</span> Every rival has two small signs. One mostly comes with a good
+            hand, top pair or better, the other with a weak one, and nobody tells you which is which. When you have to answer a rival&rsquo;s bet, you may watch
+            them, once in a hand. Only you see it. When their cards are shown, you know what the sign meant, and the seat&rsquo;s
+            dialog keeps count. A steady rival&rsquo;s sign is right three times in four, a scared or reckless one&rsquo;s nearly always.
+          </li>
+          <li>
             <span className="text-cream">You may show what nobody called.</span> When everybody folds to you, you can turn your
             cards over. In a pot that matters, a bluff makes whoever folded to it bolder, and a strong hand makes them more careful. Bold
             and reckless rivals sometimes show you a bluff, too.

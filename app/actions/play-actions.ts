@@ -24,6 +24,7 @@ import { routeChat } from '@/lib/ai/pit-boss';
 import { isAiCallError, isResponseFormatFailure, type AiCallError } from '@/lib/ai/errors';
 import { actionMessage, boardMessage, dealHand, fromGm, payOut, wentOut } from '@/lib/game/hand-step';
 import { botShows, showHand } from '@/lib/game/show';
+import { watch } from '@/lib/game/signs';
 import { tellText } from '@/lib/game/tell';
 import { canPlayOut, playOut } from '@/lib/game/play-out';
 import { isHost, seatOf } from '@/lib/game/players';
@@ -498,6 +499,24 @@ export const showCards = gameAction(
       ]);
     }
     return { game: ctx.view(fresh), messages, progressed: true, chatQueued: fresh.chatQueue.length, gameError: laneError(ctx.view(fresh), 'game') };
+  },
+);
+
+/** One look at the character whose bet this person faces (lib/game/signs.ts). Only they see it, and the log says nothing. */
+export const watchBettor = gameAction(
+  'watchBettor',
+  { expectState: [GAME_STATES.BETTING], anyPlayer: true },
+  async (ctx: ActionContext): Promise<Game> => {
+    const ref = db.collection(COLLECTIONS.games).doc(ctx.game.id);
+    const now = await db.runTransaction(async (tx) => {
+      const stored = (await tx.get(ref)).data() as Game | undefined;
+      const seen = stored ? watch(stored, ctx.me) : null;
+      if (!stored || !seen) return null;
+      tx.update(ref, { signs: seen.signs, looks: stripUndefined(seen.looks) });
+      return { ...stored, ...seen };
+    });
+    if (!now) throw new PlayerError('There is nobody to watch now.');
+    return ctx.view(now);
   },
 );
 
@@ -1022,6 +1041,8 @@ async function saveGame(game: Game, says: NewMessage[], feel?: (now: Game) => Fe
     images: _images,
     playStyles: _playStyles,
     relations: _relations,
+    signs: _signs,
+    looks: _looks,
     ...owned
   } = game as Game & { expireAt?: unknown };
   owned.movedAt = Date.now();

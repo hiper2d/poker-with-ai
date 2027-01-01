@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import { viewGame } from '@/lib/game/players';
+import { rematchOf } from '@/lib/game/rematch';
+import { beforePayout } from '@/lib/game/result-view';
+import { gameWith } from '@/lib/game/test-fixtures';
+import type { PlayStyle } from '@/lib/game/play-style';
+import type { Game, HandRecord, Look } from '@/models/game';
+import { canWatch, isGood, learnedLooks, lookLine, seenLooks, signCounts, SIGNS, TRUE_SIGN, watch } from './signs';
+
+const NOTHING = ['7c', '2d'];
+const HAND = ['Kc', 'Ks'];
+
+/** Vex has bet on the flop, and Paul has to answer. */
+function facing(cards: string[] = NOTHING, over: Partial<Game> = {}, hand: object = {}): Game {
+  const player = (name: string, holeCards: string[]) => ({ name, holeCards, folded: false, startingStack: 10_000, streetCommitted: 0, totalCommitted: 100, allIn: false });
+  return gameWith({
+    status: 'BETTING',
+    hand: {
+      handNumber: 4, street: 'flop', deck: ['2c'], board: ['9s', '3h', 'Kd'], players: [player('Paul', ['Ah', 'Qs']), player('Vex', cards)],
+      actionLog: [{ player: 'Vex', type: 'bet', amount: 400, street: 'flop' }],
+      pots: [], toAct: 'Paul', currentBet: 400, minRaise: 400, lastAggressor: 'Vex', acted: ['Vex'], complete: false, smallBlind: 50, bigBlind: 100,
+      ...hand,
+    } as unknown as Game['hand'],
+    ...over,
+  });
+}
+const signs: Game['signs'] = { Vex: { weak: 'taps', good: 'leans' }, Mara: { weak: 'hums', good: 'eyes' } };
+const record = (over: Partial<HandRecord> = {}): HandRecord =>
+  ({ handNumber: 4, winners: [{ name: 'Vex', amountWon: 900 }], potSize: 900, board: [], keyActions: '', eliminated: [], ...over });
+const look = (over: Partial<Look> = {}): Look => ({ hand: 4, by: 'Paul', bot: 'Vex', sign: 'taps', had: 'weak', ...over });
+
+describe('canWatch', () => {
+  it('names the character whose bet on this street you face', () => {
+    expect(canWatch(facing(), 'Paul')).toBe('Vex');
+  });
+  it('is not for anybody else, without a bet, or twice in a hand', () => {
+    expect(canWatch(facing(), 'Vex')).toBeNull();
+    expect(canWatch(facing(NOTHING, {}, { street: 'turn' }), 'Paul')).toBeNull();
+    expect(canWatch(facing(NOTHING, {}, { complete: true }), 'Paul')).toBeNull();
+    expect(canWatch(facing(NOTHING, { looks: [look()] }), 'Paul')).toBeNull();
+    expect(canWatch(facing(NOTHING, { looks: [look({ hand: 3 }), look({ before: true }), look({ by: 'Rita' })] }), 'Paul')).toBe('Vex');
+  });
+  it('is not for the bet of another person', () => {
+    expect(canWatch(facing(NOTHING, { bots: [] }), 'Paul')).toBeNull();
+  });
+});
+
+describe('isGood', () => {
+  it.each([
+    [['Ah', 'Kd'], [], true], [['2h', '2d'], [], true], [['Ah', '3d'], [], true], [['Kh', '3d'], [], false], [['9h', '8h'], [], false],
+    [['Kh', '2d'], ['Kd', '9s', '3h'], true], [['9h', '2d'], ['Kd', '9s', '3h'], false], [['Ah', 'Ad'], ['Kd', '9s', '3h'], true],
+    [['9h', '3d'], ['Kd', '9s', '3h'], true], [['3c', '3d'], ['Kd', '9s', '3h'], true], [['Ah', 'Qd'], ['Kd', '9s', '3h'], false],
+    // The pair on the board is everybody's.
+    [['Ah', 'Qd'], ['Kd', 'Ks', '3h'], false], [['3c', 'Qd'], ['Kd', 'Ks', '3h'], false], [['Kc', 'Qd'], ['Kd', 'Ks', '3h'], true],
+  ])('%j on %j: %s', (cards, board, good) => expect(isGood(cards, board)).toBe(good));
+});
+
+describe('watch', () => {
+  it('gives every character two signs of their own, once', () => {
+    const first = watch(facing(), 'Paul', () => 0)!;
+    const all = Object.values(first.signs).flatMap((s) => [s.weak, s.good]);
+    expect(Object.keys(first.signs)).toEqual(['Vex', 'Mara']);
+    expect(new Set(all).size).toBe(4);
+    expect(watch(facing(HAND, { signs: first.signs }), 'Paul', () => 0)!.signs).toEqual(first.signs);
+  });
+  it('has enough signs for the biggest table', () => {
+    const bots = ['Vex', 'B', 'C', 'D', 'E'].map((name) => ({ ...facing().bots[0], name }));
+    const dealt = Object.values(watch(facing(NOTHING, { bots }), 'Paul', () => 0.999)!.signs).flatMap((s) => [s.weak, s.good]);
+    expect(dealt.every((id) => id in SIGNS)).toBe(true);
+    expect(new Set(dealt).size).toBe(10);
+  });
+  it('shows the true sign as often as the mood lets it', () => {
+    const seen = (style: PlayStyle, cards: string[], roll: number) =>
+      watch(facing(cards, { signs, playStyles: { Vex: { style, since: 1 } } }), 'Paul', () => roll)!.looks[0];
+    expect(seen('steady', NOTHING, 0.74)).toEqual(look({ sign: 'taps' }));
+    expect(seen('steady', HAND, 0.74)).toEqual(look({ sign: 'leans', had: 'good' }));
+    expect(seen('steady', NOTHING, 0.76)).toEqual(look({ sign: 'leans' }));
+    expect(seen('reckless', NOTHING, 0.76)).toEqual(look({ sign: 'taps' }));
+    expect(Object.values(TRUE_SIGN).every((p) => p > 0.5 && p < 1)).toBe(true);
+  });
+});
+
+describe('what a view holds', () => {
+  const asPaul = (game: Game) => viewGame(game, 'u');
+  it('never which sign is which, nor what is behind one before the cards were shown', () => {
+    const view = asPaul(facing(NOTHING, { signs, looks: [look()] }));
+    expect(view.signs).toBeUndefined();
+    expect(view.looks).toEqual([look({ had: undefined })]);
+    expect('had' in view.looks![0]).toBe(false);
+    expect(asPaul(facing(NOTHING, { status: 'HAND_RESULTS', looks: [look()], handHistory: [record()] })).looks![0].had).toBeUndefined();
+  });
+  it('tells it after a showdown or when the character shows', () => {
+    for (const shown of [{ showdown: [{ name: 'Vex', cards: NOTHING }] }, { shown: { name: 'Vex', cards: NOTHING } }]) {
+      expect(asPaul(facing(NOTHING, { looks: [look()], handHistory: [record(shown)] })).looks![0].had).toBe('weak');
+    }
+    // Somebody else's cards say nothing about it.
+    expect(asPaul(facing(NOTHING, { looks: [look()], handHistory: [record({ showdown: [{ name: 'Paul', cards: HAND }] })] })).looks![0].had).toBeUndefined();
+  });
+  it('holds nobody else\'s looks', () => {
+    expect(seenLooks({ looks: [look({ by: 'Rita' }), look()], handHistory: [] }, 'Paul')).toHaveLength(1);
+  });
+  it('keeps the secret while the board still runs out on the page', () => {
+    const settled = facing(NOTHING, { status: 'HAND_RESULTS', looks: [look()], handHistory: [record()] }, { complete: true });
+    expect(beforePayout(settled).looks![0].had).toBeUndefined();
+  });
+});
+
+describe('what the player reads', () => {
+  const line = (looks: Look[], status: Game['status'] = 'BETTING') => lookLine({ looks, handNumber: 4, status }, 'Paul');
+  const now = look({ had: undefined });
+  it('says what the sign meant before', () => {
+    expect(line([now])).toEqual({ what: 'Vex taps the table twice', means: 'See the cards to learn what it means' });
+    expect(line([look({ hand: 1 }), look({ hand: 2 }), look({ hand: 3, had: 'good' }), now])!.means).toBe('So far: a weak hand twice, a good one once');
+    expect(line([look({ hand: 1, sign: 'leans', had: 'good' }), now])!.means).toBe('New to you. The other sign: a good hand once');
+  });
+  it('says at the end what it meant now', () => {
+    expect(line([look()], 'HAND_RESULTS')).toEqual({ what: 'Vex tapped the table twice', means: 'and had a weak hand then' });
+    expect(line([now], 'HAND_RESULTS')!.means).toBe('You never saw the cards');
+    expect(line([look({ hand: 3 })])).toBeNull();
+  });
+  it('counts by sign and character', () => {
+    expect(signCounts([look(), look({ had: undefined }), look({ sign: 'leans', had: 'good' }), look({ bot: 'Mara', sign: 'hums' })], 'Vex')).toEqual([
+      { sign: 'taps', weak: 1, good: 0, unknown: 1 }, { sign: 'leans', weak: 0, good: 1, unknown: 0 },
+    ]);
+  });
+});
+
+it('stays true in a rematch, with what was found out and nothing that was not', () => {
+  const over = facing(NOTHING, {
+    status: 'GAME_OVER', signs, looks: [look(), look({ hand: 3 })], handHistory: [record({ showdown: [{ name: 'Vex', cards: NOTHING }] })],
+  });
+  const next = rematchOf(over, 'u');
+  expect(next.signs).toEqual(signs);
+  expect(next.looks).toEqual([look({ before: true })]);
+  // And into a third night.
+  expect(learnedLooks({ looks: next.looks, handHistory: [] }, 'Paul')).toEqual(next.looks);
+});

@@ -9,6 +9,7 @@ import { GAME_CONFIG } from '@/config/game';
 import { HOT_PERSONAS, type PlayStyleState } from '@/lib/game/play-style';
 import { relationOf, stepRelation, type RelationState } from '@/lib/game/relations';
 import { finalPlace, ordinal, sentHomeBy } from '@/lib/game/result-view';
+import { learnedLooks } from '@/lib/game/signs';
 import type { Bot, Game, Seat } from '@/models/game';
 
 /** Of a bot's own newest note. It is part of every request of the next game. */
@@ -20,6 +21,9 @@ export interface Rematch {
   playStyles: Record<string, PlayStyleState>;
   relations: Record<string, Record<string, RelationState>>;
   night: number;
+  /** Nobody changes their signs overnight, and the host remembers what they meant. */
+  signs?: Game['signs'];
+  looks?: Game['looks'];
   /** The character who sent this player home, if one did. The new night dares them to return it. */
   rival?: string;
   /** The first line of the new talk. */
@@ -91,6 +95,7 @@ export function rematchOf(game: Game, email: string): Rematch {
     playStyles,
     relations,
     night,
+    ...(game.signs ? { signs: game.signs, looks: learnedLooks(game, game.humanPlayerName) } : {}),
     ...(by && game.bots.some((b) => b.name === by) ? { rival: by } : {}),
     story: `Night ${night}. ${winner} won last time${names.includes(winner) ? '' : " and isn't here tonight"}. The same table, ${missing ? 'not everybody is back' : 'the same faces'}, new chips.`,
     oldSeats: old.map((s) => s.seatIndex),

@@ -6,6 +6,7 @@
  * viewer's own, so the page doesn't have to know how many people sit at the table.
  */
 import { billFor } from '@/lib/game/bill';
+import { seenLooks } from '@/lib/game/signs';
 import { withoutExpiry } from '@/lib/game/ttl';
 import type { Game, Seat } from '@/models/game';
 
@@ -46,6 +47,8 @@ export function viewGame(game: Game, email: string): Game {
     invite: host ? game.invite : undefined,
     reputation: host ? game.reputation : undefined,
     rival: host ? game.rival : undefined,
+    signs: undefined,
+    looks: mine ? seenLooks(game, mine.name) : undefined,
     createdBy: host ? email : '',
     humanPlayerName: mine?.name ?? '',
     seats: game.seats.map(({ player: _player, ...seat }) => ({

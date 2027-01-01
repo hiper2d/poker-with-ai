@@ -1,6 +1,7 @@
 import type { HandState } from '@/lib/engine/types';
 import type { PlayStyleState } from '@/lib/game/play-style';
 import type { RelationState } from '@/lib/game/relations';
+import type { SignId } from '@/lib/game/signs';
 
 export const GAME_STATES = {
   WELCOME: 'WELCOME',
@@ -102,6 +103,18 @@ export interface HandRecord {
    * cautious or scared one `folded` to the person who made them so. `by` is that person. Never says what a folded hand was.
    */
   tell?: { name: string; style: 'scared' | 'cautious' | 'bold' | 'reckless'; put: number; by?: string; folded?: true };
+}
+
+/** A person watched the character whose bet they faced (lib/game/signs.ts). */
+export interface Look {
+  hand: number;
+  by: string;
+  bot: string;
+  sign: SignId;
+  /** What was behind it. In a view only when everybody has seen the cards. */
+  had?: 'weak' | 'good';
+  /** From an earlier night with the same people. `hand` is a number of that night. */
+  before?: true;
 }
 
 // ---- Message system (werewolf-style recipient targeting) ----
@@ -253,6 +266,10 @@ export interface Game {
   playStyles?: Record<string, PlayStyleState>;
   /** By bot name, then by the other player's name; no entry is neutral. Changed like playStyles. */
   relations?: Record<string, Record<string, RelationState>>;
+  /** Which sign of a bot mostly means what. Dealt at the first look, on the server only (lib/game/signs.ts). */
+  signs?: Record<string, { weak: SignId; good: SignId }>;
+  /** Written by `watchBettor` alone. A view holds the viewer's own. */
+  looks?: Look[];
   gameMasterAiType: string;
   /** GM-model usage (dealer narration + Pit Boss routing), accumulated by cost tracking. */
   gameMasterTokenUsage?: TokenUsageTotals;

@@ -15,6 +15,7 @@ import {
   passTurn,
   skipToEnd,
   takeOver,
+  watchBettor,
   retryLane,
   showCards,
   selectChatSpeakers,
@@ -27,6 +28,7 @@ import { Avatar, Button, CapsLabel, ChatBubble, Pill, PlayingCard, SeatPill, Tab
 import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
 import InviteDialog from '@/components/InviteDialog';
 import { showOffer } from '@/lib/game/show';
+import { canWatch, countText, EASE, lookLine, signCounts, SIGNS } from '@/lib/game/signs';
 import { canPlayOut } from '@/lib/game/play-out';
 import { watchTable } from '@/lib/watch-table';
 import { turnEnds } from '@/lib/game/clock';
@@ -636,6 +638,20 @@ export default function GameRoom({
     }
   }, []);
 
+  const onLook = useCallback(async () => {
+    setActing(true);
+    actingRef.current = true;
+    setError(null);
+    try {
+      setGame(await watchBettor(gameRef.current.id));
+    } catch (e) {
+      setError(playerMessage(e));
+    } finally {
+      actingRef.current = false;
+      setActing(false);
+    }
+  }, []);
+
   const onSkip = useCallback(async () => {
     setActing(true);
     actingRef.current = true;
@@ -837,7 +853,7 @@ export default function GameRoom({
               acting={acting}
               onAction={onHumanAction}
               onNextHand={onNextHand}
-              onShow={onShow}
+              onShow={onShow} onLook={onLook}
               onSkip={onSkip}
               autoDeal={autoDeal}
               onAutoDeal={onWatch}
@@ -863,7 +879,7 @@ export default function GameRoom({
                 acting={acting}
                 onAction={onHumanAction}
                 onNextHand={onNextHand}
-                onShow={onShow}
+                onShow={onShow} onLook={onLook}
                 onSkip={onSkip}
                 autoDeal={autoDeal}
                 onAutoDeal={onWatch}
@@ -1030,7 +1046,7 @@ export default function GameRoom({
 
         {dialogs}
 
-        <HeroBar game={game} messages={messages} paused={paused} myTurn={myTurn} acting={acting} onAction={onHumanAction} onNextHand={onNextHand} onShow={onShow} onSkip={onSkip} autoDeal={autoDeal} onAutoDeal={onWatch} />
+        <HeroBar game={game} messages={messages} paused={paused} myTurn={myTurn} acting={acting} onAction={onHumanAction} onNextHand={onNextHand} onShow={onShow} onLook={onLook} onSkip={onSkip} autoDeal={autoDeal} onAutoDeal={onWatch} />
       </div>
 
       <Rail
@@ -1406,6 +1422,7 @@ function BotModelDialog({
               <RelationRow key={s.name} game={game} from={bot.name} toward={s.name} />
             ))}
         </div>
+        {game.humanPlayerName && <SignList game={game} name={bot.name} />}
         {game.createdBy && (
           <>
             <SpendRow label="Spent this game" usage={bot.tokenUsage} />
@@ -2357,6 +2374,7 @@ function ActionPanel({
   onAction,
   onNextHand,
   onShow,
+  onLook,
   onSkip,
   autoDeal,
   onAutoDeal,
@@ -2373,6 +2391,7 @@ function ActionPanel({
   onAction: (type: ActionType, amount?: number) => void;
   onNextHand: () => void;
   onShow: () => void;
+  onLook: () => void;
   rail: boolean;
 }) {
   const hand = game.hand;
@@ -2412,7 +2431,12 @@ function ActionPanel({
         </div>
         {offer?.hint
           ? <div className={`text-[12px] leading-tight text-sage ${rail ? '' : 'min-w-0 flex-1 pt-3'}`}>{offer.hint}</div>
-          : <HandName hand={hand} cards={me.holeCards} folded={me.folded} className={rail ? '' : 'min-w-0 flex-1 pt-3'} />}
+          : (
+            <div className={rail ? '' : 'min-w-0 flex-1 pt-3'}>
+              <HandName hand={hand} cards={me.holeCards} folded={me.folded} />
+              <Watching game={game} acting={acting} onLook={onLook} />
+            </div>
+          )}
         <div className={rail ? '' : 'text-right'}>
           <CapsLabel className="text-[9px]">Stack</CapsLabel>
           <div className="font-serif text-[17px] leading-tight tabular-nums text-parchment">
@@ -2761,6 +2785,7 @@ function HeroBar({
   onAction,
   onNextHand,
   onShow,
+  onLook,
   onSkip,
   autoDeal,
   onAutoDeal,
@@ -2777,6 +2802,7 @@ function HeroBar({
   onAction: (type: ActionType, amount?: number) => void;
   onNextHand: () => void;
   onShow: () => void;
+  onLook: () => void;
 }) {
   const hand = game.hand;
   const me = hand?.players.find((p) => p.name === game.humanPlayerName);
@@ -2850,7 +2876,9 @@ function HeroBar({
             <HandName hand={hand} cards={me.holeCards} folded={me.folded} />
           </div>
         </div>
-        <div className="flex-1" />
+        <div className="min-w-0 flex-1 text-right">
+          <Watching game={game} acting={acting} onLook={onLook} wide />
+        </div>
         {/* Between hands the table lingers on the result until the player deals. */}
         {offer && (
           <>
@@ -2913,6 +2941,49 @@ function HeroBar({
             You folded. Watching the hand play out
           </span>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** A look at the character whose bet you face, or what it showed (lib/game/signs.ts). Empty most of the time. */
+function Watching({ game, acting, onLook, wide = false }: { game: Game; acting: boolean; onLook: () => void; /** On a computer, beside the buttons. */ wide?: boolean }) {
+  const bot = canWatch(game, game.humanPlayerName);
+  if (bot) {
+    const style = styleOf(game, bot);
+    const ease = `${style[0].toUpperCase()}${style.slice(1)}: ${EASE[style]}`;
+    return (
+      <div className={wide ? 'flex items-center justify-end gap-2.5' : 'mt-1'}>
+        {wide && <span className="hidden text-[12px] leading-tight text-sage xl:inline">{ease}</span>}
+        <Pill className={wide ? 'flex-none' : '!min-h-9 max-w-full truncate'} onClick={onLook} disabled={acting} title={ease}>Watch {bot}</Pill>
+      </div>
+    );
+  }
+  const look = lookLine(game, game.humanPlayerName);
+  if (!look) return null;
+  return (
+    <div role="status" className={`leading-tight ${wide ? 'text-[13px]' : 'mt-1 text-[12px]'}`}>
+      <div className="text-gold-pale">{look.what}</div>
+      <div className="text-sage">{look.means}</div>
+    </div>
+  );
+}
+
+/** What you have found out about a character's signs, in the seat dialog. */
+function SignList({ game, name }: { game: Game; name: string }) {
+  const counts = signCounts(game.looks, name);
+  return (
+    <div className="mt-3 rounded-xl border border-line px-3.5 py-2.5">
+      <div className="text-[13px] text-cream">What gives {name} away</div>
+      {counts.map((c) => (
+        <div key={c.sign} className="mt-1 text-[12px] leading-snug text-parchment">
+          {name} {SIGNS[c.sign][1]}: {[countText(c), c.unknown && `cards not seen ${c.unknown === 1 ? 'once' : `${c.unknown} times`}`].filter(Boolean).join(', ')}
+        </div>
+      ))}
+      <div className="mt-1 text-[12px] leading-snug text-sage">
+        {counts.length
+          ? `While ${styleOf(game, name)}, ${name} is ${EASE[styleOf(game, name)]}. No sign is right every time.`
+          : `There are two signs: one mostly comes with a good hand, the other with a weak one. When you have to answer a bet by ${name}, watch, and then see the cards.`}
       </div>
     </div>
   );

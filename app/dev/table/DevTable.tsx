@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, four, tell, split, bluff, mine, shown, side, out, won, stopped or bill). The hand waits on
+ * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, watch, sign, meant, four, tell, split, bluff, mine, shown, side, out, won, stopped or bill). The hand waits on
  * the human, so GameRoom's pumps stop immediately and no server action ever fires.
  * Names/stacks deliberately include the longest realistic strings (model tags, five-digit
  * stacks, "raise 12,000" action lines) — this page exists to catch layout overflow.
@@ -116,6 +116,16 @@ const uncalled: Game = {
   },
   handHistory: [{ ...settled.handHistory[0], eliminated: [], showdown: undefined, potSize: 2_750 }],
 };
+const facing: Game = {
+  ...game,
+  hand: { ...hand, actionLog: [...hand.actionLog, { player: 'Jessica', type: 'bet', amount: 900, street: 'flop' }] },
+  playStyles: { Jessica: { style: 'cautious', since: 2, reason: 'Jessica lost a big pot in hand #2.' } },
+};
+const LEARNED: Game['looks'] = [
+  { hand: 1, by: 'Paul', bot: 'Jessica', sign: 'stacks', had: 'weak' },
+  { hand: 2, by: 'Paul', bot: 'Jessica', sign: 'stacks', had: 'weak' },
+  { hand: 2, by: 'Paul', bot: 'Jessica', sign: 'stacks', had: 'good', before: true },
+];
 const SHOWS: Record<string, Game> = {
   // Click the table's name.
   bill: { ...game, bill: { pays: ['Paul', 'Chani'], covered: ['Stilgar'], mine: 0.21 } },
@@ -124,6 +134,10 @@ const SHOWS: Record<string, Game> = {
     hand: { ...hand, toAct: 'Chani' },
     gameError: { message: "Chani couldn't answer: the model call failed.", details: 'dev preview', failedAction: 'advanceGame', actor: 'Chani', model: MODELS[1], retryable: true, timestamp: 0 },
   },
+  // A bet to answer: the button, then the sign it brought.
+  watch: { ...facing, looks: undefined },
+  sign: { ...facing, looks: [...LEARNED, { hand: 3, by: 'Paul', bot: 'Jessica', sign: 'stacks' }] },
+  meant: { ...settled, looks: [...LEARNED, { hand: 3, by: 'Paul', bot: 'Jessica', sign: 'rolls', had: 'good' }] },
   result: settled,
   // Two at the showdown, and one of them had nothing.
   tell: {

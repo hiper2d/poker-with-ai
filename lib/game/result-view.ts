@@ -1,4 +1,5 @@
 /** What a finished hand and a finished game say on the table. Pure. */
+import { untilShown } from '@/lib/game/signs';
 import { GAME_CONFIG } from '@/config/game';
 import type { HandState } from '@/lib/engine/types';
 import { blindLevelForHand } from '@/lib/game/flow';
@@ -36,7 +37,7 @@ export const isSettled = (game: Pick<Game, 'status'>): boolean => game.status ==
 export function beforePayout(game: Game): Game {
   if (!isSettled(game) || !game.hand) return game;
   const played = new Set(game.hand.players.map((p) => p.name));
-  return { ...game, status: 'BETTING', handHistory: game.handHistory.filter((h) => h.handNumber !== game.handNumber), seats: game.seats.map((s) => (played.has(s.name) ? { ...s, status: 'active' as const, eliminatedInHand: undefined } : s)) };
+  return { ...game, status: 'BETTING', looks: untilShown(game.looks, game.handNumber), handHistory: game.handHistory.filter((h) => h.handNumber !== game.handNumber), seats: game.seats.map((s) => (played.has(s.name) ? { ...s, status: 'active' as const, eliminatedInHand: undefined } : s)) };
 }
 
 /** What a player has left in front of them. During a hand the seat still holds the chips from before it. */
