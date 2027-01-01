@@ -15,7 +15,7 @@ describe('resultView', () => {
     expect(view({ winners: [{ name: 'Vex', amountWon: 3400, hand: "Pair, A's" }], showdown: shown, eliminated: ['Paul'] })).toEqual({
       title: 'Vex wins 3,400', line: "Pair, A's", out: ['You'], notes: [],
     });
-    expect(view({ winners: [{ name: 'Paul', amountWon: 150 }] })).toMatchObject({ title: 'You win 150', line: 'Nobody called' });
+    expect(view({ winners: [{ name: 'Paul', amountWon: 150 }] })).toMatchObject({ title: 'You win 150', line: 'Everybody else folded' });
   });
 
   it('names everybody who got a share, the largest first', () => {

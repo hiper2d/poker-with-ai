@@ -39,7 +39,8 @@ describe('play styles', () => {
   it('wears off, the extremes sooner', () => {
     expect(after(table('scared', 'rock', 1), 0)[0].style).toBe('cautious');
     expect(after(table('bold', 'rock', 1), 0)).toEqual([]);
-    expect(after(table('bold', 'rock', 1, 7), 0)[0].style).toBe('steady');
+    expect(after(table('bold', 'rock', 1, 8), 0)).toEqual([]);
+    expect(after(table('bold', 'rock', 1, 9), 0)[0].style).toBe('steady');
   });
 
   it('leaves out who has left the table, and old tables are steady', () => {
@@ -78,7 +79,17 @@ describe('words that show in a move', () => {
     expect(isWordsShowing({ messageType: 'PLAY_STYLE', msg: wordsShow(talked(), 'Vex', 'raise')[0].text })).toBe(true);
     expect(isWordsShowing({ messageType: 'PLAY_STYLE', msg: "Paul got under Vex's skin: Vex is bold now." })).toBe(false);
     expect(wordsShow(talked(), 'Vex', 'fold')).toEqual([]);
-    expect(wordsShow(talked({ style: 'scared' }), 'Vex', 'fold')).toHaveLength(1);
+    expect(wordsShow(talked({ style: 'scared', reason: 'Paul made Vex nervous in hand #4.' }), 'Vex', 'fold')).toHaveLength(1);
+  });
+
+  it('never for words that pushed the other way', () => {
+    const now = (style: PlayStyle, reason: string) => wordsShow(talked({ style, reason }), 'Vex', style === 'bold' ? 'raise' : 'fold');
+    // Reckless before, and bold in spite of them.
+    expect(now('bold', 'Paul made Vex nervous in hand #4.')).toEqual([]);
+    expect(now('bold', 'Paul talked Vex down in hand #4.')).toEqual([]);
+    expect(now('cautious', "Paul got under Vex's skin in hand #4.")).toEqual([]);
+    expect(now('bold', 'Paul gave Vex courage in hand #4.')).toHaveLength(1);
+    expect(now('cautious', 'Paul made Vex nervous in hand #4.')).toHaveLength(1);
   });
 
   it('only once, and only for what the player said', () => {

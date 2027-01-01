@@ -77,7 +77,7 @@ describe('headline', () => {
   it('has the news of a result, without what lies on the table', () => {
     expect(result({ showdown, winners: [{ name: 'Vex', amountWon: 21_500, hand: "Two Pair, J's & 3's" }], eliminated: ['Paul'] }))
       .toBe("Vex wins 21,500 with Two Pair, J's & 3's. You are out.");
-    expect(result({ winners: [{ name: 'Paul', amountWon: 100 }] })).toBe('You win 100. Nobody called.');
+    expect(result({ winners: [{ name: 'Paul', amountWon: 100 }] })).toBe('You win 100. Everybody else folded.');
     expect(result({ showdown, winners: [{ name: 'Vex', amountWon: 50 }, { name: 'Paul', amountWon: 50 }] })).toBe('Vex 50 · You 50. The pot is shared.');
   });
 

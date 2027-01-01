@@ -121,6 +121,14 @@ export function heardEnough(game: Pick<Game, 'playStyles' | 'relations' | 'handN
   return [...new Set(full.map((n) => n.listener))];
 }
 
+/** Who was touched but is already as far that way as words can push them. Silence would look like a fault. */
+export function asFarAsItGoes(game: Parameters<typeof talkChanges>[0], nudges: Nudge[]): string[] {
+  const { styles, relations } = talkChanges(game, nudges);
+  const moved = [...heardEnough(game, nudges), ...styles.map((c) => c.name), ...relations.map((c) => c.name)];
+  const here = nudges.map((n) => n.listener).filter((n) => game.seats.find((s) => s.name === n)?.status === 'active');
+  return [...new Set(here)].filter((n) => !moved.includes(n));
+}
+
 /** The steps that come of it, against the game as it is now. */
 export function talkChanges(
   game: Pick<Game, 'playStyles' | 'relations' | 'seats' | 'handNumber'>,

@@ -38,6 +38,10 @@ describe('tellOf', () => {
     }
   });
 
+  it('blames nobody who tried to calm them down', () => {
+    expect(tell(game('bold', 'Paul made Vex nervous in hand #2.'), ['Qh', '7s'])).not.toHaveProperty('by');
+  });
+
   it('says nothing about other moods, a real hand or small change', () => {
     expect(tell(game('steady'), ['Qh', '7s'])).toBeUndefined();
     expect(tell(game('scared'), ['Qh', '7s'])).toBeUndefined();

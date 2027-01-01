@@ -8,7 +8,7 @@ import { decide, DECISION_MODELS, type ChoiceAnswer, type DecisionModelId } from
 import type { ApiKeyMap } from '@/config/models';
 import { recordScreenUsage } from '@/lib/cost-tracking';
 import { updateFeelings, type Feelings } from '@/lib/game/feelings';
-import { heardEnough, readAnswers, talkCase, talkChanges, type TalkCase } from '@/lib/game/talk';
+import { asFarAsItGoes, heardEnough, readAnswers, talkCase, talkChanges, type TalkCase } from '@/lib/game/talk';
 import { fakeAnswers } from '@/lib/local/fake-judge';
 import { isLocalPlay } from '@/lib/local/mode';
 import { logger } from '@/lib/logging/logger';
@@ -54,6 +54,8 @@ export interface Heard {
   feelings: Feelings;
   /** Bots whom these words would have moved, but words already did in this hand. */
   enough: string[];
+  /** Bots who can't get any further in that direction. */
+  full: string[];
 }
 
 /** Judge `said` and move the bots. Null when nothing was judged. */
@@ -65,12 +67,14 @@ export async function hearWords(game: Game, said: GameMessage[], earlier: GameMe
     const nudges = readAnswers(talk.pairs, answers);
     // The words belong to their hand. If the table has moved on, they come too late.
     let enough: string[] = [];
+    let full: string[] = [];
     const feelings = await updateFeelings(game.id, (fresh) => {
       if (fresh.handNumber !== game.handNumber) return { styles: [], relations: [] };
       enough = heardEnough(fresh, nudges);
+      full = asFarAsItGoes(fresh, nudges);
       return talkChanges(fresh, nudges);
     });
-    return { feelings, enough };
+    return { feelings, enough, full };
   } catch (error) {
     logger.warn('table talk not judged', { gameId: game.id, error: String(error) });
     return null;

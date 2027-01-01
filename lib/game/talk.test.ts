@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heardEnough, readAnswers, talkCase, talkChanges, type Nudge } from './talk';
+import { asFarAsItGoes, heardEnough, readAnswers, talkCase, talkChanges, type Nudge } from './talk';
 import type { PlayStyle } from './play-style';
 import { gameWith, msg } from './test-fixtures';
 
@@ -95,4 +95,16 @@ describe('what is made of the answers', () => {
     const two = talkChanges(three(), [nudge, { listener: 'Vex', speaker: 'Mara', style: { push: 'frightens', probability: 0.95 } }]);
     expect(two.styles.map((s) => s.style)).toEqual(['cautious']);
   });
+});
+
+it('tells who cannot be pushed any further', () => {
+  const nudge: Nudge = { listener: 'Vex', speaker: 'Paul', style: { push: 'provokes', probability: 0.9 }, relation: 'colder' };
+  const at = (style: PlayStyle, relation: 'dislikes' | 'hates', talk?: number) =>
+    gameWith({ playStyles: { Vex: { style, since: 1, talk } }, relations: { Vex: { Paul: { relation, since: 1 } } } });
+  expect(asFarAsItGoes(at('reckless', 'hates'), [nudge])).toEqual(['Vex']);
+  expect(asFarAsItGoes(at('reckless', 'dislikes'), [nudge])).toEqual([]);
+  expect(asFarAsItGoes(at('bold', 'hates'), [nudge])).toEqual([]);
+  // Moved in this hand already: that has its own line.
+  expect(asFarAsItGoes(at('reckless', 'hates', 4), [nudge])).toEqual([]);
+  expect(asFarAsItGoes(gameWith({}), [])).toEqual([]);
 });

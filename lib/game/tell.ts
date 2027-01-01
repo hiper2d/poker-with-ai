@@ -4,7 +4,7 @@
  */
 import { Hand } from 'pokersolver';
 import type { HandResult, HandState } from '@/lib/engine/types';
-import { styleOf } from '@/lib/game/play-style';
+import { drivenBy, styleOf } from '@/lib/game/play-style';
 import type { Game, HandRecord } from '@/models/game';
 
 /** From this many big blinds in the pot it is worth a word. */
@@ -44,9 +44,7 @@ export function tellOf(
     const put = (hand.players.find((p) => p.name === name)?.totalCommitted ?? 0) - back;
     const late = hand.actionLog.some((a) => a.player === name && ['bet', 'raise', 'call'].includes(a.type) && (a.street === 'turn' || a.street === 'river'));
     if (put < WORTH_BLINDS * hand.bigBlind || !poor(cards, hand.board) || (!late && decent(cards))) return [];
-    const reason = game.playStyles?.[name]?.reason ?? '';
-    // Their words (lib/game/talk.ts) or a bluff they showed (lib/game/show.ts).
-    const by = game.seats.find((s) => (s.isHuman || s.isGuest) && (reason.startsWith(`${s.name} `) || reason.startsWith(`${name} folded to ${s.name}'s bluff`)))?.name;
+    const by = drivenBy(game.playStyles?.[name], name, game.seats.filter((s) => s.isHuman || s.isGuest).map((s) => s.name));
     return [{ name, style, put, ...(by ? { by } : {}) }];
   });
   return tells.sort((a, b) => b.put - a.put)[0];

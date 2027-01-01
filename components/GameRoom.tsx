@@ -271,6 +271,8 @@ export default function GameRoom({
   const [chatTick, setChatTick] = useState(0);
   // Bots whom the last message would have moved if words hadn't already in this hand.
   const [heardEnough, setHeardEnough] = useState<string[]>([]);
+  // And those who can't get any angrier, friendlier or more afraid.
+  const [heardFull, setHeardFull] = useState<string[]>([]);
   const [bubbles, setBubbles] = useState<Record<string, string>>({});
   // Who is queued to speak, in order — [0] is talking now. Mirrors the server's chatQueue.
   const [chatQueue, setChatQueue] = useState<string[]>(initialGame.chatQueue.map((e) => e.actor));
@@ -444,6 +446,7 @@ export default function GameRoom({
       setChatError(res.chatError);
       if (res.heard) setGame((g) => ({ ...g, ...res.heard!.feelings }));
       setHeardEnough(res.heard?.enough ?? []);
+      setHeardFull(res.heard?.full ?? []);
       setChatTick((t) => t + 1);
     } catch (e) {
       setMessages((prev) => prev.filter((m) => m.id !== echo.id));
@@ -789,6 +792,7 @@ export default function GameRoom({
       chatError,
       onRetry,
       heardEnough,
+      heardFull,
       onFeeling: setBotDialog,
       open: true,
       overlay: false,
@@ -915,8 +919,8 @@ export default function GameRoom({
             </span>
           </div>
           <div className="flex-1" />
-          {/* Between hands the line beside it says so already. */}
-          {!myTurn && (paused || !isSettled(game)) && (
+          {/* Between hands the line below says so already, and while the player is in the hand so does the one beside their buttons. */}
+          {!myTurn && (paused || (!isSettled(game) && (isWatching(game) || !game.hand?.toAct))) && (
             <span className="min-w-0 truncate text-[11px] uppercase tracking-[0.08em] text-gold-pale">
               {paused
                 ? 'paused'
@@ -1042,6 +1046,7 @@ export default function GameRoom({
         chatError={chatError}
         onRetry={onRetry}
         heardEnough={heardEnough}
+        heardFull={heardFull}
         onFeeling={setBotDialog}
       />
     </div>
@@ -1982,6 +1987,8 @@ function MobileTable({
     const [x, y] = slotFor(i);
     // The board is right above the player's own seat: their chips lie beside the seat's corner, below the cards.
     if (seats[i].isHuman && orientation === 'portrait') return { left: 34, top: 88 };
+    // Beside the pot, whose number needs the room: above the seat and close to the edge.
+    if (orientation === 'portrait' && Math.abs(y - 50) < 15) return { left: x + (50 - x) * 0.3, top: y + (50 - y) * 0.95 };
     return { left: x + (50 - x) * 0.45, top: y + (50 - y) * 0.5 };
   };
 
@@ -2520,7 +2527,9 @@ function PokerTable({
   // chip stack sits between the seat and the pot
   const stackPos = (i: number) => {
     const p = seatPos(i);
-    return { left: p.left + (50 - p.left) * 0.42, top: p.top + (50 - p.top) * 0.4 };
+    // Level with their bet, a seat with a long name would cover it.
+    const level = Math.abs(p.top - 50) < 8;
+    return { left: p.left + (50 - p.left) * (level ? 0.52 : 0.42), top: p.top + (50 - p.top) * 0.4 };
   };
 
   // Shown hands lie right in front of their seat, clear of the middle, where the result is.
@@ -3063,11 +3072,13 @@ function Rail({
   chatError,
   onRetry,
   heardEnough,
+  heardFull,
   onFeeling,
   variant = 'desktop',
 }: {
   /** Named under the composer: words count once per hand. */
   heardEnough: string[];
+  heardFull: string[];
   /** A line about somebody's mood was tapped. */
   onFeeling: (name: string) => void;
   game: Game;
@@ -3346,6 +3357,11 @@ function Rail({
           {heardEnough.length > 0 && (
             <p className="flex-none px-4 pt-2 text-[12px] leading-snug text-sage">
               {heardEnough.join(' and ')} heard you, but words move somebody only once in a hand. Try again in the next.
+            </p>
+          )}
+          {heardFull.length > 0 && (
+            <p className="flex-none px-4 pt-2 text-[12px] leading-snug text-sage">
+              {nameList(heardFull)} heard you, but words like that can&apos;t push {heardFull.length > 1 ? 'them' : heardFull[0]} any further.
             </p>
           )}
           {notice && (

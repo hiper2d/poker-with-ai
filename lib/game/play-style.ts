@@ -31,11 +31,11 @@ export interface StyleChange extends PlayStyleState {
 
 const RULES = {
   /** A result counts as big from this share of the stack and this many big blinds. */
-  bigShare: 0.2,
+  bigShare: 0.1,
   bigBlinds: 5,
   /** Hands until an extreme style, or a milder one, moves one step back to steady. */
   extremeHands: 3,
-  mildHands: 6,
+  mildHands: 8,
 };
 
 /** Characters who answer a loss with more chips. The others pull back. */
@@ -143,6 +143,22 @@ const SHOWS_IN: Record<PlayStyle, Partial<Record<ActionType, string>>> = {
   reckless: { bet: 'bets', raise: 'raises', call: 'calls' },
 };
 
+/**
+ * Who of these people brought a character to where it is, by the sentence their words (lib/game/talk.ts) or the bluff
+ * they showed (lib/game/show.ts) left as the reason. Only when it points the same way: whoever scared a reckless
+ * character has made it bold, and it is bold in spite of them.
+ */
+export function drivenBy(state: PlayStyleState | undefined, name: string, people: string[]): string | undefined {
+  const reason = state?.reason;
+  if (!state || !reason) return undefined;
+  const at = PLAY_STYLES.indexOf(state.style) - 2;
+  return people.find((p) => {
+    const up = [`${p} got under ${name}'s skin`, `${p} gave ${name} courage`, `${name} folded to ${p}'s bluff`];
+    const down = [`${p} made ${name} nervous`, `${name} saw how strong ${p} was`];
+    return (at > 0 ? up : at < 0 ? down : []).some((words) => reason.startsWith(words));
+  });
+}
+
 /** Such a move's line in the log, as `wordsShow` writes it. */
 export const isWordsShowing = (m: { messageType: string; msg: unknown }): boolean =>
   m.messageType === 'PLAY_STYLE' && typeof m.msg === 'string' && /^\S.* is \w+ and \w+, because /.test(m.msg);
@@ -155,7 +171,7 @@ export function wordsShow(game: Pick<Game, 'playStyles' | 'seats'>, name: string
   const state = game.playStyles?.[name];
   const did = state && SHOWS_IN[state.style][move];
   const reason = state?.reason ?? '';
-  if (!did || state.shown || state.talk !== state.since || !game.seats.some((s) => s.isHuman && reason.startsWith(`${s.name} `))) return [];
+  if (!did || state.shown || state.talk !== state.since || !drivenBy(state, name, game.seats.filter((s) => s.isHuman || s.isGuest).map((s) => s.name))) return [];
   const why = reason.replace(/ in hand #\d+\.$/, '');
   return [{ ...state, name, shown: true, text: `${name} is ${state.style} and ${did}, because ${why}.` }];
 }

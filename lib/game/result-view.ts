@@ -73,7 +73,7 @@ export function recordView(record: HandRecord, you: string, more = false): Resul
     : winners.map((w) => `${who(w.name)} ${chips(w.amountWon)}`).join(' · ');
   return {
     title,
-    line: record.showdown ? (!rest.length ? (first.hand ?? '') : sidePot ? 'Main pot and side pot' : 'The pot is shared') : 'Nobody called',
+    line: record.showdown ? (!rest.length ? (first.hand ?? '') : sidePot ? 'Main pot and side pot' : 'The pot is shared') : 'Everybody else folded',
     out: record.eliminated.map(who),
     notes,
     ...(tell ? { tell } : {}),

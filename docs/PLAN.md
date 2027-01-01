@@ -131,6 +131,13 @@ Marlow's own idea: talking somebody into being reckless is the heart of the game
 - [x] The end of a night adds up what such hands put into pots that you won, and calls your words "Words you may regret" when they stirred up whoever sent you home
 - [x] The local stand-ins play their mood (`NERVE`, as in the quick end of a night). Before, they ignored it, so strangers could not see one.
 - [x] Found on the way: at a four-seat table on a computer the side players' cards lay on the board and the result
+- [x] From two strangers (2027-01-01, one who talks, four seats on a computer; one who plays cards, five on a phone): a reason that pushed the other way is never given as
+      the cause ("Silas is bold and raises, because Nora made Silas nervous", `drivenBy`); words that can't push anybody further say so; "Everybody else folded" instead of "Nobody
+      called"; bets beside a level seat or the pot are not covered; "Mara is thinking" stands once on the screen.
+- [x] The card player saw all faces steady for 18 hands. A result moves a mood from a tenth of the stack now (before: a fifth), and mild moods last 8 hands instead of 6. In a
+      simulation with five seats everybody was steady in 48 percent of the hands before and in 32 now. The numbers are `RULES` in `lib/game/play-style.ts`.
+- [ ] From the same two, still open: many hands are checked down to the end (stand-ins, look again with real models); the faces on a phone are tiny; the headline never tells of a
+      mood that changed; "Make somebody reckless" took one insult when a win had made them bold before; words to somebody who is out can hit another (the stand-in judge).
 - [ ] Nothing says what a scared character gave up: their cards are never shown. Is there an honest way to tell?
 - `node scripts/tell-local.mjs http://localhost:3214 1280 800 60` insults Mara in every hand and calls until the line comes. `/dev/table?show=tell` and `four` are the layouts.
 
