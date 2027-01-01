@@ -95,6 +95,8 @@ export interface HandRecord {
   returned?: { name: string; amount: number };
   /** Everyone who reached showdown and their cards — absent when the pot was folded to. */
   showdown?: { name: string; cards: string[]; hand?: string }[];
+  /** Nobody called, and the winner turned their cards over anyway (lib/game/show.ts). */
+  shown?: { name: string; cards: string[]; hand?: string; bluff?: boolean };
 }
 
 // ---- Message system (werewolf-style recipient targeting) ----
@@ -117,6 +119,7 @@ export type MessageType =
   | 'GAME_ACTION' // engine-written action line ("Vex raises to 600")
   | 'HUMAN_PLAYER_MESSAGE'
   | 'HAND_RESULT'
+  | 'SHOWN' // engine-written: a winner nobody called turned their cards over (lib/game/show.ts)
   | 'BOARD' // engine-written: the cards a street brought
   | 'PLAY_STYLE' // engine-written: a bot's play style moved, and why (lib/game/play-style.ts)
   | 'RELATION' // engine-written: what a bot thinks of somebody moved, and why (lib/game/relations.ts)

@@ -107,6 +107,11 @@ export function daresOf(game: Played, messages: GameMessage[]): Dare[] {
       hint: 'A high card has to be enough. Call somebody who is bluffing.',
       done: wins.some((w) => w.shown && /^(10|[2-9JQKA]) High/.test(w.hand ?? '')),
     },
+    {
+      id: 'bluff', text: 'Win with a bluff and show it', did: 'won with a bluff and showed it',
+      hint: 'Bet with nothing until everybody folds. Then press "Show the bluff".',
+      done: game.handHistory.some((h) => h.shown?.name === you && h.shown.bluff),
+    },
   ]);
 
   const over = game.status === 'GAME_OVER' || gone(you);

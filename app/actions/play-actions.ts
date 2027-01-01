@@ -23,6 +23,7 @@ import { chatBudget, liveBots, resultReplies, resultSpeakers, shouldRouteReactio
 import { routeChat } from '@/lib/ai/pit-boss';
 import { isAiCallError, isResponseFormatFailure, type AiCallError } from '@/lib/ai/errors';
 import { actionMessage, boardMessage, dealHand, fromGm, payOut, wentOut } from '@/lib/game/hand-step';
+import { botShows, showHand } from '@/lib/game/show';
 import { canPlayOut, playOut } from '@/lib/game/play-out';
 import { isHost, seatOf } from '@/lib/game/players';
 import { recordNights } from '@/lib/player-record';
@@ -466,6 +467,39 @@ export const humanAction = gameAction(
   },
 );
 
+/**
+ * The winner nobody called turns their cards over (lib/game/show.ts). Worked out from what is stored at that moment,
+ * because the table may be dealing already. The character who folded last gets to answer it.
+ */
+export const showCards = gameAction(
+  'showCards',
+  { expectState: [GAME_STATES.HAND_RESULTS], anyPlayer: true },
+  async (ctx: ActionContext): Promise<PlayResult> => {
+    const ref = db.collection(COLLECTIONS.games).doc(ctx.game.id);
+    const shown = await db.runTransaction(async (tx) => {
+      const stored = (await tx.get(ref)).data() as Game | undefined;
+      const show = stored && stored.handNumber === ctx.game.handNumber ? showHand(stored, ctx.me) : null;
+      if (!stored || !show) return null;
+      const { fields, says } = applyFeelings(stored, { styles: show.styles, relations: [] });
+      const { messageCounter } = writeMessages(tx, ref, stored, [fromGm(stored, 'SHOWN', show.text), ...says]);
+      tx.update(ref, { handHistory: stripUndefined([...stored.handHistory.slice(0, -1), show.record]), ...fields, messageCounter });
+      return show;
+    });
+    if (!shown) throw new PlayerError('It is too late to show these cards.');
+
+    const messages = await fetchMessages(ctx.game.id);
+    const fresh = (await db.collection(COLLECTIONS.games).doc(ctx.game.id).get()).data() as Game;
+    const { folder } = shown;
+    const answers = folder && chatBudget(fresh, messages).own > 0 && !fresh.chatQueue.some((e) => e.actor === folder);
+    if (answers) {
+      fresh.chatQueue = await enqueueChat(fresh.id, [
+        { actor: folder, kind: 'CHAT_REPLY', trigger: 'result', cause: { author: 'GM', text: `${shown.text} You folded to that bet.` } },
+      ]);
+    }
+    return { game: ctx.view(fresh), messages, progressed: true, chatQueued: fresh.chatQueue.length, gameError: laneError(ctx.view(fresh), 'game') };
+  },
+);
+
 /** Time is up for a person: check or fold for them. Any page at the table may ask, the server's clock decides. */
 export const passTurn = gameAction(
   'passTurn',
@@ -664,9 +698,9 @@ export const changeGmModel = gameAction(
 /** This request's copy of the game is older than the table: what it worked out is dropped. */
 class StaleStepError extends Error {}
 
-/** Where the game stands. Every step of the game pump changes it, and so does somebody who sits down. */
+/** Where the game stands. Every step of the game pump changes it, and so does somebody who sits down or shows their cards. */
 const stepOf = (game: Game): string =>
-  [game.status, game.handNumber, game.hand?.actionLog.length ?? '-', game.hand?.complete ?? '-', ...game.seats.map((s) => s.name)].join('|');
+  [game.status, game.handNumber, game.hand?.actionLog.length ?? '-', game.hand?.complete ?? '-', game.handHistory.at(-1)?.shown?.name ?? '-', ...game.seats.map((s) => s.name)].join('|');
 
 /** The step each loaded game was at, for the check in saveGame. */
 const readAt = new WeakMap<Game, string>();
@@ -902,8 +936,13 @@ async function startNextHand(game: Game): Promise<void> {
  *  Returns the chat-queue length when reactions were queued, so the client wakes the chat pump. */
 async function settleAndRecord(game: Game): Promise<number | undefined> {
   const hand = game.hand!;
-  const { result, text: resultText } = payOut(game, hand);
-  await saveGame(game, [fromGm(game, 'HAND_RESULT', resultText)], (now) => ({
+  const { result, text: paid } = payOut(game, hand);
+  // A bold character who got a person to fold may show what it was.
+  const winner = result.winners[0]?.name ?? '';
+  const shown = botShows(game, winner) ? showHand(game, winner) : null;
+  if (shown) game.handHistory = [...game.handHistory.slice(0, -1), shown.record];
+  const resultText = shown ? `${paid} ${shown.text}` : paid;
+  await saveGame(game, [fromGm(game, 'HAND_RESULT', paid), ...(shown ? [fromGm(game, 'SHOWN', shown.text)] : [])], (now) => ({
     styles: styleChanges(now, hand, result),
     relations: relationChanges(now, hand, result),
   }));

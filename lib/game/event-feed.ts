@@ -11,18 +11,19 @@ export type FeedItem =
   | { kind: 'deal'; id: string; hand: number; text: string; raised: boolean }
   | { kind: 'moves'; id: string; text: string }
   | { kind: 'allIn'; id: string; text: string }
+  | { kind: 'shown'; id: string; text: string }
   | { kind: 'board'; id: string; streets: { name: string; cards: string[] }[] }
   | { kind: 'result'; id: string; result: ResultView };
 
 /** Trace of how the table works, not something that happened in the game. */
 const HIDDEN = ['COMPACTION', 'GM_ROUTER_SELECTION'];
-const EVENTS = ['GAME_ACTION', 'BOARD', 'HAND_RESULT', ...HIDDEN];
+const EVENTS = ['GAME_ACTION', 'BOARD', 'HAND_RESULT', 'SHOWN', ...HIDDEN];
 
 export const isAllIn = (m: Pick<GameMessage, 'messageType' | 'msg'>): boolean =>
   m.messageType === 'GAME_ACTION' && typeof m.msg === 'string' && m.msg.endsWith(' and is all in.');
 
 /** The moments worth another look than a check. */
-export const isBigMoment = (m: Pick<GameMessage, 'messageType' | 'msg'>): boolean => m.messageType === 'HAND_RESULT' || isAllIn(m);
+export const isBigMoment = (m: Pick<GameMessage, 'messageType' | 'msg'>): boolean => m.messageType === 'HAND_RESULT' || m.messageType === 'SHOWN' || isAllIn(m);
 
 /** Card codes in brackets, as the log writes shown hands, the way a player reads them. */
 export const withSuits = (text: string): string =>
@@ -81,7 +82,8 @@ export function eventFeed(game: Pick<Game, 'handHistory' | 'humanPlayerName'>, m
       const record = game.handHistory.find((h) => h.handNumber === m.handNumber);
       const result = record && recordView(record, game.humanPlayerName);
       items.push({ kind: 'result', id, result: result ?? { title: withSuits(text), line: '', out: [], notes: [] } });
-    } else items.push({ kind: 'allIn', id, text });
+    } else if (m.messageType === 'SHOWN') items.push({ kind: 'shown', id, text: withSuits(text) });
+    else items.push({ kind: 'allIn', id, text });
   }
   flush();
   return items;
@@ -97,6 +99,7 @@ export function headline(game: Pick<Game, 'handHistory' | 'humanPlayerName'>, m:
     const blinds = text.match(/^Hand #\d+: ([^.]*\.)/)?.[1];
     return blinds ? blinds[0].toUpperCase() + blinds.slice(1) : text;
   }
+  if (m.messageType === 'SHOWN') return withSuits(text.startsWith(`${game.humanPlayerName} shows `) ? text.replace(`${game.humanPlayerName} shows `, 'You show ') : text);
   const record = m.messageType === 'HAND_RESULT' ? game.handHistory.find((h) => h.handNumber === m.handNumber) : undefined;
   const result = record && recordView(record, game.humanPlayerName);
   if (!record || !result) return withSuits(text);

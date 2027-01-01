@@ -124,6 +124,11 @@ export default function RulesPage() {
             move it, quiet hands calm it down. Tap the seat to read why.
           </li>
           <li>
+            <span className="text-cream">You may show what nobody called.</span> When everybody folds to you, you can turn your
+            cards over. In a pot that matters, a bluff makes whoever folded to it bolder, and a strong hand makes them more careful. Bold
+            and reckless rivals sometimes show you a bluff, too.
+          </li>
+          <li>
             <span className="text-cream">They remember the last night.</span> When a night is over, the host can play the same
             characters again. Everybody gets new chips, but they keep what they feel about you, and whoever you sent home
             likes you a little less.

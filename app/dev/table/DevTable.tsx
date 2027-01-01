@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, split, side, out, won, stopped or bill). The hand waits on
+ * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, split, bluff, shown, side, out, won, stopped or bill). The hand waits on
  * the human, so GameRoom's pumps stop immediately and no server action ever fires.
  * Names/stacks deliberately include the longest realistic strings (model tags, five-digit
  * stacks, "raise 12,000" action lines) — this page exists to catch layout overflow.
@@ -106,6 +106,16 @@ const settled: Game = {
   seats: game.seats.map((s) => (s.name === 'Feyd' ? { ...s, stack: 0, status: 'eliminated', eliminatedInHand: 3 } : s)),
 };
 const without = (names: string[]) => settled.seats.map((s) => (names.includes(s.name) ? { ...s, stack: 0, status: 'eliminated' as const, eliminatedInHand: 3 } : s));
+const uncalled: Game = {
+  ...settled,
+  seats: game.seats,
+  hand: {
+    ...hand, complete: true, toAct: null,
+    players: hand.players.map((p) => ({ ...p, folded: p.name !== 'Paul', holeCards: p.name === 'Paul' ? ['Jd', '4s'] : null })),
+    actionLog: [{ player: 'Paul', type: 'bet', amount: 900, street: 'flop' }, { player: 'Chani', type: 'fold', street: 'flop' }],
+  },
+  handHistory: [{ ...settled.handHistory[0], eliminated: [], showdown: undefined, potSize: 2_750 }],
+};
 const SHOWS: Record<string, Game> = {
   // Click the table's name.
   bill: { ...game, bill: { pays: ['Paul', 'Chani'], covered: ['Stilgar'], mine: 0.21 } },
@@ -133,6 +143,12 @@ const SHOWS: Record<string, Game> = {
       winners: [{ name: 'Chani', amountWon: 12_600, hand: SHOWN[1].hand }, { name: 'Gurney', amountWon: 8_700, hand: SHOWN[4].hand }],
       showdown: [SHOWN[1], SHOWN[4], SHOWN[5]],
     }],
+  },
+  // Nobody called: the player may show, or a character has shown.
+  bluff: { ...uncalled, handHistory: [{ ...uncalled.handHistory[0], winners: [{ name: 'Paul', amountWon: 2_750 }] }] },
+  shown: {
+    ...uncalled,
+    handHistory: [{ ...uncalled.handHistory[0], winners: [{ name: 'Jessica', amountWon: 2_750 }], shown: { name: 'Jessica', cards: ['Jc', '4d'], hand: 'A bluff', bluff: true } }],
   },
   out: { ...settled, seats: without(['Paul', 'Feyd']) },
   won: {

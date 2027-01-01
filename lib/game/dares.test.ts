@@ -32,7 +32,7 @@ describe('daresOf', () => {
       for (const name of ['Vex', 'Mara']) if (talk.text.includes(name)) expect(rival.text).not.toContain(name);
     }
     for (const count of seen.values()) expect(count).toBeGreaterThan(20);
-    expect(seen.size).toBe(2 * 2 + 1 + 2 + 3);
+    expect(seen.size).toBe(2 * 2 + 1 + 2 + 4);
   });
 
   it('has none without characters', () => {

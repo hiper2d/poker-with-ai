@@ -88,3 +88,11 @@ describe('headline', () => {
     expect(headline(game, msg(3, 'HAND_RESULT', 'Vex wins 90 with Pair (Ts 9h).', 'GM', 77))).toBe('Vex wins 90 with Pair (10♠ 9♥).');
   });
 });
+
+it('tells shown cards as the player reads them', () => {
+  const shown = msg(1, 'SHOWN', 'Paul shows nothing (7c 2d). It was a bluff.', 'GM');
+  expect(eventFeed(game, [shown], true)).toMatchObject([{ kind: 'shown', text: 'Paul shows nothing (7♣ 2♦). It was a bluff.' }]);
+  expect(eventFeed(game, [shown], false)).toEqual([]);
+  expect(headline(game, shown)).toBe('You show nothing (7♣ 2♦). It was a bluff.');
+  expect(headline(game, msg(2, 'SHOWN', 'Vex shows nothing (7c 2d). It was a bluff.', 'GM'))).toBe('Vex shows nothing (7♣ 2♦). It was a bluff.');
+});

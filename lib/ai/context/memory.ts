@@ -28,6 +28,7 @@ export function handLine(r: HandRecord): string {
   return [
     `Hand #${r.handNumber}: ${winners}`,
     losers,
+    r.shown ? `nobody called, ${r.shown.name} showed ${r.shown.cards.join(' ')}${r.shown.bluff ? ', a bluff' : ''}` : '',
     r.board.length ? `board ${r.board.join(' ')}` : '',
     r.eliminated.length ? `out: ${r.eliminated.join(', ')}` : '',
   ].filter(Boolean).join('; ');
