@@ -99,11 +99,23 @@ asked you to deal with the characters.
 - [x] From two strangers (2026-12-31, three seats on a computer, six on a phone): the end says who went home after you and to whom; a missed dare says why;
       Escape closes the dares; "Theme is required" scrolls into view; no dead buttons while you are all in; "Watch" deals at once; a memory line is
       never the headline; the form for a new table remembers the last one in the browser (/privacy says so); a long pot number stays clear of the bets on a phone; a tiny pot is not "your biggest pot" beside a huge one.
-- [ ] From the same two, still open: **dares lead nowhere after the night.** A record across nights (dares done, nights won, whom you sent home) would
-      need a field in `poker_users`. The end of the night quotes
-      the words that moved the most people, also when they backfired. "3 replies left" comes as a surprise. On a computer your own seat touches the end panel.
+- [ ] From the same two, still open: The end of the night quotes the words that moved the most people, also when they backfired. "3 replies left" comes as a surprise.
 - [ ] Are they too hard or too easy? Two of three were done by hand 3 with three seats, with stand-ins. Only real models can tell for the two about play styles. The numbers are at the top of the file.
 - `node scripts/dares-local.mjs http://localhost:3214 390 844` shows them and plays until one is done.
+
+## Built: a record across nights (2026-12-31)
+
+What both strangers missed: dares and won nights led nowhere.
+
+- [x] Nights, wins, whom you sent home and dares are kept with the account (`lib/game/record.ts`, `lib/player-record.ts`). A night counts when your own part is over.
+- [x] The dares you have done decide what people call you, from a stranger to a legend. It stands on the Tables page, on the profile with your last
+      nights, and at the end of a night. /rules and /privacy say so.
+- [x] The characters of a new table have heard of the host: numbers and the name, in their system prompt
+- [x] A friend's page at the end of a night, played by two people: their own place and record, no buttons of the host
+- [x] Found on the way: on a computer screen lower than about 800 pixels the felt lay on the headline, the buttons and your own seat. Now it fits the room
+      (`scripts/felt-local.mjs` measures it).
+- [ ] Six shown hands at the end on a 650 pixel screen still touch the board and the result.
+- [ ] Nights from before this don't count. Right thresholds for the names? They are at the top of `lib/game/record.ts`.
 
 ## Built: duplicate accounts
 
@@ -148,6 +160,7 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
   `poker_requestStats` and `poker_screenCalls` are on: /privacy names their times, too.
 - New collection `poker_devices` and the fields `sharesWith`, `sharesSince`, `sharesWithNobody`, `deviceSeenAt` in `poker_users`. No client may read or
   write them.
+- New server-only field `record` in `poker_users` (nights, wins, dares, the last ten tables with their themes). No client may write it.
 - `AUTH_SECRET` keys the hashes. When it changes, computers and addresses are no longer recognised, browsers still are.
 
 - New server-only fields in `poker_games`: `driver`, `noMoney`, `paidBy`. All three hold emails, so no client may read a game document directly.
@@ -199,4 +212,5 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 - [ ] Last words: send a character home. Do they say goodbye to the right person, about something that really happened, in two sentences?
 - [ ] Skip to the end after going out: do the last words and the winner's fit a night whose hands they only know from the log?
 - [ ] Dares: can a character be talked into being reckless or scared in a night, or into a close friend, with words a person would really write?
+- [ ] The record: after a finished night the Tables page counts it. Do the characters of the next new table know it, without reciting the numbers?
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away

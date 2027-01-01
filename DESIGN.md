@@ -84,6 +84,12 @@ Everything is ordered by how often it changes, because providers cache an exact 
 - Blinds and button follow the dead button rule (`nextPositions` in `lib/game/flow.ts`).
 - Your own hand has a name beside your cards from the flop on (`handSoFar` in `lib/engine/evaluate.ts`), and says when what counts lies on the board.
 
+## The felt on a computer
+
+`.felt-room` (`app/globals.css`) is a size container: the felt takes the height that is left, gets flatter on a low screen, and below 420 pixels everything on it
+gets smaller. Under 800 pixels of window height the header, the headline and the end panel are slimmer. `node scripts/felt-local.mjs` measures it on three screens.
+Upright phones have a felt of their own (`GameRoom.tsx`).
+
 ## The end of a night, and the next one
 
 - `lib/game/night.ts` (pure) tells the night in up to six lines from the hand records, the relations and the log: big pots, who went home and their
@@ -97,6 +103,11 @@ Everything is ordered by how often it changes, because providers cache an exact 
   costs no story call, and the portraits are copied. A model that today's tier doesn't allow is replaced (`allowedCast`). It passes the same checks as any new table and counts as one. Host only.
 - What stays: relations, and one step less for whoever sent a character home. The winner starts bold, the first to go cautious or bold.
   `bot.lastNight` holds how it went and the bot's newest note. It is part of the system prompt, so it never changes during the game, and `viewGame` removes it.
+- A record across nights (`lib/game/record.ts`, pure; `lib/player-record.ts` writes it): `record` on the player's own `poker_users` document, because tables
+  expire. `settleAndRecord` counts a night when a person's last hand is settled, won or lost, so nobody has to watch the rest. It counts once per table, and a failure
+  only costs the line. Dares done decide the name ("a stranger" to "a legend").
+- `game.reputation` tells the characters of a new table the host's numbers and name. It is fixed when the table opens, because it is in the system prompt, and
+  holds no text from other nights except the player's name. A guest never receives it.
 - People who joined aren't seated again: they come back with an invite.
 
 ## Turn shape
