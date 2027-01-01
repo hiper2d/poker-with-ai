@@ -1,7 +1,7 @@
 /** The story of a night, for the moment a player has won or gone out. Pure, from what the table keeps anyway. */
 import { feels, RELATIONS, relationOf, type Relation } from '@/lib/game/relations';
 import { nameList, sentHomeBy } from '@/lib/game/result-view';
-import { bestRead, SIGNS } from '@/lib/game/signs';
+import { bestRead, lookLine, SIGNS } from '@/lib/game/signs';
 import { tellsThatPaid } from '@/lib/game/tell';
 import { isWordsShowing } from '@/lib/game/play-style';
 import type { Game, GameMessage } from '@/models/game';
@@ -15,7 +15,7 @@ export interface NightLine {
   relation?: Relation;
 }
 
-type Played = Pick<Game, 'status' | 'seats' | 'bots' | 'handHistory' | 'relations' | 'humanPlayerName' | 'looks'>;
+type Played = Pick<Game, 'status' | 'seats' | 'bots' | 'handHistory' | 'relations' | 'humanPlayerName' | 'looks' | 'handNumber' | 'hand'>;
 
 const pots = (game: Played) =>
   game.handHistory
@@ -85,6 +85,9 @@ export function nightOf(game: Played, messages: GameMessage[] = []): NightLine[]
     const hand = game.handHistory.at(-1)?.winners[0]?.hand;
     if (later.length) lines.push({ label: 'After you left', text: `${nameList(later.map((s) => `${s.by} sent ${nameList(s.names)} home`))}${hand ? `, with ${hand}` : ''}.` });
   }
+  // The hand that sent the player home taught something, too, and there is no other place left to read it.
+  const last = left ? lookLine({ ...game, handNumber: left }, you) : null;
+  if (last && game.looks?.some((l) => l.hand === left && l.had)) lines.push({ label: 'In your last hand', text: `${last.what} ${last.means}.` });
   // Whoever goes out early sees this while the others play on.
   const top = game.status === 'GAME_OVER' ? 'Biggest pot of the night' : 'Biggest pot so far';
   // A small one beside a huge one is no news.

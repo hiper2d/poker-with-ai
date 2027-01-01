@@ -28,7 +28,7 @@ import { Avatar, Button, CapsLabel, ChatBubble, Pill, PlayingCard, SeatPill, Tab
 import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
 import InviteDialog from '@/components/InviteDialog';
 import { showOffer } from '@/lib/game/show';
-import { canWatch, countText, EASE, lookLine, signCounts, SIGNS, times } from '@/lib/game/signs';
+import { canWatch, countText, EASE, lookLine, pastLooks, signCounts, SIGNS, times } from '@/lib/game/signs';
 import { canPlayOut } from '@/lib/game/play-out';
 import { watchTable } from '@/lib/watch-table';
 import { turnEnds } from '@/lib/game/clock';
@@ -2968,7 +2968,7 @@ function Watching({ game, acting, onLook, wide = false }: { game: Game; acting: 
 
 /** What you have found out about a character's signs, in the seat dialog. */
 function SignList({ game, name }: { game: Game; name: string }) {
-  const counts = signCounts(game.looks, name);
+  const counts = signCounts(pastLooks(game), name);
   return (
     <div className="mt-3 rounded-xl border border-line px-3.5 py-2.5">
       <div className="text-[13px] text-cream">What gives {name} away</div>
@@ -2979,8 +2979,8 @@ function SignList({ game, name }: { game: Game; name: string }) {
       ))}
       <div className="mt-1 text-[12px] leading-snug text-sage">
         {counts.length
-          ? `While ${styleOf(game, name)}, ${name} is ${EASE[styleOf(game, name)]}. No sign is right every time.`
-          : `There are two signs: one mostly comes with a good hand, the other with a weak one. When you have to answer a bet by ${name}, watch, and then see the cards.`}
+          ? `While ${styleOf(game, name)}, ${name} is ${EASE[styleOf(game, name)]}. No sign is right every time, and a good hand means top pair or better.`
+          : `There are two signs: one mostly comes with a good hand (top pair or better), the other with a weaker one. When you have to answer a bet by ${name}, watch, and then see the cards.`}
       </div>
     </div>
   );

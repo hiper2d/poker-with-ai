@@ -36,6 +36,12 @@ describe('nightOf', () => {
     expect(nightOf(game)[0].text).toBe("Silas sent Mara and Vex home, with Pair, A's.");
   });
 
+  it('says what the sign in your last hand meant', () => {
+    const game = gameWith({ looks: [{ by: 'Paul', bot: 'Vex', sign: 'leans', had: 'good', hand: 4 }] });
+    game.seats[0].eliminatedInHand = 4;
+    expect(nightOf(game)).toContainEqual({ label: 'In your last hand', text: 'Vex leaned back and had a good hand then.' });
+  });
+
   it('tells what you found out about somebody', () => {
     const look = { by: 'Paul', bot: 'Vex', sign: 'hums' as const, had: 'weak' as const };
     expect(nightOf(gameWith({ looks: [{ ...look, hand: 1 }, { ...look, hand: 3 }] }))).toEqual([

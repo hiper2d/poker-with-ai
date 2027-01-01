@@ -127,7 +127,7 @@ export default function RulesPage() {
           <li>
             <span className="text-cream">They give themselves away.</span> Every rival has two small signs. One mostly comes with a good
             hand, top pair or better, the other with a weak one, and nobody tells you which is which. When you have to answer a rival&rsquo;s bet, you may watch
-            them, once in a hand. Only you see it. When their cards are shown, you know what the sign meant, and the seat&rsquo;s
+            them, each of them once in a hand. Only you see it. When their cards are shown, you know what the sign meant, and the seat&rsquo;s
             dialog keeps count. A steady rival&rsquo;s sign is right three times in four, a scared or reckless one&rsquo;s nearly always.
           </li>
           <li>

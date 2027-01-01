@@ -5,7 +5,7 @@ import { beforePayout } from '@/lib/game/result-view';
 import { gameWith } from '@/lib/game/test-fixtures';
 import type { PlayStyle } from '@/lib/game/play-style';
 import type { Game, HandRecord, Look } from '@/models/game';
-import { bestRead, canWatch, isGood, learnedLooks, lookLine, seenLooks, signCounts, SIGNS, TRUE_SIGN, watch } from './signs';
+import { bestRead, canWatch, isGood, learnedLooks, lookLine, pastLooks, seenLooks, signCounts, SIGNS, TRUE_SIGN, watch } from './signs';
 
 const NOTHING = ['7c', '2d'];
 const HAND = ['Kc', 'Ks'];
@@ -39,6 +39,9 @@ describe('canWatch', () => {
     expect(canWatch(facing(NOTHING, {}, { complete: true }), 'Paul')).toBeNull();
     expect(canWatch(facing(NOTHING, { looks: [look()] }), 'Paul')).toBeNull();
     expect(canWatch(facing(NOTHING, { looks: [look({ hand: 3 }), look({ before: true }), look({ by: 'Rita' })] }), 'Paul')).toBe('Vex');
+  });
+  it('may be somebody else after the first look', () => {
+    expect(canWatch(facing(NOTHING, { looks: [look({ bot: 'Mara' })] }), 'Paul')).toBe('Vex');
   });
   it('is not for the bet of another person', () => {
     expect(canWatch(facing(NOTHING, { bots: [] }), 'Paul')).toBeNull();
@@ -106,7 +109,7 @@ describe('what a view holds', () => {
 });
 
 describe('what the player reads', () => {
-  const line = (looks: Look[], status: Game['status'] = 'BETTING') => lookLine({ looks, handNumber: 4, status }, 'Paul');
+  const line = (looks: Look[], status: Game['status'] = 'BETTING') => lookLine({ looks, handNumber: 4, status, hand: null }, 'Paul');
   const now = look({ had: undefined });
   it('says what the sign meant before', () => {
     expect(line([now])).toEqual({ what: 'Vex taps the table twice', means: 'See the cards to learn what it means' });
@@ -117,6 +120,13 @@ describe('what the player reads', () => {
     expect(line([look()], 'HAND_RESULTS')).toEqual({ what: 'Vex tapped the table twice', means: 'and had a weak hand then' });
     expect(line([now], 'HAND_RESULTS')!.means).toBe('You never saw the cards');
     expect(line([look({ hand: 3 })])).toBeNull();
+  });
+  it('forgets the sign of somebody who has folded, and does not count the hand being played', () => {
+    const game = facing(NOTHING, { looks: [now] });
+    expect(pastLooks(game)).toEqual([]);
+    expect(pastLooks({ ...game, status: 'HAND_RESULTS' })).toHaveLength(1);
+    game.hand!.players[1].folded = true;
+    expect(lookLine(game, 'Paul')).toBeNull();
   });
   it('counts by sign and character', () => {
     expect(signCounts([look(), look({ had: undefined }), look({ sign: 'leans', had: 'good' }), look({ bot: 'Mara', sign: 'hums' })], 'Vex')).toEqual([

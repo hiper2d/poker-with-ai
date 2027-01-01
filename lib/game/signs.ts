@@ -1,6 +1,6 @@
 /**
  * What a character gives away. Each has two small signs: one mostly comes with a good hand, the other with
- * a weak one, and nobody says which is which. Once in a hand a person may watch the character whose bet they face. What a
+ * a weak one, and nobody says which is which. A person may watch the character whose bet they face, each once in a hand. What a
  * sign meant is known when the cards are seen, so calling teaches something, and a stirred up character is easier to read.
  *
  * Code decides it all, no model is asked and no bot knows of it. Which sign is which (`game.signs`) and what a look hid
@@ -40,13 +40,13 @@ export const EASE: Record<PlayStyle, string> = {
 
 type Table = Pick<Game, 'status' | 'handNumber' | 'hand' | 'looks' | 'playStyles'> & { bots: Pick<Game['bots'][number], 'name'>[] };
 
-/** Whom this person may watch now: the character whose bet on this street they have to answer. Once in a hand. */
+/** Whom this person may watch now: the character whose bet on this street they have to answer. Each once in a hand. */
 export function canWatch(game: Table, me: string): string | null {
   const { hand } = game;
   if (game.status !== 'BETTING' || !hand || hand.complete || hand.toAct !== me) return null;
-  if (game.looks?.some((l) => l.by === me && l.hand === game.handNumber && !l.before)) return null;
   const bet = hand.actionLog.findLast((a) => a.street === hand.street && (a.type === 'bet' || a.type === 'raise'));
-  return bet && game.bots.some((b) => b.name === bet.player) ? bet.player : null;
+  if (!bet || !game.bots.some((b) => b.name === bet.player)) return null;
+  return game.looks?.some((l) => l.by === me && l.bot === bet.player && l.hand === game.handNumber && !l.before) ? null : bet.player;
 }
 
 const RANKS = '23456789TJQKA';
@@ -126,18 +126,25 @@ export const countText = ({ weak, good }: Pick<SignCount, 'weak' | 'good'>): str
   [weak && `a weak hand ${times(weak)}`, good && `a good ${weak ? 'one' : 'hand'} ${times(good)}`].filter(Boolean).join(', ');
 
 /** The line beside the buttons after a look: the sign and what it meant before, and at the end what it meant now. */
-export function lookLine(game: Pick<Game, 'looks' | 'handNumber' | 'status'>, me: string): { what: string; means: string } | null {
-  const look = game.looks?.findLast((l) => l.by === me && l.hand === game.handNumber && !l.before);
+export function lookLine(game: Pick<Game, 'looks' | 'handNumber' | 'status' | 'hand'>, me: string): { what: string; means: string } | null {
+  const now = (game.looks ?? []).filter((l) => l.by === me && l.hand === game.handNumber && !l.before);
+  const folded = (l: Look) => !!game.hand?.players.find((p) => p.name === l.bot)?.folded;
+  // What was learned comes first. Whoever has folded is no longer anybody's question.
+  const look = now.findLast((l) => l.had) ?? now.findLast((l) => !folded(l));
   if (!look) return null;
-  const [now, then] = SIGNS[look.sign];
+  const [does, then] = SIGNS[look.sign];
   if (look.had) return { what: `${look.bot} ${then}`, means: `and had ${look.had === 'good' ? 'a good hand' : 'a weak hand'} then` };
   if (game.status !== 'BETTING' && game.status !== 'SHOWDOWN') return { what: `${look.bot} ${then}`, means: 'You never saw the cards' };
   const counts = signCounts(game.looks, look.bot);
   const known = countText(counts.find((c) => c.sign === look.sign)!);
-  if (known) return { what: `${look.bot} ${now}`, means: `So far: ${known}` };
+  if (known) return { what: `${look.bot} ${does}`, means: `So far: ${known}` };
   const other = counts.find((c) => c.sign !== look.sign && (c.weak || c.good));
-  return { what: `${look.bot} ${now}`, means: other ? `New to you. The other sign: ${countText(other)}` : 'See the cards to learn what it means' };
+  return { what: `${look.bot} ${does}`, means: other ? `New to you. The other sign: ${countText(other)}` : 'See the cards to learn what it means' };
 }
+
+/** The looks that are over: a hand that is still being played has not kept its cards to itself yet. */
+export const pastLooks = (game: Pick<Game, 'looks' | 'handNumber' | 'status'>): Look[] =>
+  (game.looks ?? []).filter((l) => l.had || l.hand !== game.handNumber || game.status !== 'BETTING');
 
 /** For the end of a night: the sign this person knows best, seen at least twice and nearly always with the same kind of hand. */
 export function bestRead(looks: Look[] | undefined, bots: string[]): { bot: string; sign: SignId; meant: 'weak' | 'good'; times: number } | null {
