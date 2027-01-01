@@ -1,4 +1,4 @@
-import type { HandState } from '@/lib/engine/types';
+import type { HandState, Street } from '@/lib/engine/types';
 import type { PlayStyleState } from '@/lib/game/play-style';
 import type { RelationState } from '@/lib/game/relations';
 import type { SignId } from '@/lib/game/signs';
@@ -108,6 +108,7 @@ export interface HandRecord {
 /** A person watched the character whose bet they faced (lib/game/signs.ts). */
 export interface Look {
   hand: number;
+  street?: Street;
   by: string;
   bot: string;
   sign: SignId;
@@ -115,6 +116,8 @@ export interface Look {
   had?: 'weak' | 'good';
   /** From an earlier night with the same people. `hand` is a number of that night. */
   before?: true;
+  /** Not seen but heard, before the first hand. */
+  tip?: true;
 }
 
 // ---- Message system (werewolf-style recipient targeting) ----

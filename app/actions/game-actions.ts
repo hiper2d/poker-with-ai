@@ -1,5 +1,6 @@
 'use server';
 
+import { firstTip } from '@/lib/game/signs';
 import { startingStyles, STYLE_REASON_MAX_LENGTH } from '@/lib/game/play-style';
 import { RELATION_REASON_MAX_LENGTH, STARTING_RELATIONS_MAX, startingRelations } from '@/lib/game/relations';
 import { auth } from '@/auth';
@@ -243,6 +244,7 @@ async function openTable(input: GamePreviewInput, preview: GamePreview): Promise
     humanPlayerName: input.humanPlayerName,
     seats,
     bots,
+    ...firstTip(bots, input.humanPlayerName),
     playStyles: startingStyles(characters),
     relations: startingRelations(characters, input.humanPlayerName),
     gameMasterAiType: input.gmModelId,

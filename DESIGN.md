@@ -97,10 +97,10 @@ Upright phones have a felt of their own (`GameRoom.tsx`).
 
 - `lib/game/tell.ts` (pure) finds the hand in which a bold or reckless character showed down next to nothing, or a frightened one folded to whoever frightened them. `payOut` stores it with the hand (`tell`), from the moods before
   the hand changed them. Whose doing it was is read from the mood's reason, so the sentences in `talk.ts` and `show.ts` matter here, too. A test ties them together.
-- `lib/game/signs.ts` (pure): each character has two signs, one for a good hand (top pair or better) and one for a weak one. A person who faces a character's bet may watch it, each character once in
-  a hand (`watchBettor`). The sign is the true one in 75 to 95 percent, more often the further the mood is from steady. `game.signs` (which is which) and a look's `had` never leave the
+- `lib/game/signs.ts` (pure): each character has two signs, one for a good hand (top pair or better) and one for a weak one. A person who faces a character's bet may watch it, once on
+  each street (`watchBettor`). The sign is the true one in 75 to 95 percent, more often the further the mood is from steady. `game.signs` (which is which) and a look's `had` never leave the
   server before the cards were shown to everybody: `viewGame` passes only `seenLooks`. Both are written by that action alone, so `saveGame` leaves them out. No model is asked, the bots
-  don't know of it, the log says nothing. A rematch keeps the signs and what the host found out.
+  don't know of it, the log says nothing. A rematch keeps the signs and what the host found out. A new table starts with one tip (`firstTip`).
 - `lib/game/night.ts` (pure) tells the night in up to six lines from the hand records, the relations and the log: big pots, who went home and their
   last words, what the player said that moved the most people, who will remember. A computer shows the first four, a short phone three.
 - Whoever goes out speaks before the winner (`resultSpeakers` in `lib/game/chat-router.ts`), with a turn of its own (`buildReplyTail`). The talk marks it.

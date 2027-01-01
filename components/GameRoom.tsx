@@ -2873,8 +2873,9 @@ function HeroBar({
             <HandName hand={hand} cards={me.holeCards} folded={me.folded} />
           </div>
         </div>
-        <div className="min-w-0 flex-1 text-right">
-          <Watching game={game} acting={acting} onLook={onLook} wide />
+        {/* The bottom seat hangs down to here on a low screen. */}
+        <div className="min-w-0 flex-1 pl-3 pt-1.5 text-right">
+          {!offer && <Watching game={game} acting={acting} onLook={onLook} wide />}
         </div>
         {/* Between hands the table lingers on the result until the player deals. */}
         {offer && (
@@ -2979,7 +2980,7 @@ function SignList({ game, name }: { game: Game; name: string }) {
       ))}
       <div className="mt-1 text-[12px] leading-snug text-sage">
         {counts.length
-          ? `While ${styleOf(game, name)}, ${name} is ${EASE[styleOf(game, name)]}. No sign is right every time, and a good hand means top pair or better.`
+          ? `While ${name} is ${styleOf(game, name)}, ${EASE[styleOf(game, name)]}. A good hand means top pair or better.`
           : `There are two signs: one mostly comes with a good hand (top pair or better), the other with a weaker one. When you have to answer a bet by ${name}, watch, and then see the cards.`}
       </div>
     </div>

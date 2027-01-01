@@ -5,7 +5,7 @@ import { beforePayout } from '@/lib/game/result-view';
 import { gameWith } from '@/lib/game/test-fixtures';
 import type { PlayStyle } from '@/lib/game/play-style';
 import type { Game, HandRecord, Look } from '@/models/game';
-import { bestRead, canWatch, isGood, learnedLooks, lookLine, pastLooks, seenLooks, signCounts, SIGNS, TRUE_SIGN, watch } from './signs';
+import { bestRead, canWatch, firstTip, isGood, learnedLooks, lookLine, pastLooks, seenLooks, signCounts, SIGNS, TRUE_SIGN, watch } from './signs';
 
 const NOTHING = ['7c', '2d'];
 const HAND = ['Kc', 'Ks'];
@@ -27,7 +27,7 @@ function facing(cards: string[] = NOTHING, over: Partial<Game> = {}, hand: objec
 const signs: Game['signs'] = { Vex: { weak: 'taps', good: 'leans' }, Mara: { weak: 'hums', good: 'eyes' } };
 const record = (over: Partial<HandRecord> = {}): HandRecord =>
   ({ handNumber: 4, winners: [{ name: 'Vex', amountWon: 900 }], potSize: 900, board: [], keyActions: '', eliminated: [], ...over });
-const look = (over: Partial<Look> = {}): Look => ({ hand: 4, by: 'Paul', bot: 'Vex', sign: 'taps', had: 'weak', ...over });
+const look = (over: Partial<Look> = {}): Look => ({ hand: 4, by: 'Paul', bot: 'Vex', sign: 'taps', had: 'weak', street: 'flop', ...over });
 
 describe('canWatch', () => {
   it('names the character whose bet on this street you face', () => {
@@ -40,7 +40,8 @@ describe('canWatch', () => {
     expect(canWatch(facing(NOTHING, { looks: [look()] }), 'Paul')).toBeNull();
     expect(canWatch(facing(NOTHING, { looks: [look({ hand: 3 }), look({ before: true }), look({ by: 'Rita' })] }), 'Paul')).toBe('Vex');
   });
-  it('may be somebody else after the first look', () => {
+  it('may be somebody else after the first look, and the same one on the next street', () => {
+    expect(canWatch(facing(NOTHING, { looks: [look({ street: 'preflop' })] }), 'Paul')).toBe('Vex');
     expect(canWatch(facing(NOTHING, { looks: [look({ bot: 'Mara' })] }), 'Paul')).toBe('Vex');
   });
   it('is not for the bet of another person', () => {
@@ -109,7 +110,7 @@ describe('what a view holds', () => {
 });
 
 describe('what the player reads', () => {
-  const line = (looks: Look[], status: Game['status'] = 'BETTING') => lookLine({ looks, handNumber: 4, status, hand: null }, 'Paul');
+  const line = (looks: Look[], status: Game['status'] = 'BETTING') => lookLine({ looks, handNumber: 4, status, hand: facing().hand }, 'Paul');
   const now = look({ had: undefined });
   it('says what the sign meant before', () => {
     expect(line([now])).toEqual({ what: 'Vex taps the table twice', means: 'See the cards to learn what it means' });
@@ -127,6 +128,18 @@ describe('what the player reads', () => {
     expect(pastLooks({ ...game, status: 'HAND_RESULTS' })).toHaveLength(1);
     game.hand!.players[1].folded = true;
     expect(lookLine(game, 'Paul')).toBeNull();
+  });
+  it('tells an old sign as one', () => {
+    expect(lookLine(facing(NOTHING, { looks: [look({ street: 'preflop', had: undefined })] }), 'Paul')!.what).toBe('Vex tapped the table twice');
+  });
+  it('starts a new table with one thing heard, which is true and is no look', () => {
+    const tip = firstTip([{ name: 'Vex' }, { name: 'Mara' }], 'Paul', () => 0);
+    expect(tip.looks).toEqual([{ hand: 0, by: 'Paul', bot: 'Vex', sign: tip.signs.Vex.weak, had: 'weak', before: true, tip: true }]);
+    const first = { looks: tip.looks, handNumber: 1, status: 'BETTING' as const, hand: null };
+    expect(lookLine(first, 'Paul')).toEqual({ what: 'You have heard: when Vex taps the table twice,', means: 'it is mostly a weak hand' });
+    expect(lookLine({ ...first, handNumber: 2 }, 'Paul')).toBeNull();
+    expect(lookLine({ ...first, looks: [...tip.looks, look({ hand: 1, had: undefined })] }, 'Paul')!.means).toBe('You heard it means a weak hand');
+    expect(signCounts(tip.looks, 'Vex')).toEqual([{ sign: 'taps', weak: 0, good: 0, unknown: 0, tip: true }]);
   });
   it('counts by sign and character', () => {
     expect(signCounts([look(), look({ had: undefined }), look({ sign: 'leans', had: 'good' }), look({ bot: 'Mara', sign: 'hums' })], 'Vex')).toEqual([

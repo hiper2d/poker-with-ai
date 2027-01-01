@@ -145,14 +145,17 @@ Marlow's own idea: talking somebody into being reckless is the heart of the game
 
 Marlow's own idea: a call was a guess. Now a player can learn to read each character, and a mood they caused helps them do it.
 
-- [x] Two signs for each character, "Watch Mara" when you have to answer Mara's bet (each character once in a hand), the sign beside your hand with what it meant before, and at the end of the
+- [x] Two signs for each character, "Watch Mara" when you have to answer Mara's bet (once on each street), the sign beside your hand with what it meant before, and at the end of the
       hand what it meant now. Only the watcher sees it. The seat's dialog keeps count, /rules explains it (`lib/game/signs.ts`, `watchBettor`).
 - [x] The line between good and weak is the top pair. In 200 simulated nights with five seats, a line at "next to nothing" gave 4 looks a night, and 9 percent of those bets were weak: nothing to
       read. Now it is 10 looks in 39 hands, 5 of them explained by shown cards, and 24 percent weak. Real models bluff more or less than the stand-ins, so measure again.
 - [x] A rematch keeps the signs, and what you found out
 - [x] From a stranger on a phone (2027-01-01, three seats): the hand being played counted as unknown; the sign of somebody who had folded stayed; a second bettor couldn't be watched;
       the screen after going out didn't say what the last sign meant; "weak" now says where the line is.
-- [ ] From the same one, still open: the last move of a street stays as the headline on the new board when you act first; "Your words that landed" names one message only; names and
+- [x] From a stranger on a computer (2027-01-01, four seats; called a raise with 9's only to learn a sign, and won 1,500): four looks in 26 hands were too few to use what was learned, so one look
+      a street instead of a hand, and a new table starts with a tip about one sign of one character; odds in numbers instead of "hard to read"; an old sign is told in the past tense.
+- [ ] From the same one, still open: "Too small a pot to upset anybody" beside "Show your cards" makes one ask why to show.
+- [ ] From the phone, still open: the last move of a street stays as the headline on the new board when you act first; "Your words that landed" names one message only; names and
       faces on a phone are tiny with room to spare; nervous is not "scared", so the dare stays open and doesn't say how far it is.
 - [ ] Are the signs right too often or too seldom? The numbers are `TRUE_SIGN` at the top of the file.
 - `node scripts/watch-local.mjs http://localhost:3214 1280 720 40` watches and calls. `/dev/table?show=watch`, `sign` and `meant` are the layouts.

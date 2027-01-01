@@ -126,9 +126,10 @@ export default function RulesPage() {
           </li>
           <li>
             <span className="text-cream">They give themselves away.</span> Every rival has two small signs. One mostly comes with a good
-            hand, top pair or better, the other with a weak one, and nobody tells you which is which. When you have to answer a rival&rsquo;s bet, you may watch
-            them, each of them once in a hand. Only you see it. When their cards are shown, you know what the sign meant, and the seat&rsquo;s
-            dialog keeps count. A steady rival&rsquo;s sign is right three times in four, a scared or reckless one&rsquo;s nearly always.
+            hand, top pair or better (before the flop a pair, an ace or two high cards), the other with a weak one, and nobody tells you which is which. When you have to answer a rival&rsquo;s bet, you may watch
+            them, once on each street. Only you see it. When their cards are shown, you know what the sign meant, and the seat&rsquo;s
+            dialog keeps count. A steady rival&rsquo;s sign is right three times in four, a scared or reckless one&rsquo;s nearly always. At a new
+            table you have already heard about one sign of one rival: tap the seats.
           </li>
           <li>
             <span className="text-cream">You may show what nobody called.</span> When everybody folds to you, you can turn your
