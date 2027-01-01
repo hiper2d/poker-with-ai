@@ -1,6 +1,7 @@
 /** The story of a night, for the moment a player has won or gone out. Pure, from what the table keeps anyway. */
 import { feels, RELATIONS, relationOf, type Relation } from '@/lib/game/relations';
 import { nameList, sentHomeBy } from '@/lib/game/result-view';
+import { tellsThatPaid } from '@/lib/game/tell';
 import { isWordsShowing } from '@/lib/game/play-style';
 import type { Game, GameMessage } from '@/models/game';
 
@@ -102,7 +103,12 @@ export function nightOf(game: Played, messages: GameMessage[] = []): NightLine[]
   }
 
   const words = wordsThatLanded(you, messages);
-  if (words) lines.push({ label: 'Your words that landed', text: words });
+  // Quoted also when they backfired: whoever they stirred up is the one who sent the player home.
+  const by = sentHomeBy(game, you);
+  const backfired = !!words && !!by && words.slice(words.lastIndexOf('" ')).includes(by);
+  if (words) lines.push({ label: backfired ? 'Words you may regret' : 'Your words that landed', text: words });
+  const paid = tellsThatPaid(game.handHistory, you);
+  if (paid) lines.push({ label: 'What moods were worth', text: `${nameList(paid.names)} put ${chips(paid.chips)} on poor cards because of you, and you won it.` });
 
   const feelings = game.bots.map((b) => ({ name: b.name, relation: relationOf(game, b.name, you), state: game.relations?.[b.name]?.[you] }));
   /** The strongest feeling on one side, the newest of two that are equal. */

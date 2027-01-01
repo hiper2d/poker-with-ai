@@ -3,12 +3,12 @@
  * asks for: it plays its cards roughly like a loose beginner and says canned lines. Good enough
  * to see the flow, the pace and the money; useless for judging how well the characters talk.
  */
-import { PLAY_STYLES } from '@/lib/game/play-style';
+import { PLAY_STYLES, type PlayStyle } from '@/lib/game/play-style';
 import type { AbstractAgent, TokenUsage } from '@hiper2d/ai-agents';
 import { PERSONAS } from '@/config/personas';
 import { StoryGenSchema } from '@/lib/ai/prompts/story-gen';
 import { BotTurnSchema, type BotTurnAnswer } from '@/lib/ai/bot-turn';
-import { handAppeal } from '@/lib/game/quick-move';
+import { handAppeal, NERVE } from '@/lib/game/quick-move';
 import { ChatRoutingSchema } from '@/lib/ai/types';
 
 interface Message {
@@ -42,7 +42,9 @@ export function fakeDecision(prompt: string, random: () => number = Math.random)
   const [min, max] = (options.match(/between (\d+) and (\d+)/) ?? []).slice(1).map(Number);
   const pot = Number(prompt.match(/Pot: (\d+)/)?.[1] ?? 0);
 
-  const mood = handAppeal(cards('Your hole cards'), cards('Board')) + (random() - 0.5) * 0.4;
+  // The moods have to show without a model, too, or nobody can judge them in local play.
+  const style = prompt.match(/You are (\w+) (?:right now|tonight)/)?.[1] as PlayStyle | undefined;
+  const mood = handAppeal(cards('Your hole cards'), cards('Board')) + (NERVE[style ?? 'steady'] ?? 0) + (random() - 0.5) * 0.4;
   const price = toCall / (pot + toCall || 1);
   const comment = random() < 0.3 ? pick(LINES, random) : '';
   const act = (action: string, amount = 0): BotTurnAnswer => ({ action, amount, comment });

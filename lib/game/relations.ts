@@ -41,7 +41,7 @@ const PLAY: Record<Relation, (name: string) => string> = {
 const FEELS: Record<Relation, (name: string) => string> = {
   hates: (n) => `hates ${n}`,
   dislikes: (n) => `dislikes ${n}`,
-  neutral: (n) => `has nothing against ${n}`,
+  neutral: (n) => `neither likes nor dislikes ${n}`,
   likes: (n) => `likes ${n}`,
   'close friend': (n) => `sees ${n} as a close friend`,
 };

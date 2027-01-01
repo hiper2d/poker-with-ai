@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { eventFeed, headline, isBigMoment, withSuits } from './event-feed';
 import { gameWith, msg } from './test-fixtures';
+import type { Game } from '@/models/game';
 
 const game = gameWith({
   handHistory: [{ handNumber: 1, winners: [{ name: 'Paul', amountWon: 900 }], potSize: 900, board: [], keyActions: '', eliminated: ['Mara'] }],
@@ -95,4 +96,15 @@ it('tells shown cards as the player reads them', () => {
   expect(eventFeed(game, [shown], false)).toEqual([]);
   expect(headline(game, shown)).toBe('You show nothing (7♣ 2♦). It was a bluff.');
   expect(headline(game, msg(2, 'SHOWN', 'Vex shows nothing (7c 2d). It was a bluff.', 'GM'))).toBe('Vex shows nothing (7♣ 2♦). It was a bluff.');
+});
+
+it('names the bet that a fold or a call answers', () => {
+  const hand = { handNumber: 2, complete: false, street: 'flop', actionLog: [
+    { player: 'Vex', type: 'raise', amount: 900, street: 'preflop' }, { player: 'Paul', type: 'bet', amount: 400, street: 'flop' },
+  ] } as unknown as Game['hand'];
+  const folds = msg(9, 'GAME_ACTION', 'Mara folds.', 'Mara', 2);
+  expect(headline(gameWith({ hand }), folds)).toBe('You bet 400. Mara folds.');
+  expect(headline(gameWith({ hand: { ...hand!, street: 'preflop' } }), folds)).toBe('Vex raised to 900. Mara folds.');
+  expect(headline(gameWith({ hand: { ...hand!, street: 'turn' } }), folds)).toBe('Mara folds.');
+  expect(headline(gameWith({ hand: { ...hand!, complete: true } }), folds)).toBe('Mara folds.');
 });

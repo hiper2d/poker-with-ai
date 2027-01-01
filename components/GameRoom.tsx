@@ -893,7 +893,7 @@ export default function GameRoom({
           <button
             type="button"
             onClick={() => setGameDialog(true)}
-            title="Game cost & Pit Boss model"
+            title={`${game.theme}: cost and Pit Boss model`}
             className="min-w-0 truncate text-left font-serif text-lg tracking-[0.01em] text-cream transition hover:text-gold-pale sm:text-xl"
           >
             {game.theme}
@@ -1595,7 +1595,7 @@ function BillLines({ bill, me, hosting = false }: { bill: NonNullable<Game['bill
 const outText = (out: string[]) => `${nameList(out)} ${out.length > 1 || out[0] === 'You' ? 'are' : 'is'} out`;
 
 /** Where the pot was: who won the hand, with what, and who went home. */
-function HandOutcome({ result, size, compact = false }: { result: ResultView; size: number; /** Below shown cards, which name the hand already. */ compact?: boolean }) {
+function HandOutcome({ result, size, compact = false, crowded = false }: { result: ResultView; size: number; /** Below shown cards, which name the hand already. */ compact?: boolean; /** Many shown hands: on a low screen there is room for the result only. */ crowded?: boolean }) {
   // Several winners: a longer line, and why there are several is news also beside the shown cards.
   const several = result.title.includes(' · ');
   return (
@@ -1609,8 +1609,9 @@ function HandOutcome({ result, size, compact = false }: { result: ResultView; si
           {outText(result.out)}
         </div>
       )}
+      {result.tell && !(compact && (several || result.out.length)) && <div className={`mx-auto ${compact ? 'max-w-[190px]' : 'max-w-[24em]'} text-[12px] leading-snug text-gold-pale ${crowded ? '[@media(max-height:800px)]:hidden' : ''}`}>{result.tell}</div>}
       {/* No room for them under somebody's end. The table talk has them, too. */}
-      {!(compact && (several || result.out.length)) && result.notes.map((note) => (
+      {!(compact && (several || result.out.length || result.tell)) && result.notes.map((note) => (
         <div key={note} className="text-[11px] leading-snug text-sage">
           {note}
         </div>
@@ -2105,7 +2106,7 @@ function MobileTable({
             }
           >
             {result ? (
-              <HandOutcome result={result} size={showdownCards?.size ? 20 : 26} compact={!!showdownCards?.size && !ownShown} />
+              <HandOutcome result={result} size={showdownCards?.size ? 20 : 26} compact={!!showdownCards?.size && !ownShown} crowded={(showdownCards?.size ?? 0) > 4} />
             ) : (
               <div className="text-center">
                 <div className="text-[9px] uppercase tracking-[0.24em] text-sage">Pot</div>
@@ -2526,6 +2527,8 @@ function PokerTable({
   const shownPos = (i: number) => {
     const { left, top } = seatPos(i);
     if (Math.abs(left - 50) < 35) return { left, top: top + (50 - top) * (top > 55 ? 0.38 : 0.42) };
+    // With four seats two of them sit level with the board and the result: their cards go above the seat.
+    if (Math.abs(top - 50) < 8) return { left: left + (50 - left) * 0.34, top: top - 20 };
     // Beside the lower seats the board is near, so those stay closer to the seat.
     return top > 55 ? { left: left + (50 - left) * 0.42, top: top + 2 } : { left: left + (50 - left) * 0.53, top: top - 5 };
   };
@@ -2714,7 +2717,7 @@ function PokerTable({
       }
     >
       {result ? (
-        <HandOutcome result={result} size={28} />
+        <HandOutcome result={result} size={28} crowded={(showdownCards?.size ?? 0) > 4} />
       ) : (
         <div className="pot-block text-center">
           <div className="pot-label text-[10px] uppercase tracking-[0.24em] text-sage">Pot</div>
@@ -3038,6 +3041,7 @@ function EventItem({ item }: { item: Exclude<FeedItem, { kind: 'message' }> }) {
           <div className="font-serif text-[17px] leading-tight text-gold-pale">{item.result.title}</div>
           {item.result.line && <div className="text-[12px] leading-snug text-parchment">{item.result.line}</div>}
           {item.result.out.length > 0 && <div className="text-[12px] font-semibold leading-snug text-loss">{outText(item.result.out)}</div>}
+          {item.result.tell && <div className="text-[12px] leading-snug text-gold-pale">{item.result.tell}</div>}
           {item.result.notes.map((note) => (
             <div key={note} className="text-[12px] leading-snug text-sage">{note}</div>
           ))}

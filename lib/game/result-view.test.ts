@@ -29,6 +29,11 @@ describe('resultView', () => {
     expect(view({ winners: won("Three of a Kind, 7's", "Full House, 9's over Q's"), showdown: shown })!.line).toBe('Main pot and side pot');
   });
 
+  it('tells what a mood threw in', () => {
+    const tell = { name: 'Vex', style: 'bold' as const, put: 900, by: 'Paul' };
+    expect(view({ winners: [{ name: 'Paul', amountWon: 1_800 }], showdown: [{ name: 'Vex', cards: ['Qs', '7d'], hand: 'Q High' }], tell })?.tell).toBe('Vex was bold: 900 on Q High. Your doing.');
+  });
+
   it('stays when the hand decided the game', () => {
     const handHistory = [record({ winners: [{ name: 'Vex', amountWon: 1 }] })];
     expect(resultView(gameWith({ status: 'GAME_OVER', handHistory }))?.title).toBe('Vex wins 1');

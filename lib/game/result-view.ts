@@ -2,6 +2,7 @@
 import { GAME_CONFIG } from '@/config/game';
 import type { HandState } from '@/lib/engine/types';
 import { blindLevelForHand } from '@/lib/game/flow';
+import { tellText } from '@/lib/game/tell';
 import type { Game, HandRecord } from '@/models/game';
 
 const chips = (n: number) => n.toLocaleString('en-US');
@@ -18,6 +19,8 @@ export interface ResultView {
   out: string[];
   /** Chips that went back, or blinds that go up: what would otherwise surprise. */
   notes: string[];
+  /** What a wild mood threw in, and whose doing that was (lib/game/tell.ts). */
+  tell?: string;
 }
 
 /** The boards to show one after another when all bets are in and the rest comes at once. Empty when there is nothing to wait for. */
@@ -57,6 +60,7 @@ export function recordView(record: HandRecord, you: string, more = false): Resul
   const [first, ...rest] = winners;
   const next = blindLevelForHand(record.handNumber + 1);
   const blinds = GAME_CONFIG.blindLevels[next];
+  const tell = tellText(record, you);
   const notes = [
     // Said when the pot looked a lot bigger a moment ago. A small bet that everybody folded to surprises nobody.
     ...(record.returned && (record.showdown || record.returned.amount >= first.amountWon) ? [`${record.returned.name === you ? 'Your' : `${record.returned.name}'s`} last ${chips(record.returned.amount)} came back, uncalled`] : []),
@@ -72,6 +76,7 @@ export function recordView(record: HandRecord, you: string, more = false): Resul
     line: record.showdown ? (!rest.length ? (first.hand ?? '') : sidePot ? 'Main pot and side pot' : 'The pot is shared') : 'Nobody called',
     out: record.eliminated.map(who),
     notes,
+    ...(tell ? { tell } : {}),
   };
 }
 

@@ -21,7 +21,7 @@ export function handAppeal(hole: string[], board: string[]): number {
 }
 
 /** How much better the cards look to somebody in this mood. */
-const NERVE: Record<PlayStyle, number> = { scared: -0.2, cautious: -0.1, steady: 0, bold: 0.1, reckless: 0.2 };
+export const NERVE: Record<PlayStyle, number> = { scared: -0.2, cautious: -0.1, steady: 0, bold: 0.1, reckless: 0.2 };
 
 /** A stack of this many big blinds or less is short. */
 const SHORT = 12;

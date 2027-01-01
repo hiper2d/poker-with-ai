@@ -103,3 +103,19 @@ describe('lastWords', () => {
     expect(nightOf(game, [...log, words])).toContainEqual({ label: 'You sent home', text: 'Mara, whose last words were "Keep the coat."' });
   });
 });
+
+describe('words and moods at the end', () => {
+  it('has another name for words that stirred up whoever sent you home', () => {
+    const game = gameWith({ status: 'GAME_OVER', handHistory: [record(4, 'Vex', 900)] });
+    game.seats[0] = { ...game.seats[0], status: 'eliminated', stack: 0, eliminatedInHand: 4 };
+    const log = [msg(1, 'HUMAN_PLAYER_MESSAGE', 'Coward!', 'Paul', 3), msg(2, 'PLAY_STYLE', "Paul got under Vex's skin: Vex is reckless now.", 'GM', 3)];
+    expect(nightOf(game, log)).toContainEqual({ label: 'Words you may regret', text: '"Coward!" It got under Vex\'s skin.' });
+    game.handHistory = [record(4, 'Mara', 900)];
+    expect(nightOf(game, log).map((l) => l.label)).toContain('Your words that landed');
+  });
+
+  it('tells what a mood was worth', () => {
+    const game = gameWith({ handHistory: [record(1, 'Paul', 900, { tell: { name: 'Vex', style: 'reckless', put: 600, by: 'Paul' } })] });
+    expect(nightOf(game)).toContainEqual({ label: 'What moods were worth', text: 'Vex put 600 on poor cards because of you, and you won it.' });
+  });
+});

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, split, bluff, mine, shown, side, out, won, stopped or bill). The hand waits on
+ * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, four, tell, split, bluff, mine, shown, side, out, won, stopped or bill). The hand waits on
  * the human, so GameRoom's pumps stop immediately and no server action ever fires.
  * Names/stacks deliberately include the longest realistic strings (model tags, five-digit
  * stacks, "raise 12,000" action lines) — this page exists to catch layout overflow.
@@ -98,7 +98,7 @@ const settled: Game = {
   status: 'HAND_RESULTS',
   hand: { ...hand, complete: true, toAct: null, board: ['9s', '3h', '7d', 'Qs', '8c'], players: hand.players.map((p) => ({ ...p, folded: false })) },
   handHistory: [
-    { handNumber: 3, winners: [{ name: 'Chani', amountWon: 42_750, hand: SHOWN[1].hand }], potSize: 42_750, board: [], keyActions: '', eliminated: ['Feyd'], showdown: SHOWN },
+    { handNumber: 3, winners: [{ name: 'Chani', amountWon: 42_750, hand: SHOWN[1].hand }], potSize: 42_750, board: [], keyActions: '', eliminated: ['Feyd'], showdown: SHOWN, tell: { name: 'Stilgar', style: 'reckless', put: 12_400, by: 'Paul' } },
   ],
   playStyles: {
     Chani: { style: 'bold', since: 3 }, Stilgar: { style: 'cautious', since: 1 }, Jessica: { style: 'reckless', since: 2 }, Gurney: { style: 'scared', since: 2 },
@@ -125,6 +125,14 @@ const SHOWS: Record<string, Game> = {
     gameError: { message: "Chani couldn't answer: the model call failed.", details: 'dev preview', failedAction: 'advanceGame', actor: 'Chani', model: MODELS[1], retryable: true, timestamp: 0 },
   },
   result: settled,
+  // Two at the showdown, and one of them had nothing.
+  tell: {
+    ...settled,
+    seats: game.seats,
+    handHistory: [{
+      ...settled.handHistory[0], eliminated: [], winners: [{ name: 'Paul', amountWon: 24_800, hand: SHOWN[0].hand }], showdown: [SHOWN[0], SHOWN[2]], returned: { name: 'Paul', amount: 9_400 },
+    }],
+  },
   // One pot for two, and a main pot beside a side pot.
   split: {
     ...settled,
@@ -150,6 +158,17 @@ const SHOWS: Record<string, Game> = {
   shown: {
     ...uncalled,
     handHistory: [{ ...uncalled.handHistory[0], winners: [{ name: 'Jessica', amountWon: 2_750 }], shown: { name: 'Jessica', cards: ['Jc', '4d'], hand: 'A bluff', bluff: true } }],
+  },
+  // Four seats: two of them sit level with the board.
+  four: {
+    ...settled,
+    seats: game.seats.slice(0, 4),
+    bots: game.bots.slice(0, 3),
+    handHistory: [{
+      ...settled.handHistory[0], eliminated: [],
+      winners: [{ name: 'Paul', amountWon: 21_850, hand: SHOWN[0].hand }, { name: 'Chani', amountWon: 13_700, hand: SHOWN[1].hand }],
+      showdown: [SHOWN[0], SHOWN[1], SHOWN[3]], tell: { name: 'Jessica', style: 'reckless', put: 9_100, by: 'Paul' },
+    }],
   },
   out: { ...settled, seats: without(['Paul', 'Feyd']) },
   won: {

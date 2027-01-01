@@ -8,6 +8,7 @@ import type { NewMessage } from '@/lib/actions/messages';
 import { settleHand, startHand } from '@/lib/engine/betting';
 import type { BettingAction, HandResult, HandState } from '@/lib/engine/types';
 import { blindLevelForHand, nextPositions } from '@/lib/game/flow';
+import { tellOf } from '@/lib/game/tell';
 import { GAME_STATES, RECIPIENT_ALL, type Game, type GameMessage, type HandRecord } from '@/models/game';
 
 export const fromGm = (game: Game, messageType: GameMessage['messageType'], msg: string): NewMessage => ({
@@ -70,6 +71,7 @@ export function payOut(game: Game, hand: HandState): { result: HandResult; text:
   // A showdown shows every live hand, winners and losers alike — folded pots show nothing.
   const { showdown } = result;
 
+  const tell = tellOf(game, hand, result);
   const record: HandRecord = {
     handNumber: game.handNumber,
     winners: result.winners.map((w) => ({
@@ -85,6 +87,7 @@ export function payOut(game: Game, hand: HandState): { result: HandResult; text:
       .join(', '),
     eliminated: wentOut(game),
     ...(showdown ? { showdown } : {}),
+    ...(tell ? { tell } : {}),
     ...(result.returned ? { returned: result.returned } : {}),
   };
   game.handHistory = [...game.handHistory, record];
