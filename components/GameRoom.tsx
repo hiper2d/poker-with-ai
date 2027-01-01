@@ -68,8 +68,8 @@ const TALK_TYPES = ['TABLE_TALK', 'BOT_ANSWER', 'BOT_INTRO'];
 const BANNER_TYPES = ['GAME_ACTION', 'HAND_RESULT', 'SHOWN'];
 /** What got to somebody, and why. Part of the conversation, so it shows even when events are hidden. */
 const FEELING_TYPES = ['PLAY_STYLE', 'RELATION'];
-/** Below this the player gets told the table is running out of things to say. */
-const LOW_BUDGET_WARNING = 3;
+/** From here on the player gets told that the table is running out of things to say. In a single hand only before the last reply: the next hand brings new ones. */
+const LOW_BUDGET_WARNING = { game: 3, hand: 1 };
 /** The rail shows only the tail of the log, counted in what is on the screen. Older talk has
  *  been absorbed into bot memory. */
 const CHAT_FEED_LIMIT = 50;
@@ -614,6 +614,7 @@ export default function GameRoom({
 
   const onShow = useCallback(async () => {
     setActing(true);
+    actingRef.current = true;
     setError(null);
     try {
       const res = await showCards(gameRef.current.id);
@@ -627,6 +628,7 @@ export default function GameRoom({
     } catch (e) {
       setError(playerMessage(e));
     } finally {
+      actingRef.current = false;
       setActing(false);
     }
   }, []);
@@ -3086,6 +3088,8 @@ function Rail({
 
   // Same budget the server enforces, computed from the same message log.
   const budget = chatBudget(game, messages);
+  /** The night itself is running out of replies, not only this hand. */
+  const lowGame = budget.gameLimit - budget.gameUsed <= budget.remaining;
   const spent = budget.remaining === 0;
   const speakers = liveBots(game);
 
@@ -3319,9 +3323,9 @@ function Rail({
                     {b.name}
                   </button>
                 ))}
-                {budget.remaining <= LOW_BUDGET_WARNING && (
+                {budget.remaining <= (lowGame ? LOW_BUDGET_WARNING.game : LOW_BUDGET_WARNING.hand) && (
                   <span className="text-[10px] uppercase tracking-[0.14em] text-sage opacity-60">
-                    {budget.remaining} {budget.remaining === 1 ? 'reply' : 'replies'} left {budget.gameLimit - budget.gameUsed <= budget.remaining ? 'in this game' : 'this hand'}
+                    {budget.remaining} {budget.remaining === 1 ? 'reply' : 'replies'} left {lowGame ? 'in this game' : 'this hand'}
                   </span>
                 )}
               </>

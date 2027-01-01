@@ -99,7 +99,7 @@ asked you to deal with the characters.
 - [x] From two strangers (2026-12-31, three seats on a computer, six on a phone): the end says who went home after you and to whom; a missed dare says why;
       Escape closes the dares; "Theme is required" scrolls into view; no dead buttons while you are all in; "Watch" deals at once; a memory line is
       never the headline; the form for a new table remembers the last one in the browser (/privacy says so); a long pot number stays clear of the bets on a phone; a tiny pot is not "your biggest pot" beside a huge one.
-- [ ] From the same two, still open: The end of the night quotes the words that moved the most people, also when they backfired. "3 replies left" comes as a surprise.
+- [ ] From the same two, still open: The end of the night quotes the words that moved the most people, also when they backfired.
 - [ ] Are they too hard or too easy? Two of three were done by hand 3 with three seats, with stand-ins. Only real models can tell for the two about play styles. The numbers are at the top of the file.
 - `node scripts/dares-local.mjs http://localhost:3214 390 844` shows them and plays until one is done.
 
