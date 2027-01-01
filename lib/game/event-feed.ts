@@ -89,6 +89,19 @@ export function eventFeed(game: Pick<Game, 'handHistory' | 'humanPlayerName'>, m
   return items;
 }
 
+const BANNERS = ['GAME_ACTION', 'HAND_RESULT', 'SHOWN'];
+
+/**
+ * What the line over the table is about. A mood that words changed during a hand is news, too. After a hand the result is the
+ * news, and the moods it moved are read in the talk.
+ */
+export function newestBanner(messages: GameMessage[]): GameMessage | undefined {
+  const at = messages.findLastIndex((m) => BANNERS.includes(m.messageType));
+  const mood = messages.findLastIndex((m) => m.messageType === 'PLAY_STYLE');
+  const settled = at >= 0 && messages[at].messageType !== 'GAME_ACTION';
+  return mood > at && !settled ? messages[mood] : messages[at];
+}
+
 /**
  * The one line over the table. The log's own line says everything, and was cut off just where the news was. The hand's
  * number and the shown hands stand on the table anyway, and a press on the line opens the whole text.

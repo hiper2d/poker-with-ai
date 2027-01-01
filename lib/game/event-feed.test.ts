@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventFeed, headline, isBigMoment, withSuits } from './event-feed';
+import { eventFeed, headline, isBigMoment, newestBanner, withSuits } from './event-feed';
 import { gameWith, msg } from './test-fixtures';
 import type { Game } from '@/models/game';
 
@@ -107,4 +107,19 @@ it('names the bet that a fold or a call answers', () => {
   expect(headline(gameWith({ hand: { ...hand!, street: 'preflop' } }), folds)).toBe('Vex raised to 900. Mara folds.');
   expect(headline(gameWith({ hand: { ...hand!, street: 'turn' } }), folds)).toBe('Mara folds.');
   expect(headline(gameWith({ hand: { ...hand!, complete: true } }), folds)).toBe('Mara folds.');
+});
+
+describe('newestBanner', () => {
+  const bets = act(1, 'Mara', 'bets 400.');
+  const mood = msg(2, 'PLAY_STYLE', "Paul got under Mara's skin: Mara is reckless now.", 'GM');
+  it('tells of a mood that words changed during a hand, until the next move', () => {
+    expect(newestBanner([bets, mood, msg(3, 'BOT_ANSWER', 'What?', 'Mara')])).toBe(mood);
+    const next = act(4, 'Vex', 'folds.');
+    expect(newestBanner([bets, mood, next])).toBe(next);
+  });
+  it('keeps the result while it is the news', () => {
+    const result = msg(2, 'HAND_RESULT', 'Paul wins 900.', 'GM');
+    expect(newestBanner([bets, result, { ...mood, id: '000003-GM-to-ALL' }])).toBe(result);
+    expect(newestBanner([])).toBeUndefined();
+  });
 });

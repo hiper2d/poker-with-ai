@@ -40,8 +40,8 @@ import { findModelConfig } from '@/config/models';
 import { imagesInFlight, portraitOf, sceneUrlOf } from '@/lib/images/view';
 import { handSoFar, legalActions } from '@/lib/engine';
 import type { ActionType, Card, HandState } from '@/lib/engine/types';
-import { eventFeed, isBigMoment, headline, withSuits, type FeedItem } from '@/lib/game/event-feed';
-import { isWordsShowing, STYLE_MEANS, styleOf } from '@/lib/game/play-style';
+import { eventFeed, isBigMoment, headline, newestBanner, withSuits, type FeedItem } from '@/lib/game/event-feed';
+import { STYLE_MEANS, styleOf } from '@/lib/game/play-style';
 import { feels, RELATION_MEANS, relationOf } from '@/lib/game/relations';
 import { raiseSizes, withinRange } from '@/lib/game/bet-size';
 import { lastWords, nightOf, type NightLine } from '@/lib/game/night';
@@ -66,8 +66,6 @@ const AUTO_DEAL_MS = 3500;
 const AUTO_DEAL_FOLDED_MS = 1200;
 const BUBBLE_MS = 15_000;
 const TALK_TYPES = ['TABLE_TALK', 'BOT_ANSWER', 'BOT_INTRO'];
-/** Shown in the "last event" banner — the Pit Boss's picks are trace, not headline news. */
-const BANNER_TYPES = ['GAME_ACTION', 'HAND_RESULT', 'SHOWN'];
 /** What got to somebody, and why. Part of the conversation, so it shows even when events are hidden. */
 const FEELING_TYPES = ['PLAY_STYLE', 'RELATION'];
 /** From here on the player gets told that the table is running out of things to say. In a single hand only before the last reply: the next hand brings new ones. */
@@ -692,8 +690,7 @@ export default function GameRoom({
   const myTurn = isHumanTurn(game);
   // Stopped by an error or a limit: nobody is thinking, and the seats must not say so.
   const paused = !myTurn && !!(gameError || error);
-  const banners = messages.filter((m) => BANNER_TYPES.includes(m.messageType) || isWordsShowing(m));
-  const newest = banners[banners.length - 1];
+  const newest = newestBanner(messages);
   // Another night with the same people opens with who won the last one, not with the blinds.
   const opening = (game.night ?? 1) > 1 && (!newest || String(newest.msg).startsWith('Hand #1:'));
   const lastEvent = (opening && messages.find((m) => m.messageType === 'GAME_STORY')) || newest;
@@ -999,12 +996,12 @@ export default function GameRoom({
               key={lastEvent.id}
               onClick={() => setEventOpen(true)}
               title="Show the full event"
-              className={`event-banner row-in flex w-full items-center gap-3.5 rounded-2xl border bg-panel px-3.5 py-2 text-left shadow-theme transition hover:border-gold-dark sm:px-4.5 sm:py-3 [@media(max-height:800px)]:!py-1.5 ${isBigMoment(lastEvent) || isWordsShowing(lastEvent) ? 'border-gold' : 'border-line'}`}
+              className={`event-banner row-in flex w-full items-center gap-3.5 rounded-2xl border bg-panel px-3.5 py-2 text-left shadow-theme transition hover:border-gold-dark sm:px-4.5 sm:py-3 [@media(max-height:800px)]:!py-1.5 ${isBigMoment(lastEvent) || lastEvent.messageType === 'PLAY_STYLE' ? 'border-gold' : 'border-line'}`}
             >
               <span className="h-2 w-2 flex-none rounded-full bg-gold shadow-[0_0_12px_2px_color-mix(in_srgb,var(--t-acc)_50%,transparent)]" />
               <div className="flex min-w-0 flex-col">
                 <div className="text-[10px] uppercase tracking-[0.2em] text-sage [@media(max-height:800px)]:hidden">Last event</div>
-                <div className={`truncate font-serif text-lg leading-tight text-cream sm:text-xl ${isBigMoment(lastEvent) || isWordsShowing(lastEvent) ? '!text-gold-pale' : ''}`}>{headline(game, lastEvent)}</div>
+                <div className={`truncate font-serif text-lg leading-tight text-cream sm:text-xl ${isBigMoment(lastEvent) || lastEvent.messageType === 'PLAY_STYLE' ? '!text-gold-pale' : ''}`}>{headline(game, lastEvent)}</div>
               </div>
               <div className="flex-1" />
               <div className="flex-none text-[11px] tracking-[0.1em] text-sage">
@@ -2214,7 +2211,7 @@ function MobileTopBar({
         <button
           key={lastEvent.id}
           onClick={onEvent}
-          className={`row-in min-w-0 flex-1 text-left font-serif leading-tight ${headline(game, lastEvent).length > 22 ? 'line-clamp-2 text-[15px]' : 'truncate text-[17px]'} ${isWordsShowing(lastEvent) || lastEvent.messageType === 'GAME_STORY' || isBigMoment(lastEvent) ? 'text-gold-pale' : 'text-cream'}`}
+          className={`row-in min-w-0 flex-1 text-left font-serif leading-tight ${headline(game, lastEvent).length > 22 ? 'line-clamp-2 text-[15px]' : 'truncate text-[17px]'} ${lastEvent.messageType === 'PLAY_STYLE' || lastEvent.messageType === 'GAME_STORY' || isBigMoment(lastEvent) ? 'text-gold-pale' : 'text-cream'}`}
         >
           {headline(game, lastEvent)}
         </button>

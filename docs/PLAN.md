@@ -141,6 +141,18 @@ Marlow's own idea: talking somebody into being reckless is the heart of the game
 - [x] The other side: a character you frightened who folds to your bet "was scared and left 600 behind. Your doing." It never says what the cards were.
 - `node scripts/tell-local.mjs http://localhost:3214 1280 800 60` insults Mara in every hand and calls until the line comes. With `crush` at the end it frightens Mara and bets. `/dev/table?show=tell` and `four` are the layouts.
 
+## Built: what gives them away (2027-01-01)
+
+Marlow's own idea: a call was a guess. Now a player can learn to read each character, and a mood they caused helps them do it.
+
+- [x] Two signs for each character, "Watch Mara" when you have to answer Mara's bet (once in a hand), the sign beside your hand with what it meant before, and at the end of the
+      hand what it meant now. Only the watcher sees it. The seat's dialog keeps count, /rules explains it (`lib/game/signs.ts`, `watchBettor`).
+- [x] The line between good and weak is the top pair. In 200 simulated nights with five seats, a line at "next to nothing" gave 4 looks a night, and 9 percent of those bets were weak: nothing to
+      read. Now it is 10 looks in 39 hands, 5 of them explained by shown cards, and 24 percent weak. Real models bluff more or less than the stand-ins, so measure again.
+- [x] A rematch keeps the signs, and what you found out
+- [ ] Are the signs right too often or too seldom? The numbers are `TRUE_SIGN` at the top of the file.
+- `node scripts/watch-local.mjs http://localhost:3214 1280 720 40` watches and calls. `/dev/table?show=watch`, `sign` and `meant` are the layouts.
+
 ## Built: a record across nights (2026-12-31)
 
 What both strangers missed: dares and won nights led nowhere.
@@ -261,4 +273,5 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 - [ ] Show a bluff: does whoever folded answer it in character, and do they call more in the next hands? Then show a strong hand: do they fold more?
 - [ ] Make somebody reckless and call them down: does "Your doing" come often enough with real models, and only when it is deserved?
 - [ ] A character that shows a bluff: does its own line fit what it just showed?
+- [ ] Watch whoever bets for a whole night: is about a quarter of the bets weak or better still more, and does a sign help you decide? If nearly all bets are good hands, the signs are worth little.
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away
