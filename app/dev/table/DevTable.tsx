@@ -175,7 +175,7 @@ const SHOWS: Record<string, Game> = {
     ...settled,
     status: 'GAME_OVER',
     seats: without(NAMES.slice(1)),
-    handHistory: [{ ...settled.handHistory[0], winners: [{ name: 'Paul', amountWon: 42_750, hand: SHOWN[0].hand }], eliminated: NAMES.slice(1) }],
+    handHistory: [{ ...settled.handHistory[0], winners: [{ name: 'Paul', amountWon: 42_750, hand: SHOWN[0].hand }], eliminated: NAMES.slice(1), tell: { name: 'Jessica', style: 'reckless', put: 9_100, by: 'Paul' } }],
     relations: {
       Jessica: { Paul: { relation: 'hates', since: 3, reason: "Paul got under Jessica's skin in hand #3." } },
       Gurney: { Paul: { relation: 'close friend', since: 2, reason: 'Paul was kind to Gurney in hand #2.' } },
