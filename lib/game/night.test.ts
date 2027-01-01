@@ -36,6 +36,13 @@ describe('nightOf', () => {
     expect(nightOf(game)[0].text).toBe("Silas sent Mara and Vex home, with Pair, A's.");
   });
 
+  it('tells what you found out about somebody', () => {
+    const look = { by: 'Paul', bot: 'Vex', sign: 'hums' as const, had: 'weak' as const };
+    expect(nightOf(gameWith({ looks: [{ ...look, hand: 1 }, { ...look, hand: 3 }] }))).toEqual([
+      { label: 'What you found out', text: "Vex hummed a few notes and had a weak hand, twice. That won't change by the next night." },
+    ]);
+  });
+
   it('knows whom you sent home and who will remember you', () => {
     const game = gameWith({
       handHistory: [record(4, 'Paul', 900)],

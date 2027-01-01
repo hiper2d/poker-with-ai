@@ -139,6 +139,16 @@ export function lookLine(game: Pick<Game, 'looks' | 'handNumber' | 'status'>, me
   return { what: `${look.bot} ${now}`, means: other ? `New to you. The other sign: ${countText(other)}` : 'See the cards to learn what it means' };
 }
 
+/** For the end of a night: the sign this person knows best, seen at least twice and nearly always with the same kind of hand. */
+export function bestRead(looks: Look[] | undefined, bots: string[]): { bot: string; sign: SignId; meant: 'weak' | 'good'; times: number } | null {
+  const reads = bots.flatMap((bot) => signCounts(looks, bot).flatMap(({ sign, weak, good }) => {
+    const [most, least] = [Math.max(weak, good), Math.min(weak, good)];
+    return most >= 2 && most >= 3 * least ? [{ bot, sign, meant: weak > good ? 'weak' as const : 'good' as const, times: most }] : [];
+  }));
+  // A sign of weakness is worth more than one of strength.
+  return reads.sort((a, b) => Number(b.meant === 'weak') - Number(a.meant === 'weak') || b.times - a.times)[0] ?? null;
+}
+
 /** While the rest of the board still runs out on the page, a look keeps its secret. */
 export const untilShown = (looks: Look[] | undefined, hand: number): Look[] | undefined =>
   looks?.map((l) => (l.hand === hand && !l.before ? { ...l, had: undefined } : l));

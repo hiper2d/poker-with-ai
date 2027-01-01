@@ -5,7 +5,7 @@ import { beforePayout } from '@/lib/game/result-view';
 import { gameWith } from '@/lib/game/test-fixtures';
 import type { PlayStyle } from '@/lib/game/play-style';
 import type { Game, HandRecord, Look } from '@/models/game';
-import { canWatch, isGood, learnedLooks, lookLine, seenLooks, signCounts, SIGNS, TRUE_SIGN, watch } from './signs';
+import { bestRead, canWatch, isGood, learnedLooks, lookLine, seenLooks, signCounts, SIGNS, TRUE_SIGN, watch } from './signs';
 
 const NOTHING = ['7c', '2d'];
 const HAND = ['Kc', 'Ks'];
@@ -123,6 +123,14 @@ describe('what the player reads', () => {
       { sign: 'taps', weak: 1, good: 0, unknown: 1 }, { sign: 'leans', weak: 0, good: 1, unknown: 0 },
     ]);
   });
+});
+
+it('names the sign a player knows best, and none that is a guess', () => {
+  const leans = look({ sign: 'leans', had: 'good' });
+  expect(bestRead([look()], ['Vex'])).toBeNull();
+  expect(bestRead([look(), look(), leans, leans, leans], ['Vex'])).toEqual({ bot: 'Vex', sign: 'taps', meant: 'weak', times: 2 });
+  expect(bestRead([look(), look(), look({ had: 'good' })], ['Vex'])).toBeNull();
+  expect(bestRead([look({ had: undefined }), look({ had: undefined })], ['Vex'])).toBeNull();
 });
 
 it('stays true in a rematch, with what was found out and nothing that was not', () => {

@@ -1,6 +1,7 @@
 /** The story of a night, for the moment a player has won or gone out. Pure, from what the table keeps anyway. */
 import { feels, RELATIONS, relationOf, type Relation } from '@/lib/game/relations';
 import { nameList, sentHomeBy } from '@/lib/game/result-view';
+import { bestRead, SIGNS } from '@/lib/game/signs';
 import { tellsThatPaid } from '@/lib/game/tell';
 import { isWordsShowing } from '@/lib/game/play-style';
 import type { Game, GameMessage } from '@/models/game';
@@ -14,7 +15,7 @@ export interface NightLine {
   relation?: Relation;
 }
 
-type Played = Pick<Game, 'status' | 'seats' | 'bots' | 'handHistory' | 'relations' | 'humanPlayerName'>;
+type Played = Pick<Game, 'status' | 'seats' | 'bots' | 'handHistory' | 'relations' | 'humanPlayerName' | 'looks'>;
 
 const pots = (game: Played) =>
   game.handHistory
@@ -104,6 +105,8 @@ export function nightOf(game: Played, messages: GameMessage[] = []): NightLine[]
 
   const paid = tellsThatPaid(game.handHistory, you);
   if (paid) lines.push({ label: 'What moods were worth', text: `${nameList(paid.names)} lost ${chips(paid.chips)} to you in a mood that was your doing.` });
+  const read = bestRead(game.looks, game.bots.map((b) => b.name));
+  if (read) lines.push({ label: 'What you found out', text: `${read.bot} ${SIGNS[read.sign][1]} and had a ${read.meant} hand, ${read.times === 2 ? 'twice' : `${read.times} times`}. That won't change by the next night.` });
   const words = wordsThatLanded(you, messages);
   // Quoted also when they backfired: whoever they stirred up is the one who sent the player home.
   const by = sentHomeBy(game, you);
