@@ -97,8 +97,11 @@ export interface HandRecord {
   showdown?: { name: string; cards: string[]; hand?: string }[];
   /** Nobody called, and the winner turned their cards over anyway (lib/game/show.ts). */
   shown?: { name: string; cards: string[]; hand?: string; bluff?: boolean };
-  /** A bold or reckless character put chips in with next to nothing (lib/game/tell.ts). `by` is the person who got them there. */
-  tell?: { name: string; style: 'bold' | 'reckless'; put: number; by?: string };
+  /**
+   * What a mood did in this hand (lib/game/tell.ts): a bold or reckless character put chips in with next to nothing, or a
+   * cautious or scared one `folded` to the person who made them so. `by` is that person. Never says what a folded hand was.
+   */
+  tell?: { name: string; style: 'scared' | 'cautious' | 'bold' | 'reckless'; put: number; by?: string; folded?: true };
 }
 
 // ---- Message system (werewolf-style recipient targeting) ----

@@ -103,7 +103,7 @@ export function nightOf(game: Played, messages: GameMessage[] = []): NightLine[]
   }
 
   const paid = tellsThatPaid(game.handHistory, you);
-  if (paid) lines.push({ label: 'What moods were worth', text: `${nameList(paid.names)} put ${chips(paid.chips)} on poor cards because of you, and you won it.` });
+  if (paid) lines.push({ label: 'What moods were worth', text: `${nameList(paid.names)} lost ${chips(paid.chips)} to you in a mood that was your doing.` });
   const words = wordsThatLanded(you, messages);
   // Quoted also when they backfired: whoever they stirred up is the one who sent the player home.
   const by = sentHomeBy(game, you);

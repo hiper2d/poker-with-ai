@@ -6,7 +6,7 @@ import { tellOf, tellsThatPaid, tellText } from './tell';
 import { gameWith } from './test-fixtures';
 
 const board: Card[] = ['2h', '5d', '9c', 'Kd', '3s'];
-const game = (style: 'scared' | 'steady' | 'bold' | 'reckless', reason = '') =>
+const game = (style: 'scared' | 'cautious' | 'steady' | 'bold' | 'reckless', reason = '') =>
   gameWith({ playStyles: { Vex: { style, since: 2, reason } } });
 const table = (cards: [Card, Card], over: { put?: number; street?: 'preflop' | 'flop' | 'turn' | 'river'; board?: Card[] } = {}) => {
   const player = (name: string, holeCards: [Card, Card]) => ({
@@ -17,7 +17,7 @@ const table = (cards: [Card, Card], over: { put?: number; street?: 'preflop' | '
     players: [player('Paul', ['Kh', 'Ks']), player('Vex', cards)],
     actionLog: [{ player: 'Vex', type: 'call', street: over.street ?? 'river' }],
   } as Pick<HandState, 'players' | 'board' | 'bigBlind' | 'actionLog'>;
-  return { hand, result: { showdown: [{ name: 'Paul', cards: ['Kh', 'Ks'] as Card[], hand: "Three of a Kind, K's" }, { name: 'Vex', cards: cards as Card[], hand: 'Q High' }] } };
+  return { hand, result: { winners: [{ name: 'Paul', amountWon: 4_800 }], showdown: [{ name: 'Paul', cards: ['Kh', 'Ks'] as Card[], hand: "Three of a Kind, K's" }, { name: 'Vex', cards: cards as Card[], hand: 'Q High' }] } };
 };
 const tell = (g: ReturnType<typeof game>, cards: [Card, Card], over = {}) => {
   const { hand, result } = table(cards, over);
@@ -70,6 +70,29 @@ describe('tellOf', () => {
   });
 });
 
+describe('somebody frightened', () => {
+  const fold = (style: 'scared' | 'cautious' | 'steady', reason: string, over: { won?: number; winner?: string; log?: HandState['actionLog'] } = {}) => {
+    const { hand } = table(['Qh', '7s'], { put: 600 });
+    hand.actionLog = over.log ?? [{ player: 'Paul', type: 'bet', amount: 900, street: 'flop' }, { player: 'Vex', type: 'fold', street: 'flop' }];
+    return tellOf(game(style, reason), hand, { winners: [{ name: over.winner ?? 'Paul', amountWon: over.won ?? 1_200 }] });
+  };
+  const nervous = 'Paul made Vex nervous in hand #2.';
+
+  it('leaves chips behind when they fold to whoever did it', () => {
+    expect(fold('scared', nervous)).toEqual({ name: 'Vex', style: 'scared', put: 600, by: 'Paul', folded: true });
+    expect(fold('cautious', 'Vex saw how strong Paul was in hand #2.')).toMatchObject({ style: 'cautious', by: 'Paul' });
+  });
+
+  it('is not claimed for anything else', () => {
+    expect(fold('steady', nervous)).toBeUndefined();
+    expect(fold('scared', 'Vex lost 900 in hand #2.')).toBeUndefined();
+    expect(fold('scared', nervous, { won: 300 })).toBeUndefined();
+    expect(fold('scared', nervous, { winner: 'Mara' })).toBeUndefined();
+    // They had folded before the bet.
+    expect(fold('scared', nervous, { log: [{ player: 'Vex', type: 'fold', street: 'flop' }, { player: 'Paul', type: 'bet', amount: 900, street: 'flop' }] })).toBeUndefined();
+  });
+});
+
 describe('what is said about it', () => {
   const record = (over: Partial<HandRecord> = {}): HandRecord => ({
     handNumber: 4, winners: [{ name: 'Paul', amountWon: 4_800 }], potSize: 4_800, board, keyActions: '', eliminated: [],
@@ -82,6 +105,7 @@ describe('what is said about it', () => {
     expect(tellText(record({ winners: [{ name: 'Vex', amountWon: 1 }], tell: { name: 'Vex', style: 'bold', put: 2_400 } }), 'Paul')).toBe('Vex was bold: 2,400 on Q High, and it worked.');
     expect(tellText(record({ showdown: [{ name: 'Vex', cards: ['Qh', '7s'], hand: "Pair, 5's (K kicker)" }] }), 'Paul')).toMatch(/on nothing but the board\./);
     expect(tellText(record({ showdown: [{ name: 'Vex', cards: ['Qh', 'Tc'], hand: "Pair, 10's" }] }), 'Paul')).toBe("Vex was reckless: 2,400 on a pair of 10's. Your doing.");
+    expect(tellText(record({ showdown: undefined, tell: { name: 'Vex', style: 'scared', put: 600, by: 'Paul', folded: true } }), 'Paul')).toBe('Vex was scared and left 600 behind. Your doing.');
     expect(tellText(record({ tell: undefined }), 'Paul')).toBeNull();
   });
 

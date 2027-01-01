@@ -116,6 +116,6 @@ describe('words and moods at the end', () => {
 
   it('tells what a mood was worth', () => {
     const game = gameWith({ handHistory: [record(1, 'Paul', 900, { tell: { name: 'Vex', style: 'reckless', put: 600, by: 'Paul' } })] });
-    expect(nightOf(game)).toContainEqual({ label: 'What moods were worth', text: 'Vex put 600 on poor cards because of you, and you won it.' });
+    expect(nightOf(game)).toContainEqual({ label: 'What moods were worth', text: 'Vex lost 600 to you in a mood that was your doing.' });
   });
 });

@@ -95,7 +95,7 @@ Upright phones have a felt of their own (`GameRoom.tsx`).
 
 ## The end of a night, and the next one
 
-- `lib/game/tell.ts` (pure) finds the hand in which a bold or reckless character showed down next to nothing. `payOut` stores it with the hand (`tell`), from the moods before
+- `lib/game/tell.ts` (pure) finds the hand in which a bold or reckless character showed down next to nothing, or a frightened one folded to whoever frightened them. `payOut` stores it with the hand (`tell`), from the moods before
   the hand changed them. Whose doing it was is read from the mood's reason, so the sentences in `talk.ts` and `show.ts` matter here, too. A test ties them together.
 - `lib/game/night.ts` (pure) tells the night in up to six lines from the hand records, the relations and the log: big pots, who went home and their
   last words, what the player said that moved the most people, who will remember. A computer shows the first four, a short phone three.

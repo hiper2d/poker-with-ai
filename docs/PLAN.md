@@ -138,8 +138,8 @@ Marlow's own idea: talking somebody into being reckless is the heart of the game
       simulation with five seats everybody was steady in 48 percent of the hands before and in 32 now. The numbers are `RULES` in `lib/game/play-style.ts`.
 - [ ] From the same two, still open: many hands are checked down to the end (stand-ins, look again with real models); the faces on a phone are tiny; the headline never tells of a
       mood that changed; "Make somebody reckless" took one insult when a win had made them bold before; words to somebody who is out can hit another (the stand-in judge).
-- [ ] Nothing says what a scared character gave up: their cards are never shown. Is there an honest way to tell?
-- `node scripts/tell-local.mjs http://localhost:3214 1280 800 60` insults Mara in every hand and calls until the line comes. `/dev/table?show=tell` and `four` are the layouts.
+- [x] The other side: a character you frightened who folds to your bet "was scared and left 600 behind. Your doing." It never says what the cards were.
+- `node scripts/tell-local.mjs http://localhost:3214 1280 800 60` insults Mara in every hand and calls until the line comes. With `crush` at the end it frightens Mara and bets. `/dev/table?show=tell` and `four` are the layouts.
 
 ## Built: a record across nights (2026-12-31)
 

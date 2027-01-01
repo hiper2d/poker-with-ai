@@ -1,11 +1,11 @@
 // Insults Mara in every hand of a local game (POKER_LOCAL=1, delay 20) and calls everything, until the table says what her
-// mood threw in (lib/game/tell.ts).
-//   node scripts/tell-local.mjs http://localhost:3214 [width height] [seconds]
+// mood threw in (lib/game/tell.ts). With `crush` it frightens Mara instead and bets after the flop, until Mara leaves chips behind.
+//   node scripts/tell-local.mjs http://localhost:3214 [width height] [seconds] [crush]
 import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const { open } = await import(pathToFileURL(`${process.cwd()}/browser.mjs`));
-const [base = 'http://localhost:3214', width = '1280', height = '800', seconds = '90'] = process.argv.slice(2);
+const [base = 'http://localhost:3214', width = '1280', height = '800', seconds = '60', manner = ''] = process.argv.slice(2);
 mkdirSync('shots', { recursive: true });
 const p = await open(`${base}/games/new`, Number(width), Number(height));
 const button = (text) => `[...document.querySelectorAll('button')].find((b) => !b.disabled && b.offsetParent && new RegExp(${JSON.stringify(text)}, 'i').test(b.innerText.trim()))`;
@@ -34,11 +34,11 @@ const say = async (text) => {
   for (const type of ['keyDown', 'keyUp']) await p.cmd('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined });
   return true;
 };
-let hands = 0, insulted = -1;
+let hands = 0, insulted = -1, raised = -1;
 const told = new Set();
 for (const end = Date.now() + Number(seconds) * 1000; Date.now() < end; await p.wait(80)) {
   const text = await p.eval('document.body.innerText');
-  for (const line of text.match(/\w+ was (?:bold|reckless): [^\n]*/g) ?? []) {
+  for (const line of text.match(/\w+ was (?:(?:bold|reckless):|\w+ and left) [^\n]*/g) ?? []) {
     if (told.has(line)) continue;
     told.add(line);
     console.log(`hand ${hands + 1}: ${line}`);
@@ -47,8 +47,20 @@ for (const end = Date.now() + Number(seconds) * 1000; Date.now() < end; await p.
   if (/takes? it all|You are out in/.test(text)) { await p.wait(1500); break; }
   if (await press('^deal next hand$')) { hands++; await p.wait(250); continue; }
   if (await p.eval(`!!${button('^fold')}`)) {
-    if (insulted !== hands && await say('Mara, you coward')) { insulted = hands; await p.wait(500); }
-    await press('^(check|call)');
+    if (insulted !== hands && await say(manner === 'crush' ? 'Mara, I will crush you' : 'Mara, you coward')) { insulted = hands; await p.wait(500); }
+    // One small raise, so that the pot is worth a word, then everything after the flop, as in show-local: the stand-ins call a bet of the pot nearly always.
+    if (manner === 'crush' && (await press('^bet…'))) {
+      await p.wait(100);
+      await press('^all in$');
+      await p.wait(100);
+      await p.eval(`[...document.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent && /^(all in|bet [\\d,]+)$/i.test(b.innerText.trim())).at(-1)?.click()`);
+    } else if (manner === 'crush' && raised !== hands && (await press('^raise…'))) {
+      raised = hands;
+      await p.wait(100);
+      await press('^min$');
+      await p.wait(100);
+      await p.eval(`[...document.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent && /^raise (to )?[\\d,]+$/i.test(b.innerText.trim())).at(-1)?.click()`);
+    } else await press('^(check|call)');
     await p.wait(200);
   }
 }
