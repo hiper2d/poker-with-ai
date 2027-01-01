@@ -66,6 +66,18 @@ describe('daresOf', () => {
     expect(state(game, 'friend', relations.map((c, i) => msg(i, 'RELATION', c.text, 'GM')))).toBe('done');
   });
 
+  it('says how far a mood or a friendship is', () => {
+    const scared = tableWith('scared');
+    const listener = scared.bots.find((b) => daresOf(scared, [])[0].text.includes(b.name))!.name;
+    const now = (style: 'steady' | 'cautious' | 'scared') => daresOf({ ...scared, playStyles: { [listener]: { style, since: 1 } } }, [])[0].now;
+    expect(now('steady')).toBe(`${listener} is steady now. 2 more steps.`);
+    expect(now('cautious')).toBe(`${listener} is cautious now. One more step.`);
+    expect(now('scared')).toBe(`${listener} is scared now, but that wasn't you.`);
+    const friend = tableWith('friend');
+    expect(daresOf(friend, [])[0].now).toBeUndefined();
+    expect(daresOf({ ...friend, relations: { Vex: { Paul: { relation: 'likes', since: 1 } } } }, [])[0].now).toBe('Vex likes you already. One more step.');
+  });
+
   it('knows who sent the rival home', () => {
     const base = gameWith({});
     const rival = daresOf(base, [])[1].text.includes('Vex') ? 'Vex' : 'Mara';

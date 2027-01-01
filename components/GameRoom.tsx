@@ -1761,6 +1761,7 @@ function DareList({ dares }: { dares: Dare[] }) {
           <div className="min-w-0">
             <div className={`text-[14px] leading-snug ${d.state === 'missed' ? 'text-sage line-through' : 'text-cream'}`}>{d.text}</div>
             {d.state !== 'done' && <div className="text-[12px] leading-snug text-sage">{d.state === 'open' ? d.hint : d.why}</div>}
+            {d.state === 'open' && d.now && <div className="text-[12px] leading-snug text-parchment">{d.now}</div>}
           </div>
         </li>
       ))}

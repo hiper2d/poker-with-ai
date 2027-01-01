@@ -5,6 +5,8 @@
  * Nothing is stored. Which dares a table has follows from its id, and whether they are done from the log and the
  * hand records, so a reload, an old table and every person at a shared one just work. Pure.
  */
+import { PLAY_STYLES, styleOf, type PlayStyle } from '@/lib/game/play-style';
+import { relationOf } from '@/lib/game/relations';
 import { sentHomeBy } from '@/lib/game/result-view';
 import type { Game, GameMessage, HandRecord } from '@/models/game';
 
@@ -14,6 +16,8 @@ export interface Dare {
   text: string;
   /** What it takes, for somebody who is new to this. */
   hint: string;
+  /** How far it is, while it is open: "Mara is cautious now. One more step." */
+  now?: string;
   /** Once it is done, to follow "You": "sent Mara home". */
   did: string;
   /** Missed when nobody can do it any more. */
@@ -22,7 +26,7 @@ export interface Dare {
   why?: string;
 }
 
-type Played = Pick<Game, 'id' | 'status' | 'seats' | 'bots' | 'handHistory' | 'humanPlayerName' | 'rival'>;
+type Played = Pick<Game, 'id' | 'status' | 'seats' | 'bots' | 'handHistory' | 'humanPlayerName' | 'rival' | 'playStyles' | 'relations'>;
 type Rule = Omit<Dare, 'state' | 'why'> & { done: boolean; /** Why it can't be done any more. */ missed?: string | false };
 
 const STEAL = 1_500;
@@ -69,22 +73,30 @@ export function daresOf(game: Played, messages: GameMessage[]): Dare[] {
   const drivenTo = (style: string) => logged('PLAY_STYLE', (t) =>
     (t.startsWith(`${you} `) && t.endsWith(`: ${listener} is ${style} now.`)) ||
     [`${listener} folded to ${you}'s bluff and is ${style} now.`, `${listener} saw how strong ${you} was and is ${style} now.`].includes(t));
+  const way = (style: PlayStyle): string => {
+    const is = styleOf(game, listener);
+    const steps = Math.abs(PLAY_STYLES.indexOf(style) - PLAY_STYLES.indexOf(is));
+    // Somebody can get there without the player, who still has to do it then.
+    return !steps ? `${listener} is ${is} now, but that wasn't you.` : `${listener} is ${is} now. ${steps === 1 ? 'One more step' : `${steps} more steps`}.`;
+  };
+  const fond = game.bots.find((b) => !gone(b.name) && relationOf(game, b.name, you) === 'likes')?.name;
   const wins = game.handHistory.flatMap((h) => h.winners.filter((w) => w.name === you).map((w) => ({ ...w, shown: !!h.showdown })));
 
   const talk = pick('talk', [
     {
       id: 'reckless', text: `Make ${listener} play reckless`, did: `made ${listener} play reckless`,
       hint: 'Get under their skin, or show them a bluff. One step in a hand, so it takes a few.',
-      done: drivenTo('reckless'), missed: gone(listener) && `${listener} went home first.`,
+      now: way('reckless'), done: drivenTo('reckless'), missed: gone(listener) && `${listener} went home first.`,
     },
     {
       id: 'scared', text: `Make ${listener} scared`, did: `made ${listener} scared`,
       hint: 'Talk them into fearing for their chips, or show them how strong you were. One step in a hand, so it takes a few.',
-      done: drivenTo('scared'), missed: gone(listener) && `${listener} went home first.`,
+      now: way('scared'), done: drivenTo('scared'), missed: gone(listener) && `${listener} went home first.`,
     },
     {
       id: 'friend', text: 'Make a close friend at this table', did: 'made a close friend',
       hint: 'Kindness, respect, a shared joke. One step in a hand, so it takes a few.',
+      ...(fond ? { now: `${fond} likes you already. One more step.` } : {}),
       done: logged('RELATION', (t) => t.includes(` ${you} said and now sees ${you} as a close friend.`)),
     },
   ]);

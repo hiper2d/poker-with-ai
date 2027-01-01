@@ -156,7 +156,7 @@ Marlow's own idea: a call was a guess. Now a player can learn to read each chara
       a street instead of a hand, and a new table starts with a tip about one sign of one character; odds in numbers instead of "hard to read"; an old sign is told in the past tense.
 - [ ] From the same one, still open: "Too small a pot to upset anybody" beside "Show your cards" makes one ask why to show.
 - [ ] From the phone, still open: the last move of a street stays as the headline on the new board when you act first; "Your words that landed" names one message only; names and
-      faces on a phone are tiny with room to spare; nervous is not "scared", so the dare stays open and doesn't say how far it is.
+      faces on a phone are tiny with room to spare. The dares about moods say how far it is now: "Mara is cautious now. One more step."
 - [ ] Are the signs right too often or too seldom? The numbers are `TRUE_SIGN` at the top of the file.
 - `node scripts/watch-local.mjs http://localhost:3214 1280 720 40` watches and calls. `/dev/table?show=watch`, `sign` and `meant` are the layouts.
 
