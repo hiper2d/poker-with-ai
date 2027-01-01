@@ -5,7 +5,7 @@ import { nameList, ordinal } from '@/lib/game/result-view';
 /** What a player has made of their nights: the name, the sums, and on the profile the last tables. */
 export default function RecordPanel({ record, nights = 0, className = '' }: { record: PlayerRecord; /** How many of the last nights to list. */ nights?: number; className?: string }) {
   const next = nextName(record.dares);
-  const sums: [string, number][] = [['Nights', record.nights], ['Won', record.won], ['Sent home', record.sentHome], ['Dares', record.dares]];
+  const sums: [string, number][] = [['Nights', record.nights], ['Won', record.won], ['Rivals out', record.sentHome], ['Dares', record.dares]];
   return (
     <Panel className={`p-4.5 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">

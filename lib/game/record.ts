@@ -84,9 +84,9 @@ export function withNight(record: PlayerRecord | undefined, entry: NightEntry): 
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** "5 nights, 2 won, 6 sent home, 9 dares". What has not happened yet is left out. */
+/** "5 nights, 2 won, 6 rivals sent home, 9 dares". What has not happened yet is left out. */
 export const recordLine = (r: PlayerRecord): string =>
-  [count(r.nights, 'night', 'nights'), r.won && `${r.won} won`, r.sentHome && `${r.sentHome} sent home`, r.dares && count(r.dares, 'dare', 'dares')].filter(Boolean).join(', ');
+  [count(r.nights, 'night', 'nights'), r.won && `${r.won} won`, r.sentHome && `${count(r.sentHome, 'rival', 'rivals')} sent home`, r.dares && count(r.dares, 'dare', 'dares')].filter(Boolean).join(', ');
 
 /** The name this night has earned, when it is a new one. */
 export function newName(record: PlayerRecord, gameId: string): string | null {
@@ -95,6 +95,10 @@ export function newName(record: PlayerRecord, gameId: string): string | null {
   const now = nameFor(record.dares);
   return now === nameFor(record.dares - tonight.dares) ? null : now;
 }
+
+/** For the opening of a new table, where everybody reads it. Undefined for a stranger. */
+export const heardOf = (record: PlayerRecord | undefined, name: string): string | undefined =>
+  record && nameFor(record.dares) !== NAMES[0].name ? `Word gets around: people call ${name} ${nameFor(record.dares)}.` : undefined;
 
 /**
  * What the characters of a new table have heard about the host. It is part of their system prompt, so it is

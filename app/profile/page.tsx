@@ -57,6 +57,7 @@ export default async function ProfilePage({
             Payment received. Your balance is updated.
           </p>
         )}
+        {record && <RecordPanel record={record} nights={5} />}
         <div className="grid gap-4 sm:grid-cols-3">
           {profile.tier === 'paid' ? (
             <StatTile label="Balance" value={`$${profile.balance.toFixed(2)}`} note="prepaid" />
@@ -89,7 +90,6 @@ export default async function ProfilePage({
             <Link href="/privacy#device-check" className="text-gold underline">How we tell</Link>
           </p>
         )}
-        {record && <RecordPanel record={record} nights={5} />}
         {profile.tier === 'paid' && <BalanceTopUp />}
         <ProfileTierCards initialTier={profile.tier} />
       </div>

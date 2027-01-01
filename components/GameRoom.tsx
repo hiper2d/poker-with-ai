@@ -781,7 +781,7 @@ export default function GameRoom({
           onTalk={openTalk}
           onEvent={() => setEventOpen(true)}
           // Upright, they are on the talk's strip under the felt, which goes when the night is over.
-          dares={(!portrait || game.status === 'GAME_OVER') && dares.length > 0 && <Pill className="flex-none" selected={newDares} onClick={openDares}>{dareCount(dares)}</Pill>}
+          dares={(!portrait || isOut(game)) && dares.length > 0 && <Pill className="flex-none" selected={newDares} onClick={openDares}>{dareCount(dares)}</Pill>}
         />
         {(gameError || error) && (
           <FailureBanner lane="game" failure={gameError} fallbackMessage={error} onRetry={onRetry} compact />
@@ -790,7 +790,8 @@ export default function GameRoom({
           <>
             {table}
             {/* At the end the last hand and the night's story need the room. The talk is behind its button. */}
-            {!talkOpen && game.status !== 'GAME_OVER' && <TalkPreview game={game} messages={messages} onOpen={openTalk} dares={dares} newDares={newDares} onDares={openDares} />}
+            {/* The end of a night needs the room. The talk is behind its button then. */}
+            {!talkOpen && !isOut(game) && <TalkPreview game={game} messages={messages} onOpen={openTalk} dares={dares} newDares={newDares} onDares={openDares} />}
             <ActionPanel
               game={game}
               messages={messages}
@@ -1599,13 +1600,15 @@ interface EndProps {
 function EndPanel({ game, messages, acting, autoDeal, onSkip, onAutoDeal, className, narrow = false }: { game: Game; messages: GameMessage[]; className: string; /** The rail of a phone on its side: only the buttons fit. */ narrow?: boolean } & EndProps) {
   const place = finalPlace(game, game.humanPlayerName);
   const how = lastStand(game, game.humanPlayerName);
-  const champion = game.status === 'GAME_OVER' ? game.seats.find((s) => s.status === 'active') : undefined;
+  // Decided with the last hand, a moment before the table is closed.
+  const standing = game.seats.filter((s) => s.status === 'active');
+  const champion = standing.length === 1 ? standing[0] : undefined;
   const won = champion?.isHuman;
   const router = useRouter();
   const [opening, setOpening] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const canSkip = runsTable(game) && canPlayOut(game);
-  const canRepeat = !!champion && !!game.createdBy && game.bots.length > 0;
+  const canRepeat = game.status === 'GAME_OVER' && !!game.createdBy && game.bots.length > 0;
   const again = async () => {
     setOpening(true);
     setProblem(null);
@@ -1650,7 +1653,7 @@ function EndPanel({ game, messages, acting, autoDeal, onSkip, onAutoDeal, classN
           </div>
         )}
         {/* A short phone gets the first three lines and a computer two rows, or nothing is left of the felt. */}
-        {story.length > 0 && <NightStory lines={story} className="mt-3 grid lg:hidden [@media(max-height:700px)]:[&>div:nth-child(n+4)]:hidden" />}
+        {story.length > 0 && <NightStory lines={story} className="mt-3 grid lg:hidden [@media(max-height:800px)]:[&>div:nth-child(n+4)]:hidden" />}
         {problem && <div className="mt-2 text-[13px] text-loss">{problem}</div>}
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
           {canRepeat && (
@@ -1663,7 +1666,7 @@ function EndPanel({ game, messages, acting, autoDeal, onSkip, onAutoDeal, classN
               {acting && !autoDeal ? 'Playing it out...' : 'Skip to the end'}
             </Button>
           )}
-          {runsTable(game) && game.status !== 'GAME_OVER' && (
+          {runsTable(game) && !champion && (
             <Button variant="dark" size="lg" onClick={() => onAutoDeal(!autoDeal)}>
               {autoDeal ? 'Stop after this hand' : 'Watch'}
             </Button>

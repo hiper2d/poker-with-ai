@@ -20,7 +20,7 @@ import { assertDeviceSeen } from '@/lib/duplicates/check';
 import { deleteViews } from '@/lib/live/views';
 import { belongsTo, viewGame } from '@/lib/game/players';
 import { rematchOf, rematchProblem } from '@/lib/game/rematch';
-import { reputationOf } from '@/lib/game/record';
+import { heardOf, reputationOf } from '@/lib/game/record';
 import { readRecord } from '@/lib/player-record';
 import { gameExpiry, withoutExpiry } from '@/lib/game/ttl';
 import type { Bot, Game, GameMessage, Seat } from '@/models/game';
@@ -231,7 +231,8 @@ async function openTable(input: GamePreviewInput, preview: GamePreview): Promise
     chatWatermark: 0,
   }));
 
-  const reputation = reputationOf(await readRecord(email), input.humanPlayerName);
+  const record = await readRecord(email);
+  const reputation = reputationOf(record, input.humanPlayerName);
   const game: Game = {
     ...newTable(seats, bots),
     id,
@@ -252,7 +253,7 @@ async function openTable(input: GamePreviewInput, preview: GamePreview): Promise
     images: { status: 'pending' },
   };
 
-  await saveNewGame(game, preview.scene);
+  await saveNewGame(game, [preview.scene, heardOf(record, input.humanPlayerName)].filter(Boolean).join(' '));
   // Portraits take ~20-40 s: drawn after the response so the table opens at once. The game
   // page re-triggers a draw that never started (ensurePortraits) — the claim makes it idempotent.
   after(() => runPortraitGeneration(id));

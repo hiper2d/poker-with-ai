@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildBotSystemPrompt } from '@/lib/ai/prompts/bot-prompts';
 import { viewGame } from '@/lib/game/players';
-import { nameFor, newName, nextName, nightEntry, recordLine, reputationOf, withNight, type NightEntry, type PlayerRecord } from '@/lib/game/record';
+import { heardOf, nameFor, newName, nextName, nightEntry, recordLine, reputationOf, withNight, type NightEntry, type PlayerRecord } from '@/lib/game/record';
 import { gameWith } from '@/lib/game/test-fixtures';
 import type { HandRecord, Seat } from '@/models/game';
 
@@ -33,7 +33,7 @@ describe('withNight', () => {
     const one = withNight(undefined, entry({ place: 1, sentHome: ['Mara', 'Vex'], dares: 2 }));
     expect(one).toMatchObject({ nights: 1, won: 1, sentHome: 2, dares: 2 });
     expect(withNight(one, entry({ place: 1, dares: 3 }))).toBe(one);
-    expect(recordLine(one)).toBe('1 night, 1 won, 2 sent home, 2 dares');
+    expect(recordLine(one)).toBe('1 night, 1 won, 2 rivals sent home, 2 dares');
     expect(recordLine(withNight(undefined, entry()))).toBe('1 night');
   });
 
@@ -62,6 +62,11 @@ describe('names', () => {
 });
 
 describe('reputationOf', () => {
+  it('is in the opening once there is a name', () => {
+    expect(heardOf(record({ dares: 1 }), 'Paul')).toBeUndefined();
+    expect(heardOf(record(), 'Paul')).toBe('Word gets around: people call Paul a familiar face.');
+  });
+
   it('says nothing about somebody new', () => {
     expect(reputationOf(undefined, 'Paul')).toBeUndefined();
     expect(buildBotSystemPrompt(gameWith({}), gameWith({}).bots[0])).not.toContain('What you have heard');
