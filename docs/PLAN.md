@@ -113,6 +113,12 @@ Marlow's own idea: a bluff that worked was a secret, and nothing came of it. Now
 - [x] Bold and reckless characters show a person their bluff about every second time. Code decides it.
 - [x] A fourth dare for the cards: win with a bluff and show it. This changes the third dare of tables that are open now.
 - [x] Shown bluffs are counted in the record, and the next table has heard of them
+- [x] From two strangers (2027-01-01, four seats on a computer, five on a phone): the button names who will change, and says why when nobody will; a shown bluff or a strong
+      hand counts for the dares "make somebody play reckless / scared"; your shown cards lie on a phone's felt, too; your own bet no longer hides behind the board on a
+      phone; "Your last 700 came back, uncalled"; the header doesn't say twice that a hand is over.
+- [ ] From the same two, still open: a pot-sized bet on the flop won five times out of five (stand-ins, look again with real models); a mood should show more clearly in
+      play; "no longer likes you" in the talk beside "has nothing against you" on the card reads like a contradiction; a long table name is cut off at 1280 pixels; on a phone the headline can
+      say "Odette folds." while the news is a raise.
 - [ ] Is one step right, and four big blinds? With real models only. The numbers are at the top of the file.
 - `node scripts/show-local.mjs http://localhost:3214 1280 720 4` limps in, bets everything on the flop and shows. `/dev/table?show=bluff` and `shown` are the two layouts.
 

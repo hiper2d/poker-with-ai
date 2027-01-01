@@ -59,7 +59,7 @@ export function recordView(record: HandRecord, you: string, more = false): Resul
   const blinds = GAME_CONFIG.blindLevels[next];
   const notes = [
     // Said when the pot looked a lot bigger a moment ago. A small bet that everybody folded to surprises nobody.
-    ...(record.returned && (record.showdown || record.returned.amount >= first.amountWon) ? [`${chips(record.returned.amount)} nobody called went back to ${record.returned.name === you ? 'you' : record.returned.name}`] : []),
+    ...(record.returned && (record.showdown || record.returned.amount >= first.amountWon) ? [`${record.returned.name === you ? 'Your' : `${record.returned.name}'s`} last ${chips(record.returned.amount)} came back, uncalled`] : []),
     ...(more && next > blindLevelForHand(record.handNumber) ? [`Blinds go up to ${chips(blinds.smallBlind)} / ${chips(blinds.bigBlind)}`] : []),
   ];
   // Equal hands have equal names. Two different ones win when somebody was all in for less than the others.

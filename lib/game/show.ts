@@ -9,6 +9,7 @@ import { Hand } from 'pokersolver';
 import { handSoFar } from '@/lib/engine/evaluate';
 import type { Card, HandState } from '@/lib/engine/types';
 import { HOT_PERSONAS, PLAY_STYLES, stepStyle, styleOf, type PlayStyle, type StyleChange } from '@/lib/game/play-style';
+import { nameList } from '@/lib/game/result-view';
 import type { Game, HandRecord } from '@/models/game';
 
 export type Worth = 'bluff' | 'strong' | 'plain';
@@ -67,15 +68,19 @@ const matters = (hand: Pick<HandState, 'bigBlind'>, record: HandRecord | undefin
 
 type Table = Settled & Pick<Game, 'seats' | 'playStyles'> & { bots: Pick<Game['bots'][number], 'name' | 'personaId'>[] };
 
-/** What showing would do, for the button. Null when the player can't show. */
+/** The button, and what showing would do. Null when the player can't show. */
 export function showOffer(game: Table, name: string): { label: string; hint: string } | null {
   const mine = canShow(game, name);
   if (!mine) return null;
   const worth = worthOf(mine.hand, name, mine.cards);
-  const touched = touchedBots(game, mine.hand, name).length > 0;
+  const moved = showHand(game, name)!.styles.map((s) => s.name);
   return {
     label: worth === 'bluff' ? 'Show the bluff' : 'Show your cards',
-    hint: !touched || worth === 'plain' ? '' : worth === 'bluff' ? 'Whoever folded gets bolder' : 'Whoever folded gets more careful',
+    // Never a promise that doesn't come true, and a reason when nothing would happen.
+    hint: moved.length ? `${nameList(moved)} ${moved.length > 1 ? 'get' : 'gets'} ${worth === 'bluff' ? 'bolder' : 'more careful'} if you show`
+      : !matters(mine.hand, game.handHistory.at(-1)) ? 'Too small a pot to upset anybody'
+      : worth === 'plain' ? 'An ordinary hand changes nobody'
+      : worth === 'bluff' ? 'They are as bold as a bluff makes them' : 'They are as careful as a hand makes them',
   };
 }
 

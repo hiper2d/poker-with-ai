@@ -53,6 +53,14 @@ describe('daresOf', () => {
       const others = says.map((m) => ({ ...m, msg: String(m.msg).replace('Paul', 'Rita') }));
       expect(state(game, id, others)).toBe('open');
     }
+    for (const [id, text] of [['reckless', "NAME folded to Paul's bluff and is reckless now."], ['scared', 'NAME saw how strong Paul was and is scared now.']]) {
+      const game = tableWith(id);
+      const listener = game.bots.find((b) => daresOf(game, [])[0].text.includes(b.name))!.name;
+      game.seats = game.seats.map((x) => ({ ...x, status: 'active' }));
+      const log = (who: string) => [msg(1, 'PLAY_STYLE', text.replace('NAME', who), 'GM')];
+      expect(state(game, id, log(listener))).toBe('done');
+      expect(state(game, id, log('Somebody'))).toBe('open');
+    }
     const game = tableWith('friend', { relations: { Vex: { Paul: { relation: 'likes', since: 0 } } } });
     const { relations } = talkChanges(game, [{ listener: 'Vex', speaker: 'Paul', relation: 'warmer' }]);
     expect(state(game, 'friend', relations.map((c, i) => msg(i, 'RELATION', c.text, 'GM')))).toBe('done');

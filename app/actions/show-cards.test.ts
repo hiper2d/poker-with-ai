@@ -86,3 +86,20 @@ it('lets a bold character show a person the bluff they folded to, and tells the 
   expect(log.filter((m) => ['HAND_RESULT', 'SHOWN'].includes(m.messageType)).map((m) => m.msg)).toEqual(['Vex wins 600.', 'Vex shows nothing (7c 2d). It was a bluff.']);
   expect(now.chatQueue[0]).toMatchObject({ actor: 'Vex', cause: { text: 'Vex wins 600. Vex shows nothing (7c 2d). It was a bluff.' } });
 });
+
+it('lets a friend at the table show, and only their own hand', async () => {
+  const game = await stored();
+  const [paul, vex, mara] = game.seats;
+  const rita = { ...vex, name: 'Rita', isHuman: true, player: 'rita@x.test' };
+  const players = [player('Paul', ['Ah', 'Qs'], true), player('Rita', ['7c', '2d'], false)];
+  await ref.update(JSON.parse(JSON.stringify({
+    seats: [paul, rita, { ...mara, stack: 5000, status: 'active' }], guests: ['rita@x.test'],
+    hand: { ...game.hand!, players, actionLog: [{ player: 'Rita', type: 'bet', amount: 400, street: 'flop' }, { player: 'Paul', type: 'fold', street: 'flop' }] },
+    handHistory: [{ ...game.handHistory[0], winners: [{ name: 'Rita', amountWon: 600 }] }],
+  })));
+  await expect(showCards('g')).rejects.toThrow('too late'); // the host folded
+  who.email = 'rita@x.test';
+  const { game: view } = await showCards('g');
+  expect(view.handHistory.at(-1)!.shown).toMatchObject({ name: 'Rita', bluff: true });
+  expect(JSON.stringify(view)).not.toContain('"Ah"');
+});

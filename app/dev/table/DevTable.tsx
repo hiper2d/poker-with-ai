@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, split, bluff, shown, side, out, won, stopped or bill). The hand waits on
+ * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, split, bluff, mine, shown, side, out, won, stopped or bill). The hand waits on
  * the human, so GameRoom's pumps stop immediately and no server action ever fires.
  * Names/stacks deliberately include the longest realistic strings (model tags, five-digit
  * stacks, "raise 12,000" action lines) — this page exists to catch layout overflow.
@@ -146,6 +146,7 @@ const SHOWS: Record<string, Game> = {
   },
   // Nobody called: the player may show, or a character has shown.
   bluff: { ...uncalled, handHistory: [{ ...uncalled.handHistory[0], winners: [{ name: 'Paul', amountWon: 2_750 }] }] },
+  mine: { ...uncalled, handHistory: [{ ...uncalled.handHistory[0], winners: [{ name: 'Paul', amountWon: 2_750 }], returned: { name: 'Paul', amount: 9_400 }, shown: { name: 'Paul', cards: ['Jd', '4s'], hand: 'A bluff', bluff: true } }] },
   shown: {
     ...uncalled,
     handHistory: [{ ...uncalled.handHistory[0], winners: [{ name: 'Jessica', amountWon: 2_750 }], shown: { name: 'Jessica', cards: ['Jc', '4d'], hand: 'A bluff', bluff: true } }],

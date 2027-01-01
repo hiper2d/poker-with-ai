@@ -915,15 +915,14 @@ export default function GameRoom({
             </span>
           </div>
           <div className="flex-1" />
-          {!myTurn && game.status !== 'GAME_OVER' && (
+          {/* Between hands the line beside it says so already. */}
+          {!myTurn && (paused || !isSettled(game)) && (
             <span className="min-w-0 truncate text-[11px] uppercase tracking-[0.08em] text-gold-pale">
               {paused
                 ? 'paused'
                 : game.hand && !game.hand.complete && game.hand.toAct
                 ? `${game.hand.toAct} is thinking…`
-                : game.status === 'HAND_RESULTS'
-                  ? 'hand complete'
-                  : 'dealing…'}
+                : 'dealing…'}
             </span>
           )}
           {dares.length > 0 && (
@@ -1960,6 +1959,9 @@ function MobileTable({
     return '';
   };
   const showdownCards = shownHands(game);
+  const ownShown = isSettled(game) && !!game.humanPlayerName && game.handHistory.at(-1)?.shown?.name === game.humanPlayerName;
+  // Cards somebody shows because they want to have to be seen. On a low felt the board leaves no room for them.
+  const willing = ownShown && box.th >= 200;
   // A low area makes the felt narrower than the screen. The side seats move out into that room, away from the board.
   const outward = (i: number) => {
     const [x, , a] = slotFor(i);
@@ -1977,6 +1979,8 @@ function MobileTable({
   // bet chips sit between seat and pot, closer to the seat than on desktop
   const stackPos = (i: number) => {
     const [x, y] = slotFor(i);
+    // The board is right above the player's own seat: their chips lie beside the seat's corner, below the cards.
+    if (seats[i].isHuman && orientation === 'portrait') return { left: 34, top: 88 };
     return { left: x + (50 - x) * 0.45, top: y + (50 - y) * 0.5 };
   };
 
@@ -2027,7 +2031,11 @@ function MobileTable({
                         className="absolute z-[21]"
                         style={{ left: `calc(${pos.left}% + ${outward(i)}px)`, top: `${pos.top}%`, transform: `translate(-50%,-50%) scale(${k})` }}
                       >
-                        <ShownHand {...shown} cards={seat.isHuman && !ownCards ? [] : shown.cards} />
+                        {seat.isHuman && willing ? (
+                          <div className="origin-center scale-[0.62]"><ShownHand {...shown} beside /></div>
+                        ) : (
+                          <ShownHand {...shown} cards={seat.isHuman && !ownCards ? [] : shown.cards} />
+                        )}
                       </div>
                     );
                   })}
@@ -2097,7 +2105,7 @@ function MobileTable({
             }
           >
             {result ? (
-              <HandOutcome result={result} size={showdownCards?.size ? 20 : 26} compact={!!showdownCards?.size} />
+              <HandOutcome result={result} size={showdownCards?.size ? 20 : 26} compact={!!showdownCards?.size && !ownShown} />
             ) : (
               <div className="text-center">
                 <div className="text-[9px] uppercase tracking-[0.24em] text-sage">Pot</div>
@@ -2395,7 +2403,7 @@ function ActionPanel({
           </div>
         </div>
         {offer?.hint
-          ? <div className={`text-[12px] leading-tight text-sage ${rail ? '' : 'min-w-0 flex-1 pt-3'}`}>{offer.hint} if you show.</div>
+          ? <div className={`text-[12px] leading-tight text-sage ${rail ? '' : 'min-w-0 flex-1 pt-3'}`}>{offer.hint}</div>
           : <HandName hand={hand} cards={me.holeCards} folded={me.folded} className={rail ? '' : 'min-w-0 flex-1 pt-3'} />}
         <div className={rail ? '' : 'text-right'}>
           <CapsLabel className="text-[9px]">Stack</CapsLabel>
@@ -2834,7 +2842,7 @@ function HeroBar({
         {/* Between hands the table lingers on the result until the player deals. */}
         {offer && (
           <>
-            {offer.hint && <span className="hidden text-[13px] text-sage sm:inline">{offer.hint} if you show.</span>}
+            {offer.hint && <span className="hidden text-[13px] text-sage sm:inline">{offer.hint}</span>}
             <Button variant="dark" size="lg" onClick={onShow} disabled={acting} className="uppercase tracking-[0.08em]">{offer.label}</Button>
           </>
         )}

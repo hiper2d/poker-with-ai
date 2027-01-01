@@ -78,14 +78,26 @@ describe('showing', () => {
   it('touches nobody over stolen blinds', () => {
     const game = uncalled(['7c', '2d'], { won: 250 });
     expect(showHand(game, 'Paul')).toMatchObject({ styles: [], folder: undefined });
-    expect(showOffer(game, 'Paul')).toEqual({ label: 'Show the bluff', hint: '' });
-    expect(showOffer(uncalled(['7c', '2d']), 'Paul')!.hint).not.toBe('');
+    expect(showOffer(game, 'Paul')).toEqual({ label: 'Show the bluff', hint: 'Too small a pot to upset anybody' });
+  });
+
+  it('says beforehand what it will do, and promises nothing else', () => {
+    const hint = (cards: [Card, Card], over = {}) => showOffer(uncalled(cards, over), 'Paul')!.hint;
+    expect(hint(['7c', '2d'])).toBe('Vex gets bolder if you show');
+    expect(hint(['9c', '9d'])).toBe('Vex gets more careful if you show');
+    expect(hint(['9c', '2d'])).toBe('An ordinary hand changes nobody');
+    expect(hint(['7c', '2d'], { game: styled('bold') })).toBe('They are as bold as a bluff makes them');
   });
 
   it('offers the same from the view that reaches the page', () => {
     const view = viewGame(uncalled(['7c', '2d']), 'u');
     expect(showOffer(view, 'Paul')!.label).toBe('Show the bluff');
   });
+});
+
+it('writes the sentences that the dares look for', () => {
+  expect(showHand(uncalled(['7c', '2d'], { game: styled('bold'), persona: 'maniac' }), 'Paul')!.styles[0].text).toBe("Vex folded to Paul's bluff and is reckless now.");
+  expect(showHand(uncalled(['9c', '9d'], { game: styled('cautious') }), 'Paul')!.styles[0].text).toBe('Vex saw how strong Paul was and is scared now.');
 });
 
 describe('botShows', () => {

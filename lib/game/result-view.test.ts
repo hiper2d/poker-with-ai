@@ -38,8 +38,8 @@ describe('resultView', () => {
     const over = { winners: [{ name: 'Vex', amountWon: 1 }], returned: { name: 'Paul', amount: 9_000 } };
     // Everybody folded: a small bet that comes back is no news, but a pot that looked big and paid 1 is.
     expect(view({ ...over, winners: [{ name: 'Vex', amountWon: 10_000 }] })?.notes).toEqual([]);
-    expect(view(over)?.notes).toEqual(['9,000 nobody called went back to you']);
-    expect(view({ ...over, showdown: shown })?.notes).toEqual(['9,000 nobody called went back to you']);
+    expect(view(over)?.notes).toEqual(['Your last 9,000 came back, uncalled']);
+    expect(view({ ...over, showdown: shown })?.notes).toEqual(['Your last 9,000 came back, uncalled']);
     const eighth = gameWith({ handNumber: 8, handHistory: [record({ handNumber: 8, winners: over.winners })] });
     expect(resultView(eighth)?.notes).toEqual(['Blinds go up to 100 / 200']);
   });

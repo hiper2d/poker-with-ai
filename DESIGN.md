@@ -103,7 +103,7 @@ Upright phones have a felt of their own (`GameRoom.tsx`).
 - Replies are limited (`chatBudget` in `config/game.ts`) and have to last a whole night: talk that nobody asked for follows a pace, small pots are commented only
   while there is plenty, answers to the player come before both, and the last eight are for farewells (`chatBudget`, `resultReplies` in `lib/game/chat-router.ts`).
 - Three dares give a night more goals than winning it (`lib/game/dares.ts`, pure). They are worked out from the table's id, the log and the hand
-  records each time and stored nowhere, so the sentences in `lib/game/talk.ts` are what the dares about words look for. A test ties the two together.
+  records each time and stored nowhere, so the sentences in `lib/game/talk.ts` and `lib/game/show.ts` are what the dares about moods look for. Tests tie them together.
 - "Play them again" (`playAgain` in `app/actions/game-actions.ts`, rules in `lib/game/rematch.ts`) opens a new table with the same characters. It
   costs no story call, and the portraits are copied. A model that today's tier doesn't allow is replaced (`allowedCast`). It passes the same checks as any new table and counts as one. Host only.
 - What stays: relations, and one step less for whoever sent a character home. The winner starts bold, the first to go cautious or bold.

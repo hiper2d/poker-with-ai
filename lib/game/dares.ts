@@ -65,19 +65,22 @@ export function daresOf(game: Played, messages: GameMessage[]): Dare[] {
   const gone = (name: string) => seat(name)?.status === 'eliminated';
   const logged = (type: GameMessage['messageType'], fits: (text: string) => boolean) =>
     messages.some((m) => m.messageType === type && typeof m.msg === 'string' && fits(m.msg));
-  const talkedInto = (style: string) => logged('PLAY_STYLE', (t) => t.startsWith(`${you} `) && t.endsWith(`: ${listener} is ${style} now.`));
+  // With words (lib/game/talk.ts) or with the cards they have shown (lib/game/show.ts).
+  const drivenTo = (style: string) => logged('PLAY_STYLE', (t) =>
+    (t.startsWith(`${you} `) && t.endsWith(`: ${listener} is ${style} now.`)) ||
+    [`${listener} folded to ${you}'s bluff and is ${style} now.`, `${listener} saw how strong ${you} was and is ${style} now.`].includes(t));
   const wins = game.handHistory.flatMap((h) => h.winners.filter((w) => w.name === you).map((w) => ({ ...w, shown: !!h.showdown })));
 
   const talk = pick('talk', [
     {
-      id: 'reckless', text: `Talk ${listener} into playing reckless`, did: `talked ${listener} into playing reckless`,
-      hint: 'Get under their skin. Words move somebody one step in a hand, so it takes a few.',
-      done: talkedInto('reckless'), missed: gone(listener) && `${listener} went home first.`,
+      id: 'reckless', text: `Make ${listener} play reckless`, did: `made ${listener} play reckless`,
+      hint: 'Get under their skin, or show them a bluff. One step in a hand, so it takes a few.',
+      done: drivenTo('reckless'), missed: gone(listener) && `${listener} went home first.`,
     },
     {
-      id: 'scared', text: `Talk ${listener} into being scared`, did: `scared ${listener} with words`,
-      hint: 'Make them fear for their chips. Words move somebody one step in a hand, so it takes a few.',
-      done: talkedInto('scared'), missed: gone(listener) && `${listener} went home first.`,
+      id: 'scared', text: `Make ${listener} scared`, did: `made ${listener} scared`,
+      hint: 'Talk them into fearing for their chips, or show them how strong you were. One step in a hand, so it takes a few.',
+      done: drivenTo('scared'), missed: gone(listener) && `${listener} went home first.`,
     },
     {
       id: 'friend', text: 'Make a close friend at this table', did: 'made a close friend',
