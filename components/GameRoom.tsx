@@ -28,7 +28,7 @@ import { Avatar, Button, CapsLabel, ChatBubble, Pill, PlayingCard, SeatPill, Tab
 import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
 import InviteDialog from '@/components/InviteDialog';
 import { showOffer } from '@/lib/game/show';
-import { canWatch, countText, EASE, lookLine, signCounts, SIGNS } from '@/lib/game/signs';
+import { canWatch, countText, EASE, lookLine, signCounts, SIGNS, times } from '@/lib/game/signs';
 import { canPlayOut } from '@/lib/game/play-out';
 import { watchTable } from '@/lib/watch-table';
 import { turnEnds } from '@/lib/game/clock';
@@ -2974,7 +2974,7 @@ function SignList({ game, name }: { game: Game; name: string }) {
       <div className="text-[13px] text-cream">What gives {name} away</div>
       {counts.map((c) => (
         <div key={c.sign} className="mt-1 text-[12px] leading-snug text-parchment">
-          {name} {SIGNS[c.sign][1]}: {[countText(c), c.unknown && `cards not seen ${c.unknown === 1 ? 'once' : `${c.unknown} times`}`].filter(Boolean).join(', ')}
+          {name} {SIGNS[c.sign][1]}: {[countText(c), c.unknown && `unknown ${times(c.unknown)}`].filter(Boolean).join(', ')}
         </div>
       ))}
       <div className="mt-1 text-[12px] leading-snug text-sage">

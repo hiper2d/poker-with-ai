@@ -119,7 +119,7 @@ export function signCounts(looks: Look[] | undefined, bot: string): SignCount[] 
   return [...counts.values()];
 }
 
-const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+export const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 
 /** "a weak hand twice, a good one once" */
 export const countText = ({ weak, good }: Pick<SignCount, 'weak' | 'good'>): string =>
