@@ -122,9 +122,13 @@ export interface ChatBudget {
   handLimit: number;
   gameUsed: number;
   gameLimit: number;
-  /** Replies still affordable right now — the binding limit of the two, never negative. */
+  /** Replies to the player still affordable right now: the binding limit of the two, never negative. Last words are kept aside. */
   remaining: number;
-  /** True when the per-game cap is spent: no more talk for the rest of the game. */
+  /** Of those, for talk nobody asked for. Grows with the hands, so that a table doesn't talk itself out early. */
+  own: number;
+  /** For a hand that sends somebody home: what was kept aside counts, too. */
+  farewell: number;
+  /** True when the game's talk is spent, except for last words. */
   gameExhausted: boolean;
 }
 
@@ -144,14 +148,29 @@ export function chatBudget(game: Game, messages: GameMessage[]): ChatBudget {
     if (m.handNumber === game.handNumber) handUsed += 1;
   }
 
+  const left = (game: number) => Math.max(0, Math.min(limits.perHand - handUsed, game - gameUsed));
+  const talk = limits.perGame - GAME_CONFIG.chatBudget.lastWords;
+  const byNow = limits.perHand + Math.floor((limits.perGame * limits.ownShare * game.handNumber) / GAME_CONFIG.chatBudget.nightHands);
   return {
     handUsed,
     handLimit: limits.perHand,
     gameUsed,
-    gameLimit: limits.perGame,
-    remaining: Math.max(0, Math.min(limits.perHand - handUsed, limits.perGame - gameUsed)),
-    gameExhausted: gameUsed >= limits.perGame,
+    gameLimit: talk,
+    remaining: left(talk),
+    own: left(Math.min(talk, byNow)),
+    farewell: left(limits.perGame),
+    gameExhausted: gameUsed >= talk,
   };
+}
+
+/** Small things are talked about only while there is plenty, so that the big ones find something left. */
+const PLENTY = 3;
+const BIG_POT_BLINDS = 10;
+
+/** How many may react to a settled hand. */
+export function resultReplies(budget: ChatBudget, hand: { won: number; bigBlind: number; someoneOut: boolean }): number {
+  if (hand.someoneOut) return budget.farewell;
+  return hand.won >= BIG_POT_BLINDS * hand.bigBlind || budget.own >= PLENTY ? budget.own : 0;
 }
 
 /**
@@ -163,5 +182,5 @@ export function chatBudget(game: Game, messages: GameMessage[]): ChatBudget {
  * its own), and the budget must cover the replies.
  */
 export function shouldRouteReaction(game: Game, budget: ChatBudget): boolean {
-  return game.chatQueue.length === 0 && budget.remaining > 0;
+  return game.chatQueue.length === 0 && budget.own >= PLENTY;
 }

@@ -155,7 +155,8 @@ export default function RulesPage() {
             per hand and per game so a chatty table can&rsquo;t burn without limit: {' '}
             {chatBudget.free.perHand}/hand and {chatBudget.free.perGame}/game on Free,{' '}
             {chatBudget.default.perHand}/hand and {chatBudget.default.perGame}/game on Paid. Your
-            own messages always land. The table just goes quiet once the budget is spent.
+            own messages always land. The characters chat less among themselves when it runs low, and a few replies are kept for
+            last words.
           </li>
           <li>
             <span className="text-cream">Chat and cards run on separate lanes.</span> A slow or

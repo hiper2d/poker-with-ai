@@ -41,8 +41,13 @@ export const GAME_CONFIG = {
    * Boss is not consulted either, so the routing call is saved along with the replies.
    */
   chatBudget: {
-    free: { perHand: 6, perGame: 60 },
-    default: { perHand: 12, perGame: 300 },
+    // Talk that nobody asked for (reactions to a result or to each other) has to stay below ownShare of perGame, spread over
+    // nightHands. Answers to the player count towards it, but never wait for it. lastWords of perGame are kept for whoever goes
+    // out and for the winner.
+    free: { perHand: 6, perGame: 60, ownShare: 0.6 },
+    default: { perHand: 12, perGame: 300, ownShare: 0.8 },
+    lastWords: 8,
+    nightHands: 90,
   },
 
   gameTtlDays: 30,

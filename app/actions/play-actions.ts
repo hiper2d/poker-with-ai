@@ -19,7 +19,7 @@ import { isShared } from '@/lib/game/bill';
 import { writeViews } from '@/lib/live/views';
 import { fetchTurns, saveSpoken, updateBot, writeTurn } from '@/lib/game/bot-memory';
 import { WAITING, withLease } from '@/lib/game/lease';
-import { chatBudget, liveBots, resultSpeakers, shouldRouteReaction } from '@/lib/game/chat-router';
+import { chatBudget, liveBots, resultReplies, resultSpeakers, shouldRouteReaction } from '@/lib/game/chat-router';
 import { routeChat } from '@/lib/ai/pit-boss';
 import { isAiCallError, isResponseFormatFailure, type AiCallError } from '@/lib/ai/errors';
 import { actionMessage, boardMessage, dealHand, fromGm, payOut, wentOut } from '@/lib/game/hand-step';
@@ -559,7 +559,7 @@ export const skipToEnd = gameAction(
     }
     await clearLaneError(game, 'game');
     const budget = chatBudget(game, await fetchMessages(game.id));
-    const speakers = resultSpeakers(last.winners, last.stackDeltas, last.out, game.bots.map((b) => b.name)).slice(0, budget.remaining);
+    const speakers = resultSpeakers(last.winners, last.stackDeltas, last.out, game.bots.map((b) => b.name)).slice(0, budget.farewell);
     game.chatQueue = await replaceChat(game.id, speakers.map((actor) => ({ actor, kind: 'CHAT_REPLY', trigger: 'result', cause: { author: 'GM', text: last.text } })));
     return { game: ctx.view(game), messages: await fetchMessages(game.id), progressed: true, chatQueued: game.chatQueue.length, gameError: null };
   },
@@ -858,7 +858,7 @@ async function playBotTurn(game: Game, hand: HandState, bot: Bot, check: () => P
         [...chatVisible(messages), talk],
         apiKeys,
         cause,
-        { min: 0, max: Math.min(GAME_CONFIG.chatRouterMaxReactors, budget.remaining) },
+        { min: 0, max: Math.min(GAME_CONFIG.chatRouterMaxReactors, budget.own) },
         'reaction',
       );
       // Only signal the client when someone actually picked up the thread.
@@ -914,7 +914,9 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
   const messages = await fetchMessages(game.id);
   await recordNights(game, messages);
   const budget = chatBudget(game, messages);
-  const reactors = resultSpeakers(result.winners.map((w) => w.name), result.stackDeltas, wentOut(game), game.bots.map((b) => b.name)).slice(0, budget.remaining);
+  const reactors = resultSpeakers(result.winners.map((w) => w.name), result.stackDeltas, wentOut(game), game.bots.map((b) => b.name)).slice(0, resultReplies(budget, {
+    won: Math.max(0, ...result.winners.map((w) => w.amountWon)), bigBlind: hand.bigBlind, someoneOut: wentOut(game).length > 0,
+  }));
   if (!reactors.length) return undefined;
   const queue = await enqueueChat(
     game.id,

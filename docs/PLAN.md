@@ -114,6 +114,8 @@ What both strangers missed: dares and won nights led nowhere.
 - [x] A friend's page at the end of a night, played by two people: their own place and record, no buttons of the host
 - [x] Found on the way: on a computer screen lower than about 800 pixels the felt lay on the headline, the buttons and your own seat. Now it fits the room
       (`scripts/felt-local.mjs` measures it).
+- [x] Found on the way: both the winner and the loser commented on every hand, so a free table had used its 60 replies after about 30 of 90 hands. After that nobody
+      answered, and nobody had last words. The limit is the same, but now it lasts the night (`lib/game/chat-router.ts`).
 - [ ] Six shown hands at the end on a 650 pixel screen still touch the board and the result.
 - [ ] Nights from before this don't count. Right thresholds for the names? They are at the top of `lib/game/record.ts`.
 
@@ -213,4 +215,5 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 - [ ] Skip to the end after going out: do the last words and the winner's fit a night whose hands they only know from the log?
 - [ ] Dares: can a character be talked into being reckless or scared in a night, or into a close friend, with words a person would really write?
 - [ ] The record: after a finished night the Tables page counts it. Do the characters of the next new table know it, without reciting the numbers?
+- [ ] Talk over a whole free night: does the table stay alive without using up its replies? The pace is in `chatBudget` in `config/game.ts`.
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away

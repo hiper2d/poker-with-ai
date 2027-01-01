@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GAME_CONFIG } from '@/config/game';
+import type { GameMessage } from '@/models/game';
 import { gameWith, msg } from './test-fixtures';
 import {
   chatActivity,
@@ -7,6 +8,7 @@ import {
   clampSpeakers,
   formatActivity,
   liveBots,
+  resultReplies,
   resultSpeakers,
   shouldRouteReaction,
 } from './chat-router';
@@ -155,6 +157,8 @@ describe('shouldRouteReaction', () => {
     gameUsed: 0,
     gameLimit: 9,
     remaining,
+    own: remaining,
+    farewell: remaining,
     gameExhausted: false,
   });
 
@@ -170,6 +174,32 @@ describe('shouldRouteReaction', () => {
 
   it('skips the routing call entirely once the budget is spent', () => {
     expect(shouldRouteReaction(chattyGame(), budget(0))).toBe(false);
+  });
+});
+
+describe('a free night of 90 hands', () => {
+  it('has words left for the player in every hand, and for everybody who goes home', () => {
+    const game = chattyGame();
+    game.createdWithTier = 'free';
+    const messages: GameMessage[] = [];
+    const say = (n: number) => { for (let i = 0; i < n; i++) messages.push(msg(messages.length + 1, 'BOT_ANSWER', 'x', 'Vex', game.handNumber)); };
+    const unasked: number[] = [];
+    for (let hand = 1; hand <= 90; hand++) {
+      game.handNumber = hand;
+      // The player says something every fifth hand, and one of them answers.
+      if (hand % 5 === 0) {
+        expect(chatBudget(game, messages).remaining).toBeGreaterThan(0);
+        say(1);
+      }
+      const out = [40, 60, 75, 90].includes(hand);
+      const replies = Math.min(2, resultReplies(chatBudget(game, messages), { won: hand % 4 ? 300 : 3000, bigBlind: 100, someoneOut: out }));
+      if (out) expect(replies).toBe(2);
+      else if (replies) unasked.push(hand);
+      say(replies);
+    }
+    expect(messages.length).toBeLessThanOrEqual(GAME_CONFIG.chatBudget.free.perGame);
+    // Not all of it at the start.
+    expect(unasked.filter((h) => h > 45).length).toBeGreaterThan(2);
   });
 });
 

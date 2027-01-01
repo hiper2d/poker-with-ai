@@ -97,6 +97,8 @@ Upright phones have a felt of their own (`GameRoom.tsx`).
 - Whoever goes out speaks before the winner (`resultSpeakers` in `lib/game/chat-router.ts`), with a turn of its own (`buildReplyTail`). The talk marks it.
 - Whoever is out can skip to the end (`skipToEnd` in `app/actions/play-actions.ts`, `lib/game/play-out.ts`): code plays the other hands with the same
   engine (`lib/game/hand-step.ts` is shared with the table's own steps), without a model call, and only when no person is left in the game.
+- Replies are limited (`chatBudget` in `config/game.ts`) and have to last a whole night: talk that nobody asked for follows a pace, small pots are commented only
+  while there is plenty, answers to the player come before both, and the last eight are for farewells (`chatBudget`, `resultReplies` in `lib/game/chat-router.ts`).
 - Three dares give a night more goals than winning it (`lib/game/dares.ts`, pure). They are worked out from the table's id, the log and the hand
   records each time and stored nowhere, so the sentences in `lib/game/talk.ts` are what the dares about words look for. A test ties the two together.
 - "Play them again" (`playAgain` in `app/actions/game-actions.ts`, rules in `lib/game/rematch.ts`) opens a new table with the same characters. It
