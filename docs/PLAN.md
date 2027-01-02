@@ -289,7 +289,7 @@ Small things that were there, but that nobody noticed at the moment they could h
 - Nothing limits how many new browser ids one account may make. Each is one small document that expires.
 - Deleted tables don't count towards the tables per day.
 - `lib/screen/` has its own Jev and OpenAI clients. The library has `decide` now.
-- 7 lint errors from before 2026-12-29 (state set in effects in `GameRoom.tsx`, a `require` in `measure-layout.js`).
+- 5 lint errors from before 2026-12-29 (state set in effects in `GameRoom.tsx`, a `require` in `measure-layout.js`).
 - `next dev` doesn't notice every edit in the sandbox: restart it before testing a change.
 
 ## Questions for Alex

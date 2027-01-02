@@ -302,19 +302,10 @@ export default function GameRoom({
   const [talkOpen, setTalkOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [inviting, setInviting] = useState(false);
-  const talkSeenRef = useRef(
-    initialMessages.filter((m) => TALK_TYPES.includes(m.messageType)).length,
-  );
-  const [unread, setUnread] = useState(0);
-  useEffect(() => {
-    const count = messages.filter((m) => TALK_TYPES.includes(m.messageType)).length;
-    if (talkOpen || mode === 'desktop') {
-      talkSeenRef.current = count;
-      setUnread(0);
-    } else {
-      setUnread(Math.max(0, count - talkSeenRef.current));
-    }
-  }, [messages, talkOpen, mode]);
+  const talkCount = messages.filter((m) => TALK_TYPES.includes(m.messageType)).length;
+  const [talkSeen, setTalkSeen] = useState(talkCount);
+  if ((talkOpen || mode === 'desktop') && talkSeen !== talkCount) setTalkSeen(talkCount);
+  const unread = Math.max(0, talkCount - talkSeen);
   const gameRef = useRef(game);
   const inFlightRef = useRef(false);
   const chatInFlightRef = useRef(false);
