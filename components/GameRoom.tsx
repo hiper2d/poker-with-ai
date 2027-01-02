@@ -165,8 +165,9 @@ function useViewMode(): ViewMode {
  */
 const RING: Record<'portrait' | 'landscape', Record<number, [number, number, 'c' | 'l' | 'r'][]>> = {
   portrait: {
-    6: [[50, 104, 'c'], [1, 64, 'l'], [15, -8, 'c'], [50, -16, 'c'], [85, -8, 'c'], [99, 64, 'r']],
-    5: [[50, 104, 'c'], [1, 58, 'l'], [25, -12, 'c'], [75, -12, 'c'], [99, 58, 'r']],
+    // The side seats sit below the board, which five cards make as wide as the felt.
+    6: [[50, 104, 'c'], [1, 83, 'l'], [15, -4, 'c'], [50, -17, 'c'], [85, -4, 'c'], [99, 83, 'r']],
+    5: [[50, 104, 'c'], [1, 83, 'l'], [25, -12, 'c'], [75, -12, 'c'], [99, 83, 'r']],
     // Beside the board there is no room for the cards they show.
     4: [[50, 104, 'c'], [4, 10, 'l'], [50, -16, 'c'], [96, 10, 'r']],
     3: [[50, 104, 'c'], [15, -10, 'l'], [85, -10, 'r']],
@@ -1935,17 +1936,21 @@ function MobileTable({
   paused: boolean;
 }) {
   const areaRef = useRef<HTMLDivElement>(null);
+  const nightOver = game.status === 'GAME_OVER';
   const [box, setBox] = useState({ tw: 320, th: 198, mt: 10, below: 0, beside: 0 });
   useEffect(() => {
     const el = areaRef.current;
     if (!el) return;
-    // FELT_R=1.62, OVER_TOP=.20, OVER_BOT=.08, PILL_PAD=30 (see the handoff README)
+    // OVER_TOP=.20, OVER_BOT=.08, PILL_PAD=30 (see the handoff README). The felt takes the shape of the room: rounder on
+    // a tall phone, flatter on a low one, so that the seats have space for letters one can read.
     const measure = () => {
       const w = el.clientWidth - 16;
       const h = el.clientHeight;
       const hFit = Math.max(110, (h - 60) / 1.28);
-      const tw = Math.round(Math.max(200, Math.min(w, hFit * 1.62)));
-      const th = Math.round(tw / 1.62);
+      const tw = Math.round(Math.max(200, Math.min(w, hFit * 2.1)));
+      // At the end of the night the last cards lie under the player's seat and need 90 pixels there.
+      const tallest = nightOver ? Math.max(tw / 1.62, h * 0.94 - 180) : tw / 1.2;
+      const th = Math.round(Math.min(hFit, tallest));
       const mt = Math.round(th * 0.06);
       setBox({ tw, th, mt, below: (h - th - mt) / 2, beside: Math.min(56, (w - tw) / 2) });
     };
@@ -1953,19 +1958,25 @@ function MobileTable({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [nightOver]);
 
   const seats = [...game.seats].sort((a, b) => a.seatIndex - b.seatIndex);
   const n = seats.length;
   const humanIdx = Math.max(0, seats.findIndex((s) => s.isHuman));
   const ring = RING[orientation][Math.min(6, Math.max(2, n))] ?? RING[orientation][6];
   const slotFor = (i: number) => ring[(i - humanIdx + n) % n] ?? ring[0];
-  const k = Math.min(0.92, Math.max(orientation === 'portrait' ? 0.72 : 0.52, box.tw / 620));
+  /** A small phone, or the panel at the end of a night: no room for more than small seats. */
+  const low = orientation === 'portrait' && box.th < 200;
+  // Six seats have three in the top row, which share the width of the felt.
+  const k = low ? 0.74 : Math.min(0.95, Math.max(0.72, box.tw / (orientation === 'landscape' ? 560 : n > 5 ? 420 : 380)));
+  const cardK = Math.min(0.92, Math.max(orientation === 'portrait' ? 0.72 : 0.52, box.tw / 620));
+  /** Pixels as a share of the felt's height. */
+  const px = (v: number) => (v / box.th) * 100;
   const pot = potOf(game);
   const result = resultView(game);
   // A long number stays clear of the bets that the side seats put beside it.
   const potPx = Math.round(Math.min(44, Math.max(26, box.tw / 8), (box.tw * 0.56) / pot.toLocaleString().length));
-  const boardScale = Math.min(orientation === 'portrait' ? 0.84 : 0.8, Math.max(0.6, (box.tw - 40) / 320));
+  const boardScale = Math.min(low && n > 4 ? 0.64 : orientation === 'portrait' ? 0.84 : 0.8, Math.max(0.6, (box.tw - 40) / 320));
 
   const handPlayers = game.hand && !game.hand.complete ? game.hand.players : null;
   const { small: sbName, big: bbName } = (handPlayers && game.hand?.posted) || {};
@@ -1991,26 +2002,26 @@ function MobileTable({
   // Shown hands hang under their seat: the middle of a phone's felt is full. The player's own cards are
   // at the bottom of the screen already, so only their worth is said. When the night is over the panel
   // there has no cards any more: then they lie under the seat, too, if the felt leaves the room.
-  const ownCards = game.status === 'GAME_OVER' && box.below >= 90;
+  const ownCards = nightOver && box.below >= 90;
   const shownPos = (i: number) => {
     const [x, y, a] = slotFor(i);
-    if (seats[i].isHuman) return { left: x, top: ownCards ? y + 5200 / box.th : y - 17 };
-    return { left: a === 'l' ? Math.max(x, 12) : a === 'r' ? Math.min(x, 88) : x, top: y + 27 };
+    if (seats[i].isHuman) return { left: x, top: ownCards ? y + px(54) : y - px(40) };
+    return { left: a === 'l' ? Math.max(x, 12) : a === 'r' ? Math.min(x, 88) : x, top: y + px(Math.min(64, Math.max(47, box.th * 0.27))) };
   };
   // bet chips sit between seat and pot, closer to the seat than on desktop
   const stackPos = (i: number) => {
     const [x, y] = slotFor(i);
-    // The board is right above the player's own seat: their chips lie beside the seat's corner, below the cards.
-    if (seats[i].isHuman && orientation === 'portrait') return { left: 34, top: 88 };
-    // Beside the pot, whose number needs the room: above the seat and close to the edge.
-    if (orientation === 'portrait' && Math.abs(y - 50) < 15) return { left: x + (50 - x) * 0.3, top: y + (50 - y) * 0.95 };
+    // The player's own chips: between the board and the seat where there is room, otherwise beside the seat's corner, below the cards.
+    if (seats[i].isHuman) return orientation === 'portrait' && !low ? { left: 50, top: y - px(50) } : { left: 33, top: 88 };
+    // The side seats below the board: above the seat and close to the edge, beside the last card.
+    if (orientation === 'portrait' && y > 50) return { left: x < 50 ? 11 : 87, top: y - px(low ? 30 : 38) };
     return { left: x + (50 - x) * 0.45, top: y + (50 - y) * 0.5 };
   };
 
   return (
     <div ref={areaRef} className="relative min-h-0 min-w-0 flex-1">
       <div className="flex h-full w-full items-center justify-center">
-        <div className="relative" style={{ width: box.tw, height: box.th, marginTop: box.mt }}>
+        <div className="phone-felt relative" style={{ width: box.tw, height: box.th, marginTop: box.mt }}>
           <TableFelt
             seats={
               <>
@@ -2052,7 +2063,7 @@ function MobileTable({
                       <div
                         key={`show-${seat.name}`}
                         className="absolute z-[21]"
-                        style={{ left: `calc(${pos.left}% + ${outward(i)}px)`, top: `${pos.top}%`, transform: `translate(-50%,-50%) scale(${k})` }}
+                        style={{ left: `calc(${pos.left}% + ${outward(i)}px)`, top: `${pos.top}%`, transform: `translate(-50%,-50%) scale(${cardK})` }}
                       >
                         {seat.isHuman && willing ? (
                           <div className="origin-center scale-[0.62]"><ShownHand {...shown} beside /></div>
@@ -2071,6 +2082,7 @@ function MobileTable({
                   const origin = a === 'c' ? 'center' : a === 'l' ? 'left center' : 'right center';
                   const pill = (
                     <SeatPill
+                      compact
                       name={seat.name}
                       stack={behind}
                       avatarColor={avatarColor(game, seat.name)}
@@ -2127,7 +2139,7 @@ function MobileTable({
               </>
             }
           >
-            {result ? (
+            {result && nightOver && low && showdownCards?.size ? null : result ? ( // the panel says who won, and the cards need the room
               <HandOutcome result={result} size={showdownCards?.size ? 20 : 26} compact={!!showdownCards?.size && !ownShown} crowded={(showdownCards?.size ?? 0) > 4} />
             ) : (
               <div className="text-center">

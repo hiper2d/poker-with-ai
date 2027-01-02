@@ -372,6 +372,12 @@ html {
   border: var(--t-bw) solid var(--t-felt-edge);
 }
 
+/* On a phone MobileTable measures the room and says how big the felt is. */
+.phone-felt .table-felt {
+  height: 100%;
+  aspect-ratio: auto;
+}
+
 /* On a computer the felt fills the room between the headline and the buttons. On a low screen it gets
    flatter, and below that everything on it smaller, so that it never lies on something else. */
 .felt-room {
@@ -497,6 +503,18 @@ html {
 }
 [data-theme='bauhaus'] .seat-pill-dim .seat-line {
   display: none;
+}
+/* On a phone the two cells lie on top of each other: side by side, three seats are wider than the screen. */
+[data-theme='bauhaus'] .phone-felt .seat-meta {
+  flex-direction: column;
+  padding-right: 0;
+}
+[data-theme='bauhaus'] .phone-felt .seat-title,
+[data-theme='bauhaus'] .phone-felt .seat-line {
+  padding: 3px 9px;
+}
+[data-theme='bauhaus'] .phone-felt .seat-title {
+  letter-spacing: 0.03em;
 }
 
 /* pot: black label cell + yellow amount cell in one bordered bar */
