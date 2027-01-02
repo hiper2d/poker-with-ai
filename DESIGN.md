@@ -91,7 +91,7 @@ Everything is ordered by how often it changes, because providers cache an exact 
 
 `.felt-room` (`app/globals.css`) is a size container: the felt takes the height that is left, gets flatter on a low screen, and below 420 pixels everything on it
 gets smaller. Under 800 pixels of window height the header, the headline and the end panel are slimmer. `node scripts/felt-local.mjs` measures it on three screens.
-Upright phones have a felt of their own (`GameRoom.tsx`).
+Phones have a felt of their own (`MobileTable` in `GameRoom.tsx`): it is measured, and it gets rounder or flatter with the room, between 1.2 and 2.1 times as wide as high.
 
 ## The end of a night, and the next one
 

@@ -136,7 +136,7 @@ Marlow's own idea: talking somebody into being reckless is the heart of the game
       called"; bets beside a level seat or the pot are not covered; "Mara is thinking" stands once on the screen.
 - [x] The card player saw all faces steady for 18 hands. A result moves a mood from a tenth of the stack now (before: a fifth), and mild moods last 8 hands instead of 6. In a
       simulation with five seats everybody was steady in 48 percent of the hands before and in 32 now. The numbers are `RULES` in `lib/game/play-style.ts`.
-- [ ] From the same two, still open: many hands are checked down to the end (stand-ins, look again with real models); the faces on a phone are tiny; the headline never tells of a
+- [ ] From the same two, still open: many hands are checked down to the end (stand-ins, look again with real models); the headline never tells of a
       mood that changed; "Make somebody reckless" took one insult when a win had made them bold before; words to somebody who is out can hit another (the stand-in judge).
 - [x] The other side: a character you frightened who folds to your bet "was scared and left 600 behind. Your doing." It never says what the cards were.
 - `node scripts/tell-local.mjs http://localhost:3214 1280 800 60` insults Mara in every hand and calls until the line comes. With `crush` at the end it frightens Mara and bets. `/dev/table?show=tell` and `four` are the layouts.
@@ -154,11 +154,22 @@ Marlow's own idea: a call was a guess. Now a player can learn to read each chara
       the screen after going out didn't say what the last sign meant; "weak" now says where the line is.
 - [x] From a stranger on a computer (2027-01-01, four seats; called a raise with 9's only to learn a sign, and won 1,500): four looks in 26 hands were too few to use what was learned, so one look
       a street instead of a hand, and a new table starts with a tip about one sign of one character; odds in numbers instead of "hard to read"; an old sign is told in the past tense.
-- [ ] From the same one, still open: "Too small a pot to upset anybody" beside "Show your cards" makes one ask why to show.
-- [ ] From the phone, still open: the last move of a street stays as the headline on the new board when you act first; "Your words that landed" names one message only; names and
-      faces on a phone are tiny with room to spare. The dares about moods say how far it is now: "Mara is cautious now. One more step."
+- [x] From the same one: a pot too small to change anybody says that showing is just for fun (2027-01-01)
+- [x] From the phone: new cards are the headline when you act first on them, with the move that brought them: "Mara called. Turn: A♣" (2027-01-01)
+- [x] From the phone: names, chips and faces can be read now, see "Built: seats one can read on a phone"
+- [ ] From the phone, still open: "Your words that landed" names one message only. The dares about moods say how far it is now: "Mara is cautious now. One more step."
 - [ ] Are the signs right too often or too seldom? The numbers are `TRUE_SIGN` at the top of the file.
 - `node scripts/watch-local.mjs http://localhost:3214 1280 720 40` watches and calls. `/dev/table?show=watch`, `sign` and `meant` are the layouts.
+
+## Built: seats one can read on a phone (2027-01-01)
+
+Three strangers said that names and faces were tiny while half of the screen was empty.
+
+- [x] The felt takes the shape of the room: rounder on a tall phone, flatter on a low one. On a 390 pixel phone with six seats the names grew from 9.5 to 13 pixels and the faces from 15 to 25 (`MobileTable`, `compact` in `SeatPill`).
+- [x] The face sits on the upper corner of the seat and no longer on the number of chips. A seat says "raise" without the amount, which lies on the felt anyway.
+- [x] With five and six seats the side seats are below the board: five cards used to lie under them
+- [x] Bauhaus stacks name and chips, or three seats would be wider than the screen
+- [ ] Still crowded: six people who all show on a phone as low as 640 pixels. In Pixel the longest seat touches its neighbours.
 
 ## Built: a record across nights (2026-12-31)
 
