@@ -15,7 +15,7 @@ import { isLocalPlay } from '@/lib/local/mode';
 import { logger } from '@/lib/logging/logger';
 import { getJevApiKey, JEV_API_KEY_NAME } from '@/lib/screen/jev-client';
 import { assertTableCanPay } from '@/lib/spend-guard';
-import type { Game, GameMessage } from '@/models/game';
+import type { Claim, Game, GameMessage } from '@/models/game';
 
 /** The second one is asked when the first has no key or fails. */
 const JUDGES: DecisionModelId[] = ['jev', 'openai-decisions'];
@@ -58,7 +58,7 @@ export interface Heard {
   /** Bots who can't get any further in that direction. */
   full: string[];
   /** What the speaker was heard to claim about their own cards. */
-  claim?: 'strong' | 'weak';
+  claim?: Claim;
 }
 
 /** Judge `said` and move the bots. Null when nothing was judged. */
@@ -80,7 +80,7 @@ export async function hearWords(game: Game, said: GameMessage[], earlier: GameMe
       const proof = fresh.status === 'BETTING' ? null : proofOf(fresh, claims);
       return { ...talkChanges(fresh, nudges), claims, ...(proof ? { proof } : {}) };
     });
-    return { feelings, enough, full, ...(claims[0] ? { claim: claims[0].says } : {}) };
+    return { feelings, enough, full, ...(claims[0] ? { claim: claims[0] } : {}) };
   } catch (error) {
     logger.warn('table talk not judged', { gameId: game.id, error: String(error) });
     return null;

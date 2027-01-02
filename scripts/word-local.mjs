@@ -59,6 +59,7 @@ for (const end = Date.now() + Number(seconds) * 1000; Date.now() < end && seen.l
     const ok = await until(`/heard you claim a strong hand/.test(document.body.innerText)`, 4000);
     if (ok && !heard) { heard = true; await p.shot(`shots/word-${width}-heard.png`); }
     if (phone) { await press('^(talk|close|hide)'); await p.wait(250); }
+    if (hand === 1) await p.shot(`shots/word-${width}-claimed.png`);
   }
   await press('^(check|call)');
 }

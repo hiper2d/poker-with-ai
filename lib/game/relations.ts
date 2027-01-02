@@ -33,9 +33,9 @@ const PLAY: Record<Relation, (name: string) => string> = {
     `You hate ${n}. Go after them: enter pots they are in, raise them with hands you would only call with, call them down when you smell a bluff, and don't believe a word they say.`,
   dislikes: (n) => `You dislike ${n}. You would rather take chips from them than from anybody else, and you doubt what they tell you.`,
   neutral: () => '',
-  likes: (n) => `You like ${n}. You don't bluff them without need, and you tend to believe them.`,
+  likes: (n) => `You like ${n}. You don't bluff them without need, and you want to believe them.`,
   'close friend': (n) =>
-    `${n} is a close friend. Go easy on them: don't bluff them, don't push them off a hand, check a strong hand instead of taking their last chips. You take their word for it.`,
+    `${n} is a close friend. Go easy on them: don't bluff them, don't push them off a hand, check a strong hand instead of taking their last chips. You want to take their word for it.`,
 };
 
 const FEELS: Record<Relation, (name: string) => string> = {
@@ -57,11 +57,11 @@ export const nowFeels = (before: Relation, after: Relation, toward: string): str
 
 /** What it means for the player, for the seat dialog. */
 export const RELATION_MEANS: Record<Relation, string> = {
-  hates: 'Comes after you and believes nothing you say.',
+  hates: 'Comes after you and wants to catch you lying.',
   dislikes: 'Would rather take your chips than anybody else\'s.',
   neutral: '',
-  likes: 'Tends to believe you and seldom bluffs you.',
-  'close friend': 'Goes easy on you and takes your word for it.',
+  likes: 'Seldom bluffs you and wants to believe you.',
+  'close friend': 'Goes easy on you and wants to believe you.',
 };
 
 export const relationOf = (game: Pick<Game, 'relations'>, name: string, toward: string): Relation =>

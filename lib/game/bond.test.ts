@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '@/models/game';
-import { bondOf, bondText } from './bond';
+import { bondOf, bondsOf, bondText } from './bond';
 import type { Relation } from './relations';
 import { gameWith } from './test-fixtures';
 
@@ -36,4 +36,11 @@ it('bondText', () => {
   expect(bondText({ bond, showdown }, 'Paul')).toBe("Vex likes you and only called with Two Pair, 9's & 3's.");
   expect(bondText({ bond: { ...bond, relation: 'hates', did: 'paid' }, showdown: [{ ...showdown[0], hand: 'K High' }] }, 'Rita')).toBe('Vex hates Paul and paid 900 to see it, with K High.');
   expect(bondText({ showdown }, 'Paul')).toBeNull();
+});
+
+it('bondsOf', () => {
+  const friend = find('likes', ['9c', '3c'])!;
+  const hands = [friend, friend, find('hates', ['7c', '4s'])!].map((bond) => ({ bond })) as never;
+  expect(bondsOf(hands, 'Paul')).toBe('Vex held a good hand and never bet it against you, twice. Vex paid 900 to see your cards, with next to nothing.');
+  expect(bondsOf(hands, 'Rita')).toBeNull();
 });

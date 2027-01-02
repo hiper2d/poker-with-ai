@@ -1,6 +1,7 @@
 /** The story of a night, for the moment a player has won or gone out. Pure, from what the table keeps anyway. */
 import { feels, RELATIONS, relationOf, type Relation } from '@/lib/game/relations';
 import { nameList, sentHomeBy } from '@/lib/game/result-view';
+import { bondsOf } from '@/lib/game/bond';
 import { bestRead, lookLine, SIGNS } from '@/lib/game/signs';
 import { tellsThatPaid } from '@/lib/game/tell';
 import { isWordsShowing } from '@/lib/game/play-style';
@@ -109,6 +110,8 @@ export function nightOf(game: Played, messages: GameMessage[] = []): NightLine[]
 
   const paid = tellsThatPaid(game.handHistory, you);
   if (paid) lines.push({ label: 'What moods were worth', text: `${nameList(paid.names)} lost ${chips(paid.chips)} to you in a mood that was your doing.` });
+  const bonds = bondsOf(game.handHistory, you);
+  if (bonds) lines.push({ label: 'What feelings did', text: bonds });
   const lie = bestLie(game.handHistory, you);
   if (lie) lines.push({ label: 'Your best lie', text: `${lie.said}. It won you ${chips(lie.won)}.` });
   const read = bestRead(game.looks, game.bots.map((b) => b.name));

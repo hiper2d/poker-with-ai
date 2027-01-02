@@ -182,6 +182,11 @@ From a stranger (2027-01-01): said "Aces", showed sixes, and nobody cared. What 
 - [x] The button that shows your cards says when it would prove you a liar. The end of a night has "Your best lie".
 - [x] How the judge understood a claim reaches only the page of the one who said it (`ownClaims`)
 - [x] The stand-ins believe or don't (`belief` in `lib/local/fake-agent.ts`)
+- [x] From two strangers (2027-01-02, one who talks, three seats on a computer; one who plays cards, four on a phone): a lie could be wiped out by "only kidding" after it had worked, now words can be taken back
+      only until somebody has moved; "I don't have a strong hand" was heard as a strong one (stand-in judge only, the real one is told about denials now); "You claim a strong hand" stands beside the cards on a
+      phone and survives a reload; a claim that won unseen says who folded; a friend "wants to believe you" instead of contradicting what your word is worth; Escape closes the seat dialogs.
+- [ ] From the same two, still open: they couldn't tell whether a rival folded to the words or to the bet (stand-ins, look again with real models); showing small honest hands repairs a bad word cheaply; seven of
+      twelve hands ended before the flop when one raises (stand-ins); two players left over is the dullest part of a night.
 - `node scripts/word-local.mjs http://localhost:3214 1280 800 30` claims aces in every hand until the table says something about it. `/dev/table?show=lie` is the crowded layout.
 
 ## Built: seats one can read on a phone (2027-01-01)
@@ -230,15 +235,16 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
       browsers on one computer look different). A new free table needs a check from the last two days (`assertDeviceSeen`).
 - A wrong link is undone by hand on `poker_users/{email}` with one field: `sharesWithNobody: true`.
 
-## Next: a friendship one can see
+## Being built: a friendship one can see (2027-01-02)
 
-From a stranger (2027-01-01): "I can't tell whether a friendship changes how somebody plays." The bots are told to go easy on friends and after enemies, but nobody sees it happen.
+From a stranger (2027-01-01): "I can't tell whether a friendship changes how somebody plays." The bots are told to go easy on friends and after enemies, but nobody saw it happen.
 
-- [ ] Code finds it in cards that everybody has seen, as `lib/game/tell.ts` does for moods: a friend who only checked or called with two pair or better against you, an enemy who called you down with next to nothing.
-- [ ] The table says it in one line: "Mara likes you and only checked two pair." Only for a feeling toward a person, and only one line per hand: a lie first, then a mood, then this.
-- [ ] The end of a night adds up what friends and enemies were worth, beside "On your side" and "Won't forget you"
-- [ ] The stand-ins act on the relation in their turn (they ignore it now), or nobody can see it in local play
-- [ ] Measure first how often it would come: in 200 simulated nights, not less than twice a night and not in every fifth hand
+- [x] Code finds it in cards that everybody has seen (`lib/game/bond.ts`): a friend with top pair or better who never bet it against a person, an enemy who paid to see them with next to nothing
+- [x] The table says it: "Mara likes you and only checked with a pair of K's." A lie or a mood in the same hand comes first. It names both facts and no cause.
+- [x] The stand-ins act on friends and enemies
+- [x] Measured with stand-ins, 4,000 hands each: one friend gives a case in 26 to 46 hands, one enemy in 69 to 93. Real models will differ.
+- [ ] No stranger has played it yet, and it was seen only on `/dev/table?show=friend`, not in a real hand
+- [x] The end of a night says "What feelings did", and /rules explains it
 
 ## Tech debt
 

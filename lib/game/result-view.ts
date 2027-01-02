@@ -5,13 +5,13 @@ import type { HandState } from '@/lib/engine/types';
 import { blindLevelForHand } from '@/lib/game/flow';
 import { bondText } from '@/lib/game/bond';
 import { tellText } from '@/lib/game/tell';
-import { wordText } from '@/lib/game/word';
+import { unseenText, wordText } from '@/lib/game/word';
+import { nameList } from '@/lib/game/name-list';
 import type { Game, HandRecord } from '@/models/game';
 
 const chips = (n: number) => n.toLocaleString('en-US');
 
-/** "Vex, Mara and Zed" */
-export const nameList = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? ''));
+export { nameList };
 
 export interface ResultView {
   /** "Vex wins 3,400" */
@@ -51,10 +51,12 @@ export function chipsOf(game: Game, name: string): number {
 }
 
 /** The hand that was just settled, or null while one is being played. */
-export function resultView(game: Pick<Game, 'handHistory' | 'handNumber' | 'status' | 'humanPlayerName'>): ResultView | null {
+export function resultView(game: Pick<Game, 'handHistory' | 'handNumber' | 'status' | 'humanPlayerName' | 'claims'> & { hand?: Game['hand'] }): ResultView | null {
   const record = game.handHistory[game.handHistory.length - 1];
   if (!isSettled(game) || !record || record.handNumber !== game.handNumber) return null;
-  return recordView(record, game.humanPlayerName, game.status === 'HAND_RESULTS');
+  const view = recordView(record, game.humanPlayerName, game.status === 'HAND_RESULTS');
+  const unseen = unseenText(game, record, game.humanPlayerName);
+  return view && unseen ? { ...view, word: unseen } : view;
 }
 
 /** Any settled hand. `more` when another hand follows, which may have higher blinds. */

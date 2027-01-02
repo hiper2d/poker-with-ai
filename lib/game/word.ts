@@ -6,6 +6,7 @@
  */
 import type { Card, HandState } from '@/lib/engine/types';
 import { isGood } from '@/lib/game/signs';
+import { nameList } from '@/lib/game/name-list';
 import type { Claim, Game, HandRecord } from '@/models/game';
 
 export type Kept = NonNullable<HandRecord['words']>[number];
@@ -32,9 +33,16 @@ export const holdsCards = (game: Pick<Game, 'status' | 'hand' | 'seats'>, name: 
   game.status === 'BETTING' && !!game.hand && !game.hand.complete && !!game.seats.find((s) => s.name === name && s.isHuman) &&
   !!game.hand.players.find((p) => p.name === name && !p.folded);
 
-/** The claims after one more. The last word in a hand counts, and the ones from earlier hands are settled or never will be. */
+/**
+ * The claims after one more. Words can be taken back until somebody has made a move on them: after that a lie stays a lie, also
+ * when the truth follows. The ones from earlier hands are settled or never will be.
+ */
 export const withClaim = (game: Pick<Game, 'claims'>, claim: Claim): Claim[] =>
-  [...(game.claims ?? []).filter((c) => c.hand === claim.hand && c.by !== claim.by), claim];
+  [...(game.claims ?? []).filter((c) => c.hand === claim.hand && (c.by !== claim.by || c.moves < claim.moves)), claim];
+
+/** What this person claims in this hand: their last word. */
+export const claimOf = (game: Pick<Game, 'claims' | 'handNumber'>, name: string): Claim | undefined =>
+  game.claims?.findLast((c) => c.by === name && c.hand === game.handNumber);
 
 /**
  * True or a lie? Cards change their worth with the board, so it has to be wrong both when it was said and at the end: nobody
@@ -50,9 +58,11 @@ export function isTrue(claim: Claim, cards: string[], board: string[]): boolean 
 /** The record with what the seen cards say about the claims of its hand. The same record when they say nothing. */
 export function proven(record: HandRecord, claims: Claim[] | undefined, board: Card[] | string[]): HandRecord {
   const seen = [...(record.showdown ?? []), ...(record.shown ? [record.shown] : [])];
-  const words = (claims ?? []).flatMap((claim): Kept[] => {
-    const cards = claim.hand === record.handNumber ? seen.find((s) => s.name === claim.by)?.cards : undefined;
-    return cards ? [{ name: claim.by, says: claim.says, words: claim.words, kept: isTrue(claim, cards, board) }] : [];
+  const words = seen.flatMap(({ name, cards }): Kept[] => {
+    const said = (claims ?? []).filter((c) => c.hand === record.handNumber && c.by === name);
+    // One verdict a hand: the first lie, or the last true word.
+    const claim = said.find((c) => !isTrue(c, cards, board)) ?? said.at(-1);
+    return claim ? [{ name, says: claim.says, words: claim.words, kept: isTrue(claim, cards, board) }] : [];
   });
   return words.length ? { ...record, words } : record;
 }
@@ -88,6 +98,16 @@ export function wordText(record: HandRecord, you: string): string | null {
     : `${who} ${quoted(word)} and had ${held(record, word.name)}. A lie, and they all saw it.`;
 }
 
+/** A claim that won without being seen stays the speaker's secret. Said on their own page only, where their claims are. */
+export const unseenText = (game: Pick<Game, 'claims' | 'handNumber'> & { hand?: Game['hand'] }, record: HandRecord, you: string): string | null => {
+  const { hand } = game;
+  const claim = claimOf(game, you);
+  if (!claim || record.showdown || record.shown || record.winners[0]?.name !== you) return null;
+  const folded = hand?.actionLog.slice(claim.moves).filter((a) => a.type === 'fold' && a.player !== you).map((a) => a.player) ?? [];
+  // Who folded, and nothing about why: the bet may have done it.
+  return `You claimed a ${claim.says} hand${folded.length ? `, and ${nameList(folded)} folded. Nobody knows` : '. Nobody knows'} whether it was true.`;
+};
+
 export interface Worth { kept: number; lied: number }
 
 /** How often this person's word was seen to be true, and how often not. */
@@ -108,9 +128,9 @@ const tally = ({ kept, lied }: Worth) => [kept && `true ${count(kept)}`, lied &&
 /** For the player's own dialog. */
 export const TRUST_MEANS: Record<Trust, string> = {
   unknown: 'Nobody knows yet whether you tell the truth about your cards. When you say something about them and they are seen, everybody will.',
-  good: 'They tend to believe what you say about your cards. One lie would work well now, and cost you this.',
+  good: 'Most of them believe what you say about your cards. One lie would work well now, and cost you this.',
   mixed: 'They listen, and wonder. A few more true words, and they will believe you.',
-  bad: 'They don\'t believe what you say about your cards. So the truth may pass for a lie.',
+  bad: 'Hardly anybody believes what you say about your cards. So the truth may pass for a lie.',
 };
 export const worthText = (worth: Worth): string => (trustOf(worth) === 'unknown' ? 'not tested yet' : tally(worth));
 
@@ -128,7 +148,7 @@ export function wordInstructions(game: Pick<Game, 'handHistory' | 'wordBefore' |
     .flatMap(({ name }) => {
       const worth = wordOf(game, name);
       const live = !game.hand?.complete && !!game.hand?.players.some((p) => p.name === name && !p.folded);
-      const claim = live ? game.claims?.find((c) => c.by === name && c.hand === game.handNumber) : undefined;
+      const claim = live ? claimOf(game, name) : undefined;
       if (!claim && trustOf(worth) === 'unknown') return [];
       const so = trustOf(worth) === 'unknown' ? '' : ` What they said about their cards was ${tally(worth)}.`;
       return [`- ${name}:${claim ? ` claims a ${claim.says} hand now.` : ''}${so} ${ADVICE[trustOf(worth)]}`];
@@ -151,6 +171,5 @@ export function bestLie(hands: HandRecord[], you: string): { said: string; won: 
 
 /** Would turning these cards over prove this player a liar? For the button that shows them. */
 export const wouldExpose = (game: Pick<Game, 'claims' | 'handNumber'>, hand: Pick<HandState, 'board'>, name: string, cards: string[]): boolean => {
-  const claim = game.claims?.find((c) => c.by === name && c.hand === game.handNumber);
-  return !!claim && !isTrue(claim, cards, hand.board);
+  return !!game.claims?.some((c) => c.by === name && c.hand === game.handNumber && !isTrue(c, cards, hand.board));
 };

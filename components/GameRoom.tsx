@@ -28,7 +28,7 @@ import { Avatar, Button, CapsLabel, ChatBubble, Pill, PlayingCard, SeatPill, Tab
 import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
 import InviteDialog from '@/components/InviteDialog';
 import { showOffer } from '@/lib/game/show';
-import { trustOf, TRUST_MEANS, wordOf, worthText } from '@/lib/game/word';
+import { claimOf, trustOf, TRUST_MEANS, wordOf, worthText } from '@/lib/game/word';
 import { bothAlike, GOOD_MEANS, canWatch, countText, EASE, lookLine, pastLooks, signCounts, SIGNS, times } from '@/lib/game/signs';
 import { canPlayOut } from '@/lib/game/play-out';
 import { watchTable } from '@/lib/watch-table';
@@ -200,6 +200,10 @@ function isWatching(game: Game): boolean {
   return !game.hand?.complete && (game.hand?.players.find((p) => p.name === game.humanPlayerName)?.folded ?? true);
 }
 
+/** What the player claims about their cards in this hand, as the table took it. */
+const claimInPlay = (game: Game) =>
+  game.status === 'BETTING' && !isWatching(game) ? claimOf(game, game.humanPlayerName)?.says : undefined;
+
 /** May this page deal and let the bots play? */
 const runsTable = (game: Game): boolean => !!game.createdBy || !!game.drives;
 
@@ -274,10 +278,9 @@ export default function GameRoom({
   // Bots whom the last message would have moved if words hadn't already in this hand.
   const [heardEnough, setHeardEnough] = useState<string[]>([]);
   // And those who can't get any angrier, friendlier or more afraid.
-  /** What the table took the last words for, when they were about the player's own cards. */
-  const [heardClaim, setHeardClaim] = useState<{ says: 'strong' | 'weak'; hand: number } | null>(null);
   const [heardFull, setHeardFull] = useState<string[]>([]);
-  const claimNow = game.status === 'BETTING' && heardClaim?.hand === game.handNumber ? heardClaim.says : undefined;
+  // What the table took the player's words about their own cards for. From the game, so a reload keeps it.
+  const claimNow = claimInPlay(game);
   const [bubbles, setBubbles] = useState<Record<string, string>>({});
   // Who is queued to speak, in order — [0] is talking now. Mirrors the server's chatQueue.
   const [chatQueue, setChatQueue] = useState<string[]>(initialGame.chatQueue.map((e) => e.actor));
@@ -449,10 +452,9 @@ export default function GameRoom({
       setChatQueue(res.queue);
       setMessages((prev) => laterLog(prev, res.messages));
       setChatError(res.chatError);
-      if (res.heard) setGame((g) => ({ ...g, ...res.heard!.feelings }));
+      if (res.heard) setGame((g) => ({ ...g, ...res.heard!.feelings, ...(res.heard!.claim ? { claims: [res.heard!.claim] } : {}) }));
       setHeardEnough(res.heard?.enough ?? []);
       setHeardFull(res.heard?.full ?? []);
-      setHeardClaim(res.heard?.claim ? { says: res.heard.claim, hand: echo.handNumber } : null);
       setChatTick((t) => t + 1);
     } catch (e) {
       setMessages((prev) => prev.filter((m) => m.id !== echo.id));
@@ -1333,6 +1335,7 @@ function RelationRow({ game, from, toward }: { game: Game; from: string; toward:
 /** A person's seat, your own or another's: what the characters think of them. */
 function PersonDialog({ game, name, onClose }: { game: Game; name: string; onClose: () => void }) {
   const own = name === game.humanPlayerName;
+  useEscape(onClose);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-5 backdrop-blur-md" onClick={onClose}>
       <div className="max-h-full w-full max-w-lg overflow-y-auto r-md border border-line bg-panel p-5 shadow-theme" onClick={(e) => e.stopPropagation()}>
@@ -1388,6 +1391,7 @@ function BotModelDialog({
   onChanged: (game: Game) => void;
 }) {
   const bot = game.bots.find((b) => b.name === botName);
+  useEscape(onClose);
   if (!bot) return null;
   const model = findModelConfig(bot.aiType);
 
@@ -1784,12 +1788,17 @@ function DareList({ dares }: { dares: Dare[] }) {
   );
 }
 
-function DareDialog({ dares, onClose }: { dares: Dare[]; onClose: () => void }) {
+/** Escape closes a dialog. */
+function useEscape(onClose: () => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+}
+
+function DareDialog({ dares, onClose }: { dares: Dare[]; onClose: () => void }) {
+  useEscape(onClose);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-5 backdrop-blur-md" onClick={onClose}>
       <div role="dialog" aria-label="Dares for tonight" className="r-md max-h-full w-full max-w-sm overflow-y-auto border border-line bg-panel p-5 shadow-theme" onClick={(e) => e.stopPropagation()}>
@@ -2458,6 +2467,8 @@ function ActionPanel({
           : (
             <div className={rail ? '' : 'min-w-0 flex-1 pt-3'}>
               <HandName hand={hand} cards={me.holeCards} folded={me.folded} />
+              {/* The talk, which says it on a computer, is closed here most of the time. */}
+              {claimInPlay(game) && <div className="text-[12px] leading-tight text-sage">You claim a {claimInPlay(game)} hand</div>}
               <Watching game={game} acting={acting} onLook={onLook} />
             </div>
           )}

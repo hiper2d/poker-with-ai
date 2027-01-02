@@ -5,12 +5,12 @@ import type { Claim, Game, HandRecord } from '@/models/game';
 import { nightOf } from './night';
 import { rematchOf } from './rematch';
 import { viewGame } from './players';
-import { recordView } from './result-view';
+import { recordView, resultView } from './result-view';
 import { readClaims, talkCase } from './talk';
 import { gameWith, msg } from './test-fixtures';
 import { bestLie, holdsCards, isTrue, namedRank, proofOf, proven, trustOf, withClaim, wordInstructions, wordOf, wordText } from './word';
 
-const claim = (over: Partial<Claim> = {}): Claim => ({ hand: 4, by: 'Paul', says: 'strong', words: 'Aces.', board: 0, ...over });
+const claim = (over: Partial<Claim> = {}): Claim => ({ hand: 4, by: 'Paul', says: 'strong', words: 'Aces.', board: 0, moves: 0, ...over });
 const BOARD = ['Kd', '9s', '3h', 'Jc', '2c'];
 const record = (cards: string[], hand = "Pair, 6's", over: Partial<HandRecord> = {}): HandRecord => ({
   handNumber: 4, winners: [{ name: 'Vex', amountWon: 900 }], potSize: 900, board: BOARD, keyActions: '', eliminated: [],
@@ -47,9 +47,27 @@ describe('what was said', () => {
     expect(talkCase(playing({ seats: playing().seats.map((s) => ({ ...s, status: 'active' as const })) }), [msg(1, 'TABLE_TALK', 'I have aces', 'Vex', 4)], [])!.claims).toEqual([]);
   });
 
+  it('the local stand-in hears a denial', () => {
+    const heard = (words: string) => {
+      const talk = talkCase(playing(), [msg(1, 'HUMAN_PLAYER_MESSAGE', words, 'Paul', 4)], [])!;
+      return readClaims(playing(), talk.claims, fakeAnswers(talk))[0]?.says;
+    };
+    expect(heard("Honestly, I don't have a strong hand at all")).toBe('weak');
+    expect(heard('My hand is unbeatable')).toBe('strong');
+    expect(heard('Nice coat, Vex')).toBeUndefined();
+  });
+
   it('the last word of a hand counts, and old hands are dropped', () => {
     const claims = withClaim({ claims: [claim(), claim({ by: 'Rita' }), claim({ by: 'Rita', hand: 3 })] }, claim({ says: 'weak' }));
     expect(claims.map((c) => `${c.by} ${c.says}`)).toEqual(['Rita strong', 'Paul weak']);
+  });
+
+  it('a lie can be taken back only until somebody has moved on it', () => {
+    const truth = claim({ says: 'weak', words: 'Only kidding, I have nothing' });
+    const verdict = (claims: Claim[]) => proven(record(['7c', '5d']), claims, BOARD).words;
+    expect(verdict(withClaim({ claims: [claim()] }, truth))).toMatchObject([{ says: 'weak', kept: true }]);
+    expect(verdict(withClaim({ claims: [claim()] }, { ...truth, moves: 1 }))).toMatchObject([{ says: 'strong', kept: false }]);
+    expect(wordInstructions(playing({ claims: withClaim({ claims: [claim()] }, { ...truth, moves: 1 }) }), 'Vex')).toContain('claims a weak hand now');
   });
 });
 
@@ -88,6 +106,16 @@ describe('what the table says', () => {
     const long = { ...lied, words: [{ ...lied.words![0], words: 'You should really fold now because I have you beat' }] };
     expect(wordText(long, 'Paul')).toBe('You claimed a strong hand and had a pair of 6\'s. A lie, and they all saw it.');
     expect(wordText(record([]), 'Paul')).toBeNull();
+  });
+
+  it('says on the own page only that an unseen claim stayed a secret', () => {
+    const unseen = { ...record([]), showdown: undefined, winners: [{ name: 'Paul', amountWon: 900 }] };
+    const game = gameWith({ handHistory: [unseen], claims: [claim()] });
+    expect(resultView(game)?.word).toBe('You claimed a strong hand. Nobody knows whether it was true.');
+    const hand = { ...playing().hand!, actionLog: [{ player: 'Mara', type: 'fold', street: 'flop' }, { player: 'Vex', type: 'fold', street: 'flop' }] } as Game['hand'];
+    expect(resultView({ ...game, hand, claims: [claim({ moves: 1 })] })?.word).toBe('You claimed a strong hand, and Vex folded. Nobody knows whether it was true.');
+    expect(resultView({ ...game, claims: [] })?.word).toBeUndefined();
+    expect(resultView({ ...game, handHistory: [lied] })?.word).toContain('A lie');
   });
 
   it('remembers the best lie of the night', () => {

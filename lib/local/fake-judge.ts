@@ -10,8 +10,9 @@ const HEARD: [RegExp, string, string][] = [
 ];
 
 const CLAIMS: [RegExp, string][] = [
-  [/\b(bluffing|nothing|garbage|rubbish|weak|terrible cards|bad cards)\b/i, 'weak'],
-  [/\b(aces|kings|queens|jacks|tens|nines|eights|sevens|sixes|monster|nuts|strong|flush|straight|full house|great hand|good hand|i have it)\b/i, 'strong'],
+  [/\b(don't|do not|no|not|isn't|never)\b.*\b(strong|good|great|big|monster|pair|aces|kings|hand)\b/i, 'weak'],
+  [/\b(bluffing|nothing|nada|zilch|squat|garbage|rubbish|trash|weak|(terrible|bad|worst) (cards|hand))\b/i, 'weak'],
+  [/\b(aces|kings|queens|jacks|tens|nines|eights|sevens|sixes|monster|nuts|strong|unbeatable|flush|straight|full house|trips|pocket pair|(great|good|big) hand|i have it|like my cards|got you (beat|crushed))\b/i, 'strong'],
 ];
 
 export function fakeAnswers({ evidence, pairs, claims }: TalkCase): Record<string, ChoiceAnswer> {

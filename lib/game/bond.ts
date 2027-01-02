@@ -6,7 +6,7 @@
  */
 import type { HandResult, HandState } from '@/lib/engine/types';
 import { feels, relationOf } from '@/lib/game/relations';
-import { isGood } from '@/lib/game/signs';
+import { isGood, times } from '@/lib/game/signs';
 import { poor } from '@/lib/game/tell';
 import type { Game, HandRecord } from '@/models/game';
 
@@ -53,4 +53,20 @@ export function bondText(record: Pick<HandRecord, 'bond' | 'showdown'>, you: str
   const hand = (record.showdown?.find((s) => s.name === bond.name)?.hand ?? '').replace(/ \(.*/, '');
   const who = `${bond.name} ${feels(bond.relation, bond.toward === you ? 'you' : bond.toward)}`;
   return bond.did === 'paid' ? `${who} and paid ${bond.put.toLocaleString('en-US')} to see it, with ${hand || 'nothing'}.` : `${who} and only ${bond.did} with ${/^Pair, /.test(hand) ? `a pair of ${hand.slice(6)}` : hand}.`;
+}
+
+/** For the end of a night: what feelings for this player did, one sentence for the best friend and one for the most expensive enemy. Null when nothing was seen. */
+export function bondsOf(hands: HandRecord[], you: string): string | null {
+  const bonds = hands.flatMap((h) => (h.bond?.toward === you ? [h.bond] : []));
+  const most = (list: Bond[], weight: (b: Bond) => number): [string, number] | undefined => {
+    const sums = new Map<string, number>();
+    for (const b of list) sums.set(b.name, (sums.get(b.name) ?? 0) + weight(b));
+    return [...sums].sort((a, b) => b[1] - a[1])[0];
+  };
+  const friend = most(bonds.filter((b) => b.did !== 'paid'), () => 1);
+  const enemy = most(bonds.filter((b) => b.did === 'paid'), (b) => b.put);
+  return [
+    friend && `${friend[0]} held a good hand and never bet it against you${friend[1] > 1 ? `, ${times(friend[1])}` : ''}.`,
+    enemy && `${enemy[0]} paid ${enemy[1].toLocaleString('en-US')} to see your cards, with next to nothing.`,
+  ].filter(Boolean).join(' ') || null;
 }

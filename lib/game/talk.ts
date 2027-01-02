@@ -34,7 +34,7 @@ const RELATION_OPTIONS = {
 const CLAIM_OPTIONS = {
   nothing: 'They say nothing about their own cards, only ask, joke or talk about somebody else. This is the usual answer.',
   strong: 'They say or clearly hint that their own cards are good: they name a good hand, or warn others not to call.',
-  weak: 'They say or clearly hint that their own cards are bad, or that they are bluffing.',
+  weak: 'They say or clearly hint that their own cards are bad, that they have no good hand, or that they are bluffing.',
 };
 
 export interface TalkCase {
@@ -123,7 +123,7 @@ export function readAnswers(pairs: TalkCase['pairs'], answers: Record<string, Ch
 export const readClaims = (game: Pick<Game, 'handNumber' | 'hand'>, claims: TalkCase['claims'], answers: Record<string, ChoiceAnswer | undefined>): Claim[] =>
   claims.flatMap(({ speaker, claim, words }) => {
     const says = sure(answers[claim]);
-    return says === 'strong' || says === 'weak' ? [{ hand: game.handNumber, by: speaker, says, words: words.slice(0, 200), board: game.hand?.board.length ?? 0 }] : [];
+    return says === 'strong' || says === 'weak' ? [{ hand: game.handNumber, by: speaker, says, words: words.slice(0, 200), board: game.hand?.board.length ?? 0, moves: game.hand?.actionLog?.length ?? 0 }] : [];
   });
 
 const STYLE_WORDS: Record<NonNullable<Nudge['style']>['push'], (listener: string, speaker: string) => string> = {

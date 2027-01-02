@@ -115,8 +115,9 @@ export interface Claim {
   by: string;
   says: 'strong' | 'weak';
   words: string;
-  /** How many cards lay on the board then. */
+  /** How many cards lay on the board then, and how many moves had been made in the hand. */
   board: number;
+  moves: number;
 }
 
 /** A person watched the character whose bet they faced (lib/game/signs.ts). */

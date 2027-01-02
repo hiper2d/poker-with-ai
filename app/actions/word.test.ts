@@ -52,8 +52,8 @@ beforeEach(async () => {
 
 it('a lie is heard, kept, and found out at the showdown', async () => {
   const said = await sendChatMessage('g', 'I have aces');
-  expect(said).toMatchObject({ heard: { claim: 'strong' } });
-  expect((await stored()).claims).toEqual([{ hand: 4, by: 'Paul', says: 'strong', words: 'I have aces', board: 5 }]);
+  expect(said).toMatchObject({ heard: { claim: { says: 'strong' } } });
+  expect((await stored()).claims).toEqual([{ hand: 4, by: 'Paul', says: 'strong', words: 'I have aces', board: 5, moves: 1 }]);
 
   await humanAction('g', 'call');
   let result = await advanceGame('g');
@@ -86,7 +86,7 @@ it('showing a bluff shows the lie, too', async () => {
   const game = await stored();
   await ref.update({
     status: 'HAND_RESULTS',
-    claims: [{ hand: 4, by: 'Paul', says: 'strong', words: 'Aces', board: 5 }],
+    claims: [{ hand: 4, by: 'Paul', says: 'strong', words: 'Aces', board: 5, moves: 0 }],
     hand: {
       ...game.hand!, complete: true, toAct: null,
       players: [player('Paul', ['7h', '5s'], 400), { ...player('Vex', ['Kc', '7d'], 0), folded: true }],

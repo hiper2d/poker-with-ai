@@ -132,6 +132,10 @@ export default function RulesPage() {
             table you have already heard about one sign of one rival: tap the seats.
           </li>
           <li>
+            <span className="text-cream">Feelings show in the cards.</span> A friend may hold a good hand and never bet it against you. An enemy
+            may pay to see your cards with next to nothing. When the cards are seen, the table tells you.
+          </li>
+          <li>
             <span className="text-cream">Your word counts.</span> Say that you have a strong hand, or a weak one, while you hold cards, and the
             rivals take note. When your cards are seen, at a showdown or because you show them, the table says whether it was true, and
             everybody remembers, also in a rematch. Cards nobody saw prove nothing. Tell the truth a few times and they believe you. Then lie.
