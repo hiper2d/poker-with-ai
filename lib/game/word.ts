@@ -80,7 +80,16 @@ const held = (record: HandRecord, name: string): string => {
   const hand = (record.showdown?.find((s) => s.name === name) ?? record.shown)?.hand;
   const pair = hand?.match(/^Pair, (\S+)/)?.[1];
   if (!hand || hand === 'A bluff') return 'nothing';
-  return pair ? `a pair of ${pair}` : hand.replace(/ \(.*/, '');
+  if (pair) return `a pair of ${pair}`;
+  // "Two Pair. A lie" looks like a mistake when nothing says that everybody had most of it.
+  const shared = /^(Two Pair|Three|Straight|Flush|Full|Four)/.test(hand) && goodAtEnd(record, name) === false;
+  return hand.replace(/ \(.*/, '') + (shared ? ', most of it on the board' : '');
+};
+
+/** Were the seen cards good by the line of the signs when all was over? Undefined when nobody saw them. */
+const goodAtEnd = (record: HandRecord, name: string): boolean | undefined => {
+  const cards = (record.showdown?.find((s) => s.name === name) ?? (record.shown?.name === name ? record.shown : undefined))?.cards;
+  return cards?.length ? isGood(cards, record.board) : undefined;
 };
 
 const quoted = ({ words, says }: Pick<Kept, 'words' | 'says'>): string => {
@@ -94,7 +103,7 @@ export function wordText(record: HandRecord, you: string): string | null {
   if (!word) return null;
   const who = word.name === you ? 'You' : word.name;
   return word.kept
-    ? `${who} ${quoted(word)}, and it was true.`
+    ? `${who} ${quoted(word)}, and it was true${goodAtEnd(record, word.name) === (word.says === 'weak') ? ' then' : ''}.`
     : `${who} ${quoted(word)} and had ${held(record, word.name)}. A lie, and they all saw it.`;
 }
 

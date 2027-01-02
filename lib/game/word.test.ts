@@ -108,6 +108,16 @@ describe('what the table says', () => {
     expect(wordText(record([]), 'Paul')).toBeNull();
   });
 
+  it('explains a verdict that looks odd', () => {
+    // An ace and a queen were good cards before the flop, and nothing came of them.
+    const missed = record(['Ah', 'Qh'], 'A High', { words: [{ name: 'Paul', says: 'strong', words: 'I am strong', kept: true }] });
+    expect(wordText(missed, 'Paul')).toBe('You said "I am strong", and it was true then.');
+    const grown = record(['Kh', '2h'], "Two Pair, K's & 2's", { words: [{ name: 'Paul', says: 'weak', words: 'Nothing', kept: true }] });
+    expect(wordText(grown, 'Paul')).toBe('You said "Nothing", and it was true then.');
+    const shared = record(['9h', '4h'], "Two Pair, A's & 9's", { board: ['Ad', 'Ac', '9s', 'Jc', '2c'], words: [{ name: 'Paul', says: 'strong', words: 'I am strong', kept: false }] });
+    expect(wordText(shared, 'Paul')).toBe('You said "I am strong" and had Two Pair, A\'s & 9\'s, most of it on the board. A lie, and they all saw it.');
+  });
+
   it('says on the own page only that an unseen claim stayed a secret', () => {
     const unseen = { ...record([]), showdown: undefined, winners: [{ name: 'Paul', amountWon: 900 }] };
     const game = gameWith({ handHistory: [unseen], claims: [claim()] });
