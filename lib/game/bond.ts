@@ -66,7 +66,10 @@ export function bondsOf(hands: HandRecord[], you: string): string | null {
   const friend = most(bonds.filter((b) => b.did !== 'paid'), () => 1);
   const enemy = most(bonds.filter((b) => b.did === 'paid'), (b) => b.put);
   return [
-    friend && `${friend[0]} held a good hand and never bet it against you${friend[1] > 1 ? `, ${times(friend[1])}` : ''}.`,
+    // One case needs its hand: the same character may have sent the player home with another.
+    friend && (friend[1] > 1
+      ? `${friend[0]} held a good hand and never bet it against you, ${times(friend[1])}.`
+      : `In hand #${hands.find((h) => h.bond?.toward === you && h.bond.name === friend[0] && h.bond.did !== 'paid')!.handNumber} ${friend[0]} held a good hand and never bet it against you.`),
     enemy && `${enemy[0]} paid ${enemy[1].toLocaleString('en-US')} to see your cards, with next to nothing.`,
   ].filter(Boolean).join(' ') || null;
 }

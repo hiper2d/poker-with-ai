@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asFarAsItGoes, heardEnough, readAnswers, talkCase, talkChanges, type Nudge } from './talk';
+import { asFarAsItGoes, heardEnough, readAnswers, talkCase, talkChanges, type Nudge, tooEarly } from './talk';
 import type { PlayStyle } from './play-style';
 import { gameWith, msg } from './test-fixtures';
 
@@ -107,4 +107,21 @@ it('tells who cannot be pushed any further', () => {
   // Moved in this hand already: that has its own line.
   expect(asFarAsItGoes(at('reckless', 'hates', 4), [nudge])).toEqual([]);
   expect(asFarAsItGoes(gameWith({}), [])).toEqual([]);
+});
+
+describe('a close friendship', () => {
+  it('takes more than one kind word, also when the story began with a friend', () => {
+    const kind: Nudge = { listener: 'Vex', speaker: 'Paul', relation: 'warmer' };
+    const at = (handNumber: number, since: number) => gameWith({ handNumber, relations: { Vex: { Paul: { relation: 'likes', since } } } });
+    expect(talkChanges(at(1, 0), [kind]).relations).toEqual([]);
+    expect(tooEarly(at(1, 0), [kind])).toEqual(['Vex']);
+    // They did hear it, so it isn't as far as words go.
+    expect(asFarAsItGoes(at(1, 0), [kind])).toEqual([]);
+    expect(talkChanges(at(3, 0), [kind]).relations[0].relation).toBe('close friend');
+    expect(tooEarly(at(3, 0), [kind])).toEqual([]);
+    expect(talkChanges(at(6, 4), [kind]).relations).toEqual([]);
+    expect(talkChanges(at(7, 4), [kind]).relations[0].relation).toBe('close friend');
+    // Unkind words work at once.
+    expect(talkChanges(at(5, 4), [{ ...kind, relation: 'colder' }]).relations[0].relation).toBe('neutral');
+  });
 });

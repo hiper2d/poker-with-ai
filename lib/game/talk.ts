@@ -133,6 +133,21 @@ const STYLE_WORDS: Record<NonNullable<Nudge['style']>['push'], (listener: string
   calms: (l, s) => `${s} talked ${l} down`,
 };
 
+/** Words make a close friend only of somebody who has liked the speaker for this many hands. One compliment was enough before, when the story had made them a friend. */
+const CLOSE_AFTER = 3;
+
+/** From which hand on words can make a close friend of this listener. Null when they are at another step. */
+export function closeFrom(game: Pick<Game, 'relations'>, listener: string, speaker: string): number | null {
+  const state = game.relations?.[listener]?.[speaker];
+  return state?.relation === 'likes' ? state.since + CLOSE_AFTER : null;
+}
+
+/** Who liked the words, and likes the speaker, but not for long enough to be a close friend. */
+export function tooEarly(game: Pick<Game, 'relations' | 'handNumber' | 'seats'>, nudges: Nudge[]): string[] {
+  const early = nudges.filter((n) => n.relation === 'warmer' && (closeFrom(game, n.listener, n.speaker) ?? 0) > game.handNumber && game.seats.find((s) => s.name === n.listener)?.status === 'active');
+  return [...new Set(early.map((n) => n.listener))];
+}
+
 /** Who was touched by the words but has already been moved by words in this hand. The player is told, or it looks ignored. */
 export function heardEnough(game: Pick<Game, 'playStyles' | 'relations' | 'handNumber'>, nudges: Nudge[]): string[] {
   const full = nudges.filter(
@@ -146,7 +161,7 @@ export function heardEnough(game: Pick<Game, 'playStyles' | 'relations' | 'handN
 /** Who was touched but is already as far that way as words can push them. Silence would look like a fault. */
 export function asFarAsItGoes(game: Parameters<typeof talkChanges>[0], nudges: Nudge[]): string[] {
   const { styles, relations } = talkChanges(game, nudges);
-  const moved = [...heardEnough(game, nudges), ...styles.map((c) => c.name), ...relations.map((c) => c.name)];
+  const moved = [...heardEnough(game, nudges), ...tooEarly(game, nudges), ...styles.map((c) => c.name), ...relations.map((c) => c.name)];
   const here = nudges.map((n) => n.listener).filter((n) => game.seats.find((s) => s.name === n)?.status === 'active');
   return [...new Set(here)].filter((n) => !moved.includes(n));
 }
@@ -186,7 +201,7 @@ export function talkChanges(
     if (!relation || !here(listener) || game.relations?.[listener]?.[speaker]?.talk === hand) continue;
     const now = relationOf(game, listener, speaker);
     const next = stepRelation(now, relation === 'warmer' ? 1 : -1);
-    if (next === now) continue;
+    if (next === now || (next === 'close friend' && closeFrom(game, listener, speaker)! > hand)) continue;
     const words = `${listener} ${relation === 'warmer' ? 'liked' : "didn't like"} what ${speaker} said`;
     relations.push({
       name: listener, toward: speaker, relation: next, since: hand, talk: hand,

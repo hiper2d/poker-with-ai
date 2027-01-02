@@ -42,5 +42,7 @@ it('bondsOf', () => {
   const friend = find('likes', ['9c', '3c'])!;
   const hands = [friend, friend, find('hates', ['7c', '4s'])!].map((bond) => ({ bond })) as never;
   expect(bondsOf(hands, 'Paul')).toBe('Vex held a good hand and never bet it against you, twice. Vex paid 900 to see your cards, with next to nothing.');
+  // Once: the hand is named, or it seems to contradict "Vex sent you home".
+  expect(bondsOf([{ handNumber: 11, bond: friend }] as never, 'Paul')).toBe('In hand #11 Vex held a good hand and never bet it against you.');
   expect(bondsOf(hands, 'Rita')).toBeNull();
 });

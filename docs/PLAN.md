@@ -244,6 +244,7 @@ Marlow's own idea, easy to take out (`lib/game/duel.ts`, `allOrNothing`, `DuelBu
 - [x] No model call for the answer. The characters read in the log that nobody had seen the cards (found on the way: they never read GAME_STORY lines)
 - [x] At a table for two only after ten hands, or a won night would be one coin flip
 - [x] Seen on a computer and a phone (upright and lying), with three buttons in one row
+- [x] Measured with the quick end of a night, 200 nights each: the last two take 17 to 23 hands of 45 to 55 (the middle), and 41 or more in a tenth of the nights
 - [ ] Two strangers
 - `node scripts/duel-local.mjs http://localhost:3214 390 844 50 provoke` (without `provoke` it only asks). `/dev/table?show=duel` and `dare` are the layouts, for a no and a yes.
 

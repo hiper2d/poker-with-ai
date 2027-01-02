@@ -282,6 +282,7 @@ export default function GameRoom({
   const [heardEnough, setHeardEnough] = useState<string[]>([]);
   // And those who can't get any angrier, friendlier or more afraid.
   const [heardFull, setHeardFull] = useState<string[]>([]);
+  const [heardEarly, setHeardEarly] = useState<string[]>([]);
   // What the table took the player's words about their own cards for. From the game, so a reload keeps it.
   const claimNow = claimInPlay(game);
   const [bubbles, setBubbles] = useState<Record<string, string>>({});
@@ -458,6 +459,7 @@ export default function GameRoom({
       if (res.heard) setGame((g) => ({ ...g, ...res.heard!.feelings, ...(res.heard!.claim ? { claims: [res.heard!.claim] } : {}) }));
       setHeardEnough(res.heard?.enough ?? []);
       setHeardFull(res.heard?.full ?? []);
+      setHeardEarly(res.heard?.early ?? []);
       setChatTick((t) => t + 1);
     } catch (e) {
       setMessages((prev) => prev.filter((m) => m.id !== echo.id));
@@ -614,6 +616,8 @@ export default function GameRoom({
     try {
       const res = await nextHand(gameRef.current.id);
       setHeardEnough([]);
+      setHeardFull([]);
+      setHeardEarly([]);
       setGame(res.game);
       setMessages((prev) => laterLog(prev, res.messages));
       setPumpTick((t) => t + 1);
@@ -633,6 +637,8 @@ export default function GameRoom({
     try {
       const res = await allOrNothing(gameRef.current.id);
       setHeardEnough([]);
+      setHeardFull([]);
+      setHeardEarly([]);
       await present(res.game, res.messages);
       setPumpTick((t) => t + 1);
     } catch (e) {
@@ -686,6 +692,8 @@ export default function GameRoom({
     try {
       const res = await skipToEnd(gameRef.current.id);
       setHeardEnough([]);
+      setHeardFull([]);
+      setHeardEarly([]);
       await present(res.game, res.messages);
       setGameError(res.gameError);
       setChatQueue(res.game.chatQueue.map((e) => e.actor));
@@ -834,6 +842,7 @@ export default function GameRoom({
       onRetry,
       heardEnough,
       heardFull,
+      heardEarly,
       heardClaim: claimNow,
       onFeeling: setBotDialog,
       open: true,
@@ -1089,6 +1098,7 @@ export default function GameRoom({
         onRetry={onRetry}
         heardEnough={heardEnough}
         heardFull={heardFull}
+        heardEarly={heardEarly}
         heardClaim={claimNow}
         onFeeling={setBotDialog}
       />
@@ -1840,7 +1850,7 @@ function DuelButton({ game, acting, onDuel, className = '' }: { game: Game; acti
   if (!duel) return null;
   return (
     <>
-      <Button variant="dark" size="lg" onClick={() => setOpen(true)} disabled={acting} className={`uppercase tracking-[0.08em] ${className}`}>All or nothing</Button>
+      <Button variant="dark" size="lg" onClick={() => setOpen(true)} disabled={acting} title={duel.answer} /* gold when the answer would be yes, so nobody has to ask after every hand */ className={`uppercase tracking-[0.08em] ${duel.accepts ? '!border-gold !text-gold-pale' : ''} ${className}`}>All or nothing</Button>
       {/* In the body: the bar around the buttons scrolls, and would cut it off. */}
       {open && createPortal(<DuelDialog duel={duel} onClose={() => setOpen(false)} onDuel={() => { setOpen(false); onDuel(); }} />, document.body)}
     </>
@@ -2141,7 +2151,8 @@ function MobileTable({
                 {showdownCards &&
                   seats.map((seat, i) => {
                     const shown = showdownCards.get(seat.name);
-                    if (!shown) return null;
+                    // Out, and the panel below names the player's last hand. Here it would lie on the board.
+                    if (!shown || (seat.isHuman && low && !ownCards && isOut(game))) return null;
                     const pos = shownPos(i);
                     return (
                       <div
@@ -2223,7 +2234,7 @@ function MobileTable({
               </>
             }
           >
-            {result && nightOver && low && showdownCards?.size ? null : result ? ( // the panel says who won, and the cards need the room
+            {result && (nightOver || isOut(game)) && low && showdownCards?.size ? null : result ? ( // the panel says who won, and the cards need the room
               <HandOutcome result={result} size={showdownCards?.size ? 20 : 26} compact={!!showdownCards?.size && !ownShown} crowded={(showdownCards?.size ?? 0) > 4} />
             ) : (
               <div className="text-center">
@@ -2310,7 +2321,8 @@ function MobileTopBar({
           onClick={onEvent}
           className={`row-in min-w-0 flex-1 text-left font-serif leading-tight ${headline(game, lastEvent).length > 22 ? 'line-clamp-2 text-[15px]' : 'truncate text-[17px]'} ${lastEvent.messageType === 'PLAY_STYLE' || lastEvent.messageType === 'GAME_STORY' || isBigMoment(lastEvent) ? 'text-gold-pale' : 'text-cream'}`}
         >
-          {headline(game, lastEvent)}
+          {/* The cause doesn't fit here, and was cut in the middle. The talk below has the whole sentence. */}
+          {lastEvent.messageType === 'PLAY_STYLE' ? headline(game, lastEvent).replace(/, because .*/, '.') : headline(game, lastEvent)}
         </button>
       ) : (
         <div className="flex-1" />
@@ -3250,6 +3262,7 @@ function Rail({
   onRetry,
   heardEnough,
   heardFull,
+  heardEarly,
   heardClaim,
   onFeeling,
   variant = 'desktop',
@@ -3257,6 +3270,7 @@ function Rail({
   /** Named under the composer: words count once per hand. */
   heardEnough: string[];
   heardFull: string[];
+  heardEarly: string[];
   heardClaim?: 'strong' | 'weak';
   /** A line about somebody's mood was tapped. */
   onFeeling: (name: string) => void;
@@ -3541,6 +3555,11 @@ function Rail({
           {heardClaim && (
             <p className="flex-none px-4 pt-2 text-[12px] leading-snug text-sage">
               They heard you claim a {heardClaim} hand. If your cards are seen, they will know whether it was true.
+            </p>
+          )}
+          {heardEarly.length > 0 && (
+            <p className="flex-none px-4 pt-2 text-[12px] leading-snug text-sage">
+              {nameList(heardEarly)} liked that. A close friendship takes a few more hands.
             </p>
           )}
           {heardFull.length > 0 && (

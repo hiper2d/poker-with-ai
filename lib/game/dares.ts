@@ -6,7 +6,7 @@
  * hand records, so a reload, an old table and every person at a shared one just work. Pure.
  */
 import { PLAY_STYLES, styleOf, type PlayStyle } from '@/lib/game/play-style';
-import { relationOf } from '@/lib/game/relations';
+import { closeFrom } from '@/lib/game/talk';
 import { sentHomeBy } from '@/lib/game/result-view';
 import type { Game, GameMessage, HandRecord } from '@/models/game';
 
@@ -26,7 +26,7 @@ export interface Dare {
   why?: string;
 }
 
-type Played = Pick<Game, 'id' | 'status' | 'seats' | 'bots' | 'handHistory' | 'humanPlayerName' | 'rival' | 'playStyles' | 'relations'>;
+type Played = Pick<Game, 'id' | 'handNumber' | 'status' | 'seats' | 'bots' | 'handHistory' | 'humanPlayerName' | 'rival' | 'playStyles' | 'relations'>;
 type Rule = Omit<Dare, 'state' | 'why'> & { done: boolean; /** Why it can't be done any more. */ missed?: string | false };
 
 const STEAL = 1_500;
@@ -79,7 +79,9 @@ export function daresOf(game: Played, messages: GameMessage[]): Dare[] {
     // Somebody can get there without the player, who still has to do it then.
     return !steps ? `${listener} is ${is} now, but that wasn't you.` : `${listener} is ${is} now. ${steps === 1 ? 'One more step' : `${steps} more steps`}.`;
   };
-  const fond = game.bots.find((b) => !gone(b.name) && relationOf(game, b.name, you) === 'likes')?.name;
+  // The one who can be won over first.
+  const fond = game.bots.filter((b) => !gone(b.name)).map((b) => ({ name: b.name, from: closeFrom(game, b.name, you) }))
+    .filter((f): f is { name: string; from: number } => f.from !== null).sort((a, b) => a.from - b.from)[0];
   const wins = game.handHistory.flatMap((h) => h.winners.filter((w) => w.name === you).map((w) => ({ ...w, shown: !!h.showdown })));
 
   const talk = pick('talk', [
@@ -95,8 +97,8 @@ export function daresOf(game: Played, messages: GameMessage[]): Dare[] {
     },
     {
       id: 'friend', text: 'Make a close friend at this table', did: 'made a close friend',
-      hint: 'Kindness, respect, a shared joke. One step in a hand, so it takes a few.',
-      ...(fond ? { now: `${fond} likes you already. One more step.` } : {}),
+      hint: 'Kindness, respect, a shared joke. It takes a few hands: first they have to like you for a while.',
+      ...(fond ? { now: `${fond.name} likes you already. One more step${fond.from > game.handNumber ? `, from hand #${fond.from} on` : ''}.` } : {}),
       done: logged('RELATION', (t) => t.includes(` ${you} said and now sees ${you} as a close friend.`)),
     },
   ]);

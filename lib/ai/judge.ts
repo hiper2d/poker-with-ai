@@ -8,7 +8,7 @@ import { decide, DECISION_MODELS, type ChoiceAnswer, type DecisionModelId } from
 import type { ApiKeyMap } from '@/config/models';
 import { recordScreenUsage } from '@/lib/cost-tracking';
 import { updateFeelings, type Feelings } from '@/lib/game/feelings';
-import { asFarAsItGoes, heardEnough, readAnswers, readClaims, talkCase, talkChanges, type TalkCase } from '@/lib/game/talk';
+import { asFarAsItGoes, heardEnough, tooEarly, readAnswers, readClaims, talkCase, talkChanges, type TalkCase } from '@/lib/game/talk';
 import { proofOf } from '@/lib/game/word';
 import { fakeAnswers } from '@/lib/local/fake-judge';
 import { isLocalPlay } from '@/lib/local/mode';
@@ -57,6 +57,8 @@ export interface Heard {
   enough: string[];
   /** Bots who can't get any further in that direction. */
   full: string[];
+  /** Who liked the words, but takes longer to become a close friend. */
+  early: string[];
   /** What the speaker was heard to claim about their own cards. */
   claim?: Claim;
 }
@@ -72,15 +74,17 @@ export async function hearWords(game: Game, said: GameMessage[], earlier: GameMe
     // The words belong to their hand. If the table has moved on, they come too late.
     let enough: string[] = [];
     let full: string[] = [];
+    let early: string[] = [];
     const feelings = await updateFeelings(game.id, (fresh) => {
       if (fresh.handNumber !== game.handNumber) return { styles: [], relations: [] };
       enough = heardEnough(fresh, nudges);
       full = asFarAsItGoes(fresh, nudges);
+      early = tooEarly(fresh, nudges).filter((n) => !enough.includes(n));
       // The cards may have been seen while the judge was still listening.
       const proof = fresh.status === 'BETTING' ? null : proofOf(fresh, claims);
       return { ...talkChanges(fresh, nudges), claims, ...(proof ? { proof } : {}) };
     });
-    return { feelings, enough, full, ...(claims[0] ? { claim: claims[0] } : {}) };
+    return { feelings, enough, full, early, ...(claims[0] ? { claim: claims[0] } : {}) };
   } catch (error) {
     logger.warn('table talk not judged', { gameId: game.id, error: String(error) });
     return null;
