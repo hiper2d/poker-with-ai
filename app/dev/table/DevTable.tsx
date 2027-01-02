@@ -136,8 +136,8 @@ const SHOWS: Record<string, Game> = {
   },
   // A bet to answer: the button, then the sign it brought.
   watch: { ...facing, looks: undefined },
-  sign: { ...facing, looks: [...LEARNED, { hand: 3, by: 'Paul', bot: 'Jessica', sign: 'stacks' }] },
-  meant: { ...settled, looks: [...LEARNED, { hand: 3, by: 'Paul', bot: 'Jessica', sign: 'rolls', had: 'good' }] },
+  sign: { ...facing, looks: [...LEARNED, { hand: 3, street: 'flop', by: 'Paul', bot: 'Jessica', sign: 'stacks' }] },
+  meant: { ...settled, looks: [...LEARNED, { hand: 3, street: 'flop', by: 'Paul', bot: 'Jessica', sign: 'rolls', had: 'good' }] },
   result: settled,
   // Two at the showdown, and one of them had nothing.
   tell: {

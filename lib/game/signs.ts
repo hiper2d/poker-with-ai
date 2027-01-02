@@ -142,8 +142,14 @@ export const bothAlike = (counts: SignCount[]): boolean => counts.length === 2 &
 /** What counts as a good hand. Before the flop there is no pair to have on the board. */
 export const GOOD_MEANS = 'top pair or better, before the flop a pair, an ace or two cards from ten up';
 
+const WHEN: Record<string, string> = { preflop: ' before the flop', flop: ' on the flop', turn: ' on the turn', river: ' on the river' };
+
+/** Where the line between good and weak was. "Weak" alone made a stranger call with much less. */
+const whatItIs = (had: Had, street?: string): string =>
+  street === 'preflop' ? (had === 'good' ? 'a pair, an ace or two high cards' : 'no pair, no ace, no two high cards') : had === 'good' ? 'top pair or better' : 'less than top pair';
+
 /** The line beside the buttons after a look: the sign and what it meant before, and at the end what it meant now. */
-export function lookLine(game: Pick<Game, 'looks' | 'handNumber' | 'status' | 'hand'>, me: string): { what: string; means: string } | null {
+export function lookLine(game: Pick<Game, 'looks' | 'handNumber' | 'status' | 'hand'>, me: string): { what: string; means: string; /** From an earlier street: a card has come since. */ old?: true } | null {
   const now = (game.looks ?? []).filter((l) => l.by === me && l.hand === game.handNumber && !l.before);
   const folded = (l: Look) => !!game.hand?.players.find((p) => p.name === l.bot)?.folded;
   // What was learned comes first. Whoever has folded is no longer anybody's question.
@@ -152,17 +158,24 @@ export function lookLine(game: Pick<Game, 'looks' | 'handNumber' | 'status' | 'h
     const tip = game.handNumber <= 1 && game.status === 'BETTING' && !now.length && game.looks?.find((l) => l.tip);
     return tip ? { what: `You have heard: when ${tip.bot} ${SIGNS[tip.sign][0]},`, means: 'it is mostly a weak hand' } : null;
   }
-  const [does, then] = SIGNS[look.sign];
-  if (look.had) return { what: `${look.bot} ${then}`, means: look.street === 'preflop' ? `and had ${look.had} cards to start with` : `and had a ${look.had} hand then` };
+  const [does, did] = SIGNS[look.sign];
+  const then = did + (WHEN[look.street ?? ''] ?? '');
+  if (look.had) return { what: `${look.bot} ${then}`, means: `and had ${whatItIs(look.had, look.street)} then` };
   if (game.status !== 'BETTING' && game.status !== 'SHOWDOWN') return { what: `${look.bot} ${then}`, means: 'You never saw the cards' };
   const counts = signCounts(game.looks, look.bot);
-  const known = countText(counts.find((c) => c.sign === look.sign)!);
+  const count = counts.find((c) => c.sign === look.sign)!;
+  const lean = leaning(count);
+  const seen = count.weak + count.good;
   // An old sign is told as one: the cards on the table have changed since.
-  const sign = !look.street || look.street === game.hand?.street ? does : then;
-  if (known) return { what: `${look.bot} ${sign}`, means: known.startsWith('you heard') ? known[0].toUpperCase() + known.slice(1) : `So far: ${known}` };
+  if (game.hand && look.street && look.street !== game.hand.street) {
+    return { what: `${look.bot} ${then}`, means: lean ? `Mostly ${lean}, but a new card has come` : 'A new card has come since', old: true };
+  }
+  const what = `${look.bot} ${does}`;
+  if (lean) return { what, means: seen ? `So far ${whatItIs(lean, look.street)}, ${seen === 1 ? 'seen once' : `${count[lean]} of ${seen} times`}` : `You heard it means ${whatItIs(lean, look.street)}` };
+  if (seen) return { what, means: 'So far weak and good hands equally often' };
   const other = counts.find((c) => c.sign !== look.sign && (c.weak || c.good || c.tip));
   const meant = other && leaning(other);
-  return { what: `${look.bot} ${sign}`, means: meant ? `New to you. The other sign seems to mean a ${meant} hand` : other ? 'New to you, and the other sign has meant both' : 'See the cards to learn what it means' };
+  return { what, means: meant ? `New to you. The other sign seems to mean a ${meant} hand` : other ? 'New to you, and the other sign has meant both' : 'See the cards to learn what it means' };
 }
 
 /** The looks that are over: a hand that is still being played has not kept its cards to itself yet. */

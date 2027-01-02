@@ -27,7 +27,8 @@ const measure = () => {
 };
 
 const jobs = sizes.split(',');
-// Three pages at once: more of them are throttled.
+// Three pages at once, but one picture at a time: together they come out tiled.
+let camera = Promise.resolve();
 await Promise.all([0, 1, 2].map(async (lane) => {
   for (const job of jobs.filter((_, i) => i % 3 === lane)) {
     const [size, show] = job.split(':');
@@ -36,7 +37,7 @@ await Promise.all([0, 1, 2].map(async (lane) => {
     await p.wait(2600); // cards and faces have arrived
     const { felt, wrong } = await p.eval(`(${measure})()`);
     console.log(`${job} felt ${felt}: ${wrong.join(', ') || 'nothing overlaps'}`);
-    await p.shot(`shots/${name}-${size}-${(show || 'turn').replace(/\W+/g, '-')}.png`);
+    await (camera = camera.then(() => p.shot(`shots/${name}-${size}-${(show || 'turn').replace(/\W+/g, '-')}.png`)));
     await p.close();
   }
 }));

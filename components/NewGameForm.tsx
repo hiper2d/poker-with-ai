@@ -1,5 +1,6 @@
 'use client';
 
+import { withNewNames } from '@/lib/game/rename';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { createGame, previewGame } from '@/app/actions/game-actions';
@@ -68,6 +69,8 @@ export default function NewGameForm() {
   const [gmModelId, setGmModelId] = useState<string>(LLM_CONSTANTS.CLAUDE_SONNET);
   const [access, setAccess] = useState<ModelAccess | null>(null);
   const [preview, setPreview] = useState<GamePreview | null>(null);
+  /** The names the preview was written with. They may be changed before the table opens. */
+  const [dealtNames, setDealtNames] = useState({ you: '', characters: [] as string[] });
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -120,6 +123,7 @@ export default function NewGameForm() {
         if (!answer.ok) return setError(answer.message);
         const dealt = answer.value;
         setPreview(dealt);
+        setDealtNames({ you: humanPlayerName, characters: dealt.characters.map((c) => c.name) });
         // The screen judged the style undrawable: clear it so what the player sees is what is used.
         setArtStyleNotice(dealt.artStyleNotice ?? null);
         if (dealt.artStyleNotice) setArtStyle('');
@@ -134,7 +138,7 @@ export default function NewGameForm() {
       if (!preview) return;
       setError(null);
       try {
-        const answer = await createGame(input, preview);
+        const answer = await createGame(input, withNewNames(preview, dealtNames, humanPlayerName));
         if (!answer.ok) return setError(answer.message);
         keepTable({ theme, humanPlayerName, playerCount, artStyle });
         router.push(`/games/${answer.value}`);

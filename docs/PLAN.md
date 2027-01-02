@@ -158,6 +158,15 @@ Marlow's own idea: a call was a guess. Now a player can learn to read each chara
 - [x] From the phone: new cards are the headline when you act first on them, with the move that brought them: "Mara called. Turn: A♣" (2027-01-01)
 - [x] From the phone: names, chips and faces can be read now, see "Built: seats one can read on a phone"
 - [ ] From the phone, still open: "Your words that landed" names one message only. The dares about moods say how far it is now: "Mara is cautious now. One more step."
+- [x] From a stranger on a phone (2027-01-01, four seats, 20 hands; the signs changed five decisions, and working out the second sign from the first was "the best moment"): before the
+      flop it says "good cards to start with", and the dialog defines good for both; when both signs seem to mean the same, the dialog says that one has misled you; "New to you" says what the other
+      sign means; "shows a bluff" instead of "shows nothing"; cards have large ranks and suits.
+- [x] From a stranger on a laptop (2027-01-01, three seats, three nights with a rematch; "Watch" was "the best thing here"): a flop sign stayed up on the turn as if it still counted, and cost
+      1,300 chips. Now it says its street, fades, and says that a new card has come. "Weak" says what it means: "So far less than top pair, 2 of 3 times".
+- [x] From the same one: whoever changed a name after the characters were dealt was called by the old one in the story, and the feelings written for the old name were lost (`lib/game/rename.ts`)
+- [ ] From the same one, still open: one can't tell whether a friendship changes how somebody plays; a lie that is found out (said "Aces", showed sixes) has no effect anybody can see;
+      raises before the flop often win just the blinds (stand-ins, look again with real models); "Skip to the end" makes the winner mean little.
+- [ ] From the phone, still open: nothing to watch while rivals only check and call (the first look came in hand 7).
 - [ ] Are the signs right too often or too seldom? The numbers are `TRUE_SIGN` at the top of the file.
 - `node scripts/watch-local.mjs http://localhost:3214 1280 720 40` watches and calls. `/dev/table?show=watch`, `sign` and `meant` are the layouts.
 

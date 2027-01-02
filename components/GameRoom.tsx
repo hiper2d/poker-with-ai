@@ -2973,7 +2973,7 @@ function Watching({ game, acting, onLook, wide = false }: { game: Game; acting: 
   const look = lookLine(game, game.humanPlayerName);
   if (!look) return null;
   return (
-    <div role="status" className={`leading-tight ${wide ? 'text-[13px]' : 'mt-1 text-[12px]'}`}>
+    <div role="status" className={`leading-tight ${look.old ? 'opacity-60' : ''} ${wide ? 'text-[13px]' : 'mt-1 text-[12px]'}`}>
       <div className="text-gold-pale">{look.what}</div>
       <div className="text-sage">{look.means}</div>
     </div>
@@ -2988,7 +2988,7 @@ function SignList({ game, name }: { game: Game; name: string }) {
       <div className="text-[13px] text-cream">What gives {name} away</div>
       {counts.map((c) => (
         <div key={c.sign} className="mt-1 text-[12px] leading-snug text-parchment">
-          {name} {SIGNS[c.sign][1]}: {[countText(c), c.unknown && `unknown ${times(c.unknown)}`].filter(Boolean).join(', ')}
+          {name} {SIGNS[c.sign][1]}: {[countText(c), c.unknown && `cards never seen ${times(c.unknown)}`].filter(Boolean).join(', ')}
         </div>
       ))}
       {bothAlike(counts) && <div className="mt-1 text-[12px] leading-snug text-gold-pale">Both can&apos;t mean the same: one of them has misled you. See more cards.</div>}

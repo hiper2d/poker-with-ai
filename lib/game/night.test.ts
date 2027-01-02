@@ -39,7 +39,7 @@ describe('nightOf', () => {
   it('says what the sign in your last hand meant', () => {
     const game = gameWith({ looks: [{ by: 'Paul', bot: 'Vex', sign: 'leans', had: 'good', hand: 4 }] });
     game.seats[0].eliminatedInHand = 4;
-    expect(nightOf(game)).toContainEqual({ label: 'In your last hand', text: 'Vex leaned back and had a good hand then.' });
+    expect(nightOf(game)).toContainEqual({ label: 'In your last hand', text: 'Vex leaned back and had top pair or better then.' });
   });
 
   it('tells what you found out about somebody', () => {

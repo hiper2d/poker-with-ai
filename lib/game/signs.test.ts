@@ -114,13 +114,15 @@ describe('what the player reads', () => {
   const now = look({ had: undefined });
   it('says what the sign meant before', () => {
     expect(line([now])).toEqual({ what: 'Vex taps the table twice', means: 'See the cards to learn what it means' });
-    expect(line([look({ hand: 1 }), look({ hand: 2 }), look({ hand: 3, had: 'good' }), now])!.means).toBe('So far: a weak hand twice, a good one once');
+    expect(line([look({ hand: 1 }), look({ hand: 2 }), look({ hand: 3, had: 'good' }), now])!.means).toBe('So far less than top pair, 2 of 3 times');
+    expect(line([look({ hand: 1 }), now])!.means).toBe('So far less than top pair, seen once');
+    expect(line([look({ hand: 1 }), look({ hand: 2, had: 'good' }), now])!.means).toBe('So far weak and good hands equally often');
     expect(line([look({ hand: 1, sign: 'leans', had: 'good' }), now])!.means).toBe('New to you. The other sign seems to mean a good hand');
     expect(line([look({ hand: 1, sign: 'leans', had: 'good' }), look({ hand: 2, sign: 'leans' }), now])!.means).toBe('New to you, and the other sign has meant both');
   });
   it('says at the end what it meant now', () => {
-    expect(line([look()], 'HAND_RESULTS')).toEqual({ what: 'Vex tapped the table twice', means: 'and had a weak hand then' });
-    expect(line([look({ street: 'preflop', had: 'good' })], 'HAND_RESULTS')!.means).toBe('and had good cards to start with');
+    expect(line([look()], 'HAND_RESULTS')).toEqual({ what: 'Vex tapped the table twice on the flop', means: 'and had less than top pair then' });
+    expect(line([look({ street: 'preflop', had: 'good' })], 'HAND_RESULTS')!.means).toBe('and had a pair, an ace or two high cards then');
     expect(line([now], 'HAND_RESULTS')!.means).toBe('You never saw the cards');
     expect(line([look({ hand: 3 })])).toBeNull();
   });
@@ -132,7 +134,10 @@ describe('what the player reads', () => {
     expect(lookLine(game, 'Paul')).toBeNull();
   });
   it('tells an old sign as one', () => {
-    expect(lookLine(facing(NOTHING, { looks: [look({ street: 'preflop', had: undefined })] }), 'Paul')!.what).toBe('Vex tapped the table twice');
+    expect(lookLine(facing(NOTHING, { looks: [look({ street: 'preflop', had: undefined })] }), 'Paul')).toEqual({
+      what: 'Vex tapped the table twice before the flop', means: 'A new card has come since', old: true,
+    });
+    expect(lookLine(facing(NOTHING, { looks: [look({ hand: 1 }), look({ street: 'preflop', had: undefined })] }), 'Paul')!.means).toBe('Mostly weak, but a new card has come');
   });
   it('starts a new table with one thing heard, which is true and is no look', () => {
     const tip = firstTip([{ name: 'Vex' }, { name: 'Mara' }], 'Paul', () => 0);
@@ -140,7 +145,7 @@ describe('what the player reads', () => {
     const first = { looks: tip.looks, handNumber: 1, status: 'BETTING' as const, hand: null };
     expect(lookLine(first, 'Paul')).toEqual({ what: 'You have heard: when Vex taps the table twice,', means: 'it is mostly a weak hand' });
     expect(lookLine({ ...first, handNumber: 2 }, 'Paul')).toBeNull();
-    expect(lookLine({ ...first, looks: [...tip.looks, look({ hand: 1, had: undefined })] }, 'Paul')!.means).toBe('You heard it means a weak hand');
+    expect(lookLine({ ...first, looks: [...tip.looks, look({ hand: 1, had: undefined })] }, 'Paul')!.means).toBe('You heard it means less than top pair');
     expect(signCounts(tip.looks, 'Vex')).toEqual([{ sign: 'taps', weak: 0, good: 0, unknown: 0, tip: true }]);
   });
   it('counts by sign and character', () => {
