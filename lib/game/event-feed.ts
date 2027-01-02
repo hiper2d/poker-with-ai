@@ -93,13 +93,29 @@ const BANNERS = ['GAME_ACTION', 'HAND_RESULT', 'SHOWN'];
 
 /**
  * What the line over the table is about. A mood that words changed during a hand is news, too. After a hand the result is the
- * news, and the moods it moved are read in the talk.
+ * news, and the moods it moved are read in the talk. New cards are news when you act first on them, unless a mood has just shown.
  */
 export function newestBanner(messages: GameMessage[]): GameMessage | undefined {
   const at = messages.findLastIndex((m) => BANNERS.includes(m.messageType));
   const mood = messages.findLastIndex((m) => m.messageType === 'PLAY_STYLE');
   const settled = at >= 0 && messages[at].messageType !== 'GAME_ACTION';
+  const board = messages.findLastIndex((m) => m.messageType === 'BOARD');
+  if (board > at && at > mood && !settled) return messages[board];
   return mood > at && !settled ? messages[mood] : messages[at];
+}
+
+const DID: Record<string, string> = { check: 'checked', call: 'called', fold: 'folded' };
+
+/** New cards, and the move that brought them: "Mara called. Turn: A♣" */
+function boardLine(game: Pick<Game, 'humanPlayerName' | 'hand'>, m: GameMessage): string {
+  const cards = String(m.msg).replace(/\b[2-9TJQKA][hdcs]\b/g, cardText).replace(/\.$/, '');
+  if (!game.hand || game.hand.handNumber !== m.handNumber) return cards;
+  const { actionLog, street } = game.hand;
+  const last = actionLog.findLast((a) => a.street !== street);
+  if (!last || !DID[last.type]) return cards;
+  const before = actionLog.filter((a) => a.street === last.street);
+  if (before.every((a) => a.type === 'check')) return `Everybody checked. ${cards}`;
+  return `${last.player === game.humanPlayerName ? 'You' : last.player} ${DID[last.type]}. ${cards}`;
 }
 
 /**
@@ -108,6 +124,7 @@ export function newestBanner(messages: GameMessage[]): GameMessage | undefined {
  */
 export function headline(game: Pick<Game, 'handHistory' | 'humanPlayerName' | 'hand'>, m: GameMessage): string {
   const text = String(m.msg);
+  if (m.messageType === 'BOARD') return boardLine(game, m);
   if (m.messageType === 'GAME_ACTION' && m.authorName === 'GM') {
     const blinds = text.match(/^Hand #\d+: ([^.]*\.)/)?.[1];
     return blinds ? blinds[0].toUpperCase() + blinds.slice(1) : text;

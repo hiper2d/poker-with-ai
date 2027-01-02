@@ -742,7 +742,7 @@ export default function GameRoom({
                 {fmtTime(lastEvent.timestamp)}
               </div>
             </div>
-            <p className="font-serif text-xl leading-relaxed text-cream">{withSuits(lastEvent.msg)}</p>
+            <p className="font-serif text-xl leading-relaxed text-cream">{lastEvent.messageType === 'BOARD' ? headline(game, lastEvent) : withSuits(lastEvent.msg)}</p>
             <div className="mt-4 flex justify-end">
               <button
                 onClick={() => setEventOpen(false)}

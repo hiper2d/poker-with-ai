@@ -78,7 +78,7 @@ describe('showing', () => {
   it('touches nobody over stolen blinds', () => {
     const game = uncalled(['7c', '2d'], { won: 250 });
     expect(showHand(game, 'Paul')).toMatchObject({ styles: [], folder: undefined });
-    expect(showOffer(game, 'Paul')).toEqual({ label: 'Show the bluff', hint: 'Too small a pot to upset anybody' });
+    expect(showOffer(game, 'Paul')).toEqual({ label: 'Show the bluff', hint: 'Just for fun: the pot was too small to change anybody' });
   });
 
   it('says beforehand what it will do, and promises nothing else', () => {

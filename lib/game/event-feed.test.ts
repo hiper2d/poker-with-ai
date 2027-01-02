@@ -117,9 +117,27 @@ describe('newestBanner', () => {
     const next = act(4, 'Vex', 'folds.');
     expect(newestBanner([bets, mood, next])).toBe(next);
   });
+  it('tells of new cards until somebody moves, but not instead of a mood that has just shown', () => {
+    const turn = msg(3, 'BOARD', 'Turn: Ac.', 'GM');
+    expect(newestBanner([bets, turn])).toBe(turn);
+    expect(newestBanner([bets, mood, turn])).toBe(mood);
+    const next = act(4, 'Vex', 'folds.');
+    expect(newestBanner([bets, turn, next])).toBe(next);
+  });
   it('keeps the result while it is the news', () => {
     const result = msg(2, 'HAND_RESULT', 'Paul wins 900.', 'GM');
     expect(newestBanner([bets, result, { ...mood, id: '000003-GM-to-ALL' }])).toBe(result);
     expect(newestBanner([])).toBeUndefined();
+  });
+});
+
+describe('the headline of new cards', () => {
+  const on = (log: { player: string; type: string; street: string }[]) =>
+    headline({ ...game, hand: { handNumber: 1, street: 'turn', actionLog: log, complete: false } as unknown as Game['hand'] }, msg(3, 'BOARD', 'Turn: Tc.', 'GM'));
+  it('names the move that brought them', () => {
+    const bet = { player: 'Mara', type: 'bet', street: 'flop' };
+    expect(on([bet, { player: 'Paul', type: 'call', street: 'flop' }])).toBe('You called. Turn: 10♣');
+    expect(on([bet, { player: 'Vex', type: 'fold', street: 'flop' }])).toBe('Vex folded. Turn: 10♣');
+    expect(on([{ player: 'Mara', type: 'check', street: 'flop' }, { player: 'Paul', type: 'check', street: 'flop' }])).toBe('Everybody checked. Turn: 10♣');
   });
 });
