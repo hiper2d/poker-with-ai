@@ -107,8 +107,8 @@ export function styleChanges(
       next = stepStyle(style, HOT_PERSONAS.includes(bot.personaId) ? 1 : -1);
       reason = `lost ${Math.abs(delta).toLocaleString('en-US')}`;
     } else if (big) {
-      // Winning makes nobody reckless, and it doesn't calm a reckless player either.
-      next = style === 'reckless' ? style : stepStyle(style, style === 'bold' ? 0 : 1);
+      // Winning makes nobody reckless, and who was reckless has won the chips back and is only bold.
+      next = style === 'bold' || style === 'reckless' ? 'bold' : stepStyle(style, 1);
       reason = `came out ${delta.toLocaleString('en-US')} ahead`;
     } else if (style !== 'steady') {
       const extreme = style === 'scared' || style === 'reckless';

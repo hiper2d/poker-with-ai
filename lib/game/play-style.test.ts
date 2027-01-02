@@ -28,7 +28,8 @@ describe('play styles', () => {
     expect(after(table('steady', 'rock'), 3_000)[0].style).toBe('bold');
     expect(after(table('scared', 'rock'), 3_000)[0].style).toBe('cautious');
     expect(after(table('bold', 'rock', 4), 3_000)).toEqual([]);
-    expect(after(table('reckless', 'maniac', 4), 3_000)).toEqual([]);
+    // Two big wins in a row and still beside themselves: a stranger found that fake.
+    expect(after(table('reckless', 'maniac', 4), 3_000)[0]).toMatchObject({ style: 'bold', text: 'Vex came out 3,000 ahead and is bold now.' });
   });
 
   it('stops at the ends, and small hands change nothing', () => {
