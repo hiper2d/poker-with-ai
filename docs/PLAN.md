@@ -216,6 +216,16 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
       browsers on one computer look different). A new free table needs a check from the last two days (`assertDeviceSeen`).
 - A wrong link is undone by hand on `poker_users/{email}` with one field: `sharesWithNobody: true`.
 
+## Next: a lie that is found out
+
+From a stranger (2027-01-01): said "Aces", showed sixes, and nobody cared. What you say about your own cards should be something the characters remember.
+
+- [ ] The judge of table talk gets one more question in the call it makes anyway: does the speaker claim a strong hand, a weak one, or nothing? No new call, and only for what a person says.
+- [ ] The claim is kept with the hand. When the cards are seen (showdown, or shown), code compares it with `isGood` from `lib/game/signs.ts`: true or a lie. Cards nobody saw prove nothing.
+- [ ] The table says it once ("Alex said aces and had a pair of 6's"), and each bot's turn says how often this person's word was true. So honest players can bluff with words later.
+- [ ] The seat dialog of the player shows what their word is worth here. The end of the night has a line for the best lie that was believed.
+- [ ] The stand-in judge needs a few words for it, and the stand-ins have to believe or not. No claim may reach another player's page before the cards are seen.
+
 ## Tech debt
 
 - Nothing limits how many new browser ids one account may make. Each is one small document that expires.

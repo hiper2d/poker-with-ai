@@ -6,11 +6,18 @@ import type { GamePreview } from '@/models/preview';
 
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const startsSmall = (s: string): boolean => s[0] === s[0].toLowerCase() && s[0] !== s[0].toUpperCase();
+
 /** The preview with the new names in every text. `dealt` are the names it was written with, in the same order. */
 export function withNewNames(preview: GamePreview, dealt: { you: string; characters: string[] }, you: string): GamePreview {
   const names = new Map<string, string>();
+  /** Names that were written small: those are names in small letters, too. */
+  const small = new Set<string>();
   const changed = (from: string | undefined, to: string) => {
-    if (from?.trim() && to.trim() && from.trim() !== to.trim()) names.set(from.trim().toLowerCase(), to.trim());
+    if (from?.trim() && to.trim() && from.trim() !== to.trim()) {
+      names.set(from.trim().toLowerCase(), to.trim());
+      if (startsSmall(from.trim())) small.add(from.trim());
+    }
   };
   changed(dealt.you, you);
   preview.characters.forEach((c, i) => changed(dealt.characters[i], c.name));
@@ -20,7 +27,7 @@ export function withNewNames(preview: GamePreview, dealt: { you: string; charact
   const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${any})(?![\\p{L}\\p{N}])`, 'giu');
   // "Will" the name, not "will" the word.
   const put = <T extends string | undefined>(text: T): T =>
-    text?.replace(pattern, (found) => (found[0] === found[0].toLowerCase() && found[0] !== found[0].toUpperCase() ? found : names.get(found.toLowerCase())!)) as T;
+    text?.replace(pattern, (found) => (startsSmall(found) && !small.has(found) ? found : names.get(found.toLowerCase())!)) as T;
   return {
     ...preview,
     scene: put(preview.scene),

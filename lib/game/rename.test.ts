@@ -29,5 +29,6 @@ describe('withNewNames', () => {
     expect(withNewNames(preview('Mara', 'Rita'), dealt, 'Silas').scene).toBe("Silas's chair is the last one. Ritalin is on the table. Rita waits.");
     const will = { ...preview('Mara', 'Silas'), scene: 'Will says it will rain.' };
     expect(withNewNames(will, { ...dealt, you: 'Will' }, 'Bo').scene).toBe('Bo says it will rain.');
+    expect(withNewNames({ ...will, scene: 'Here sits alex. Alex waits.' }, { ...dealt, you: 'alex' }, 'Bo').scene).toBe('Here sits Bo. Bo waits.');
   });
 });
