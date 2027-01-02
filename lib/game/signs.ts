@@ -131,7 +131,16 @@ export const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice
 
 /** "a weak hand twice, a good one once" */
 export const countText = ({ weak, good, tip }: Pick<SignCount, 'weak' | 'good' | 'tip'>): string =>
-  [tip && 'you heard it means a weak hand', weak && `a weak hand ${times(weak)}`, good && `a good ${weak ? 'one' : 'hand'} ${times(good)}`].filter(Boolean).join(', ');
+  [tip && 'you heard it means a weak hand', [weak && `a weak hand ${times(weak)}`, good && `a good ${weak ? 'one' : 'hand'} ${times(good)}`].filter(Boolean).join(', ')].filter(Boolean).join(', and saw ');
+
+/** What a sign seems to mean so far. What was seen counts more than what was said. Null when it is even. */
+const leaning = ({ weak, good, tip }: SignCount): Had | null => (weak === good ? (tip && !weak ? 'weak' : null) : weak > good ? 'weak' : 'good');
+
+/** When both signs of a character seem to mean the same, one of them has lied, and that needs saying. */
+export const bothAlike = (counts: SignCount[]): boolean => counts.length === 2 && !!leaning(counts[0]) && leaning(counts[0]) === leaning(counts[1]);
+
+/** What counts as a good hand. Before the flop there is no pair to have on the board. */
+export const GOOD_MEANS = 'top pair or better, before the flop a pair, an ace or two cards from ten up';
 
 /** The line beside the buttons after a look: the sign and what it meant before, and at the end what it meant now. */
 export function lookLine(game: Pick<Game, 'looks' | 'handNumber' | 'status' | 'hand'>, me: string): { what: string; means: string } | null {
@@ -144,7 +153,7 @@ export function lookLine(game: Pick<Game, 'looks' | 'handNumber' | 'status' | 'h
     return tip ? { what: `You have heard: when ${tip.bot} ${SIGNS[tip.sign][0]},`, means: 'it is mostly a weak hand' } : null;
   }
   const [does, then] = SIGNS[look.sign];
-  if (look.had) return { what: `${look.bot} ${then}`, means: `and had ${look.had === 'good' ? 'a good hand' : 'a weak hand'} then` };
+  if (look.had) return { what: `${look.bot} ${then}`, means: look.street === 'preflop' ? `and had ${look.had} cards to start with` : `and had a ${look.had} hand then` };
   if (game.status !== 'BETTING' && game.status !== 'SHOWDOWN') return { what: `${look.bot} ${then}`, means: 'You never saw the cards' };
   const counts = signCounts(game.looks, look.bot);
   const known = countText(counts.find((c) => c.sign === look.sign)!);
@@ -152,7 +161,8 @@ export function lookLine(game: Pick<Game, 'looks' | 'handNumber' | 'status' | 'h
   const sign = !look.street || look.street === game.hand?.street ? does : then;
   if (known) return { what: `${look.bot} ${sign}`, means: known.startsWith('you heard') ? known[0].toUpperCase() + known.slice(1) : `So far: ${known}` };
   const other = counts.find((c) => c.sign !== look.sign && (c.weak || c.good || c.tip));
-  return { what: `${look.bot} ${sign}`, means: other ? `New to you. The other sign: ${countText(other)}` : 'See the cards to learn what it means' };
+  const meant = other && leaning(other);
+  return { what: `${look.bot} ${sign}`, means: meant ? `New to you. The other sign seems to mean a ${meant} hand` : other ? 'New to you, and the other sign has meant both' : 'See the cards to learn what it means' };
 }
 
 /** The looks that are over: a hand that is still being played has not kept its cards to itself yet. */

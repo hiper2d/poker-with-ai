@@ -91,11 +91,11 @@ describe('headline', () => {
 });
 
 it('tells shown cards as the player reads them', () => {
-  const shown = msg(1, 'SHOWN', 'Paul shows nothing (7c 2d). It was a bluff.', 'GM');
-  expect(eventFeed(game, [shown], true)).toMatchObject([{ kind: 'shown', text: 'Paul shows nothing (7♣ 2♦). It was a bluff.' }]);
+  const shown = msg(1, 'SHOWN', 'Paul shows a bluff (7c 2d).', 'GM');
+  expect(eventFeed(game, [shown], true)).toMatchObject([{ kind: 'shown', text: 'Paul shows a bluff (7♣ 2♦).' }]);
   expect(eventFeed(game, [shown], false)).toEqual([]);
-  expect(headline(game, shown)).toBe('You show nothing (7♣ 2♦). It was a bluff.');
-  expect(headline(game, msg(2, 'SHOWN', 'Vex shows nothing (7c 2d). It was a bluff.', 'GM'))).toBe('Vex shows nothing (7♣ 2♦). It was a bluff.');
+  expect(headline(game, shown)).toBe('You show a bluff (7♣ 2♦).');
+  expect(headline(game, msg(2, 'SHOWN', 'Vex shows a bluff (7c 2d).', 'GM'))).toBe('Vex shows a bluff (7♣ 2♦).');
 });
 
 it('names the bet that a fold or a call answers', () => {

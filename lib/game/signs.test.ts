@@ -5,7 +5,7 @@ import { beforePayout } from '@/lib/game/result-view';
 import { gameWith } from '@/lib/game/test-fixtures';
 import type { PlayStyle } from '@/lib/game/play-style';
 import type { Game, HandRecord, Look } from '@/models/game';
-import { bestRead, canWatch, firstTip, isGood, learnedLooks, lookLine, pastLooks, seenLooks, signCounts, SIGNS, TRUE_SIGN, watch } from './signs';
+import { bestRead, bothAlike, canWatch, countText, firstTip, isGood, learnedLooks, lookLine, pastLooks, seenLooks, signCounts, SIGNS, TRUE_SIGN, watch } from './signs';
 
 const NOTHING = ['7c', '2d'];
 const HAND = ['Kc', 'Ks'];
@@ -115,10 +115,12 @@ describe('what the player reads', () => {
   it('says what the sign meant before', () => {
     expect(line([now])).toEqual({ what: 'Vex taps the table twice', means: 'See the cards to learn what it means' });
     expect(line([look({ hand: 1 }), look({ hand: 2 }), look({ hand: 3, had: 'good' }), now])!.means).toBe('So far: a weak hand twice, a good one once');
-    expect(line([look({ hand: 1, sign: 'leans', had: 'good' }), now])!.means).toBe('New to you. The other sign: a good hand once');
+    expect(line([look({ hand: 1, sign: 'leans', had: 'good' }), now])!.means).toBe('New to you. The other sign seems to mean a good hand');
+    expect(line([look({ hand: 1, sign: 'leans', had: 'good' }), look({ hand: 2, sign: 'leans' }), now])!.means).toBe('New to you, and the other sign has meant both');
   });
   it('says at the end what it meant now', () => {
     expect(line([look()], 'HAND_RESULTS')).toEqual({ what: 'Vex tapped the table twice', means: 'and had a weak hand then' });
+    expect(line([look({ street: 'preflop', had: 'good' })], 'HAND_RESULTS')!.means).toBe('and had good cards to start with');
     expect(line([now], 'HAND_RESULTS')!.means).toBe('You never saw the cards');
     expect(line([look({ hand: 3 })])).toBeNull();
   });
@@ -165,4 +167,18 @@ it('stays true in a rematch, with what was found out and nothing that was not', 
   expect(next.looks).toEqual([look({ before: true })]);
   // And into a third night.
   expect(learnedLooks({ looks: next.looks, handHistory: [] }, 'Paul')).toEqual(next.looks);
+});
+
+describe('what was counted', () => {
+  const count = (over: object) => ({ sign: 'taps' as const, weak: 0, good: 0, unknown: 0, ...over });
+  it('tells what was heard from what was seen', () => {
+    expect(countText(count({ tip: true }))).toBe('you heard it means a weak hand');
+    expect(countText(count({ tip: true, weak: 1, good: 2 }))).toBe('you heard it means a weak hand, and saw a weak hand once, a good one twice');
+  });
+  it('notices when both signs seem to mean the same', () => {
+    expect(bothAlike([count({ good: 2 }), count({ good: 2 })])).toBe(true);
+    expect(bothAlike([count({ tip: true }), count({ good: 1 })])).toBe(false);
+    expect(bothAlike([count({ weak: 1, good: 1 }), count({ good: 1 })])).toBe(false);
+    expect(bothAlike([count({ good: 1 })])).toBe(false);
+  });
 });

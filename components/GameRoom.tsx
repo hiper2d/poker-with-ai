@@ -28,7 +28,7 @@ import { Avatar, Button, CapsLabel, ChatBubble, Pill, PlayingCard, SeatPill, Tab
 import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
 import InviteDialog from '@/components/InviteDialog';
 import { showOffer } from '@/lib/game/show';
-import { canWatch, countText, EASE, lookLine, pastLooks, signCounts, SIGNS, times } from '@/lib/game/signs';
+import { bothAlike, GOOD_MEANS, canWatch, countText, EASE, lookLine, pastLooks, signCounts, SIGNS, times } from '@/lib/game/signs';
 import { canPlayOut } from '@/lib/game/play-out';
 import { watchTable } from '@/lib/watch-table';
 import { turnEnds } from '@/lib/game/clock';
@@ -2991,10 +2991,11 @@ function SignList({ game, name }: { game: Game; name: string }) {
           {name} {SIGNS[c.sign][1]}: {[countText(c), c.unknown && `unknown ${times(c.unknown)}`].filter(Boolean).join(', ')}
         </div>
       ))}
+      {bothAlike(counts) && <div className="mt-1 text-[12px] leading-snug text-gold-pale">Both can&apos;t mean the same: one of them has misled you. See more cards.</div>}
       <div className="mt-1 text-[12px] leading-snug text-sage">
         {counts.length
-          ? `While ${name} is ${styleOf(game, name)}, ${EASE[styleOf(game, name)]}. A good hand means top pair or better.`
-          : `There are two signs: one mostly comes with a good hand (top pair or better), the other with a weaker one. When you have to answer a bet by ${name}, watch, and then see the cards.`}
+          ? `While ${name} is ${styleOf(game, name)}, ${EASE[styleOf(game, name)]}. Good means ${GOOD_MEANS}.`
+          : `There are two signs: one mostly comes with a good hand (${GOOD_MEANS}), the other with a weaker one. When you have to answer a bet by ${name}, watch, and then see the cards.`}
       </div>
     </div>
   );

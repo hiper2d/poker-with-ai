@@ -104,14 +104,14 @@ export function showHand(game: Table, name: string): Shown | null {
   if (!mine) return null;
   const { hand, cards } = mine;
   const worth = worthOf(hand, name, cards);
-  const held = worth === 'bluff' ? 'nothing' : (handSoFar(cards, hand.board) ?? 'two cards');
+  const held = worth === 'bluff' ? 'a bluff' : (handSoFar(cards, hand.board) ?? 'two cards');
   const touched = touchedBots(game, hand, name);
   return {
     record: {
       ...game.handHistory.at(-1)!,
       shown: { name, cards, ...(worth === 'bluff' ? { bluff: true, hand: 'A bluff' } : held === 'two cards' ? {} : { hand: held }) },
     },
-    text: `${name} shows ${held} (${cards.join(' ')}).${worth === 'bluff' ? ' It was a bluff.' : ''}`,
+    text: `${name} shows ${held} (${cards.join(' ')}).`,
     styles: worth === 'plain' ? [] : touched.flatMap((b) => styleAfter(game, b, name, worth)),
     folder: foldedTo(hand, name).findLast((n) => touched.some((b) => b.name === n)),
   };

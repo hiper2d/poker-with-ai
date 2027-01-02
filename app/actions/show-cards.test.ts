@@ -83,8 +83,8 @@ it('lets a bold character show a person the bluff they folded to, and tells the 
   const now = await stored();
   expect(now.handHistory.at(-1)!.shown).toMatchObject({ name: 'Vex', cards: ['7c', '2d'], bluff: true });
   const log = (await ref.collection('messages').orderBy('__name__').get()).docs.map((d) => d.data() as { messageType: string; msg: string });
-  expect(log.filter((m) => ['HAND_RESULT', 'SHOWN'].includes(m.messageType)).map((m) => m.msg)).toEqual(['Vex wins 600.', 'Vex shows nothing (7c 2d). It was a bluff.']);
-  expect(now.chatQueue[0]).toMatchObject({ actor: 'Vex', cause: { text: 'Vex wins 600. Vex shows nothing (7c 2d). It was a bluff.' } });
+  expect(log.filter((m) => ['HAND_RESULT', 'SHOWN'].includes(m.messageType)).map((m) => m.msg)).toEqual(['Vex wins 600.', 'Vex shows a bluff (7c 2d).']);
+  expect(now.chatQueue[0]).toMatchObject({ actor: 'Vex', cause: { text: 'Vex wins 600. Vex shows a bluff (7c 2d).' } });
 });
 
 it('lets a friend at the table show, and only their own hand', async () => {

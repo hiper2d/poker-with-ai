@@ -59,7 +59,7 @@ describe('showing', () => {
 
   it('makes whoever folded to a bluff bolder, and only hot characters reckless', () => {
     const shown = showHand(uncalled(['7c', '2d']), 'Paul')!;
-    expect(shown.text).toBe('Paul shows nothing (7c 2d). It was a bluff.');
+    expect(shown.text).toBe('Paul shows a bluff (7c 2d).');
     expect(shown.record.shown).toEqual({ name: 'Paul', cards: ['7c', '2d'], hand: 'A bluff', bluff: true });
     expect(shown.styles.map((s) => s.text)).toEqual(["Vex folded to Paul's bluff and is bold now."]);
     expect(shown.folder).toBe('Vex');

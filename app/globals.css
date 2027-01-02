@@ -337,10 +337,10 @@ body {
   background: var(--t-card);
   color: var(--t-card-ink);
   border: var(--t-bw) solid var(--t-felt-edge);
-  padding: 6px;
+  padding: 5px;
   font-family: var(--t-disp);
   font-weight: var(--t-disp-w);
-  line-height: 1.1;
+  line-height: 1;
   box-shadow: var(--t-shadow);
   animation: dealIn 0.35s ease both;
 }

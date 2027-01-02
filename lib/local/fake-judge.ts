@@ -6,7 +6,7 @@ const HEARD: [RegExp, string, string][] = [
   [/\b(idiot|loser|coward|cheat|stupid|pathetic|hate)\b/i, 'provokes', 'colder'],
   [/\b(crush|destroy|careful|afraid|broke|nuts)\b/i, 'frightens', 'nothing'],
   [/\b(relax|easy|sorry|breathe)\b/i, 'calms', 'warmer'],
-  [/\b(nice|great|love|friend|well played|respect)\b/i, 'encourages', 'warmer'],
+  [/\b(nice|great|love|friend|well played|respect|kind|glad|class|thanks?|like you|admire)\b/i, 'encourages', 'warmer'],
 ];
 
 export function fakeAnswers({ evidence, pairs }: TalkCase): Record<string, ChoiceAnswer> {

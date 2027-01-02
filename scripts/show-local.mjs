@@ -39,8 +39,8 @@ for (const end = Date.now() + 50_000; hand < Number(hands) && Date.now() < end; 
     await until(`!${buttonAt('^show (the bluff|your cards)$')} && !!${buttonAt('^deal next hand$')}`);
     await p.wait(1800);
     await p.shot(`shots/show-${width}-${/bluff/i.test(offer) ? `bluff${bluffs++ % 3}` : 'cards'}.png`);
-    console.log(await p.eval(`[...document.body.innerText.matchAll(/.*(shows? nothing|You show |bluff and is|saw how strong).*/g)].map((m) => m[0]).slice(-3).join(' | ')`));
-  } else if (await p.eval(`/(?<!You )shows? nothing/.test(document.body.innerText) && !/Alex shows nothing/.test(document.body.innerText) && !!${buttonAt('^deal next hand$')}`)) {
+    console.log(await p.eval(`[...document.body.innerText.matchAll(/.*(shows? a bluff|You show |bluff and is|saw how strong).*/g)].map((m) => m[0]).slice(-3).join(' | ')`));
+  } else if (await p.eval(`/(?<!You )shows? a bluff/.test(document.body.innerText) && !/Alex shows a bluff/.test(document.body.innerText) && !!${buttonAt('^deal next hand$')}`)) {
     await p.shot(`shots/show-${width}-theirs${others++ % 3}.png`);
   }
   if (await press('^deal next hand$')) { hand++; continue; }
