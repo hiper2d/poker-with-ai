@@ -248,7 +248,9 @@ Marlow's own idea, easy to take out (`lib/game/duel.ts`, `doubleOrNothing`, `Due
 - [x] Measured with the quick end of a night, 200 nights each: the last two take 17 to 23 hands of 45 to 55 (the middle), and 41 or more in a tenth of the nights
 - [x] From two strangers (2027-01-02, one who talks, on a laptop; one who plays cards, on a phone): a short stack never got a yes, so the rule was turned round; the pot showed 30,000 when 7,900 each were
       played for; it was called "All or nothing", but the winner often only doubles; the dialog says that praise makes nobody reckless. The card player called the last two "the best part of the night".
-- [ ] The rule as it is now was played by scripts only, by no stranger
+- [x] From an impatient stranger on a phone (2027-01-02, with the new rule): said yes to it three times in a row and lost the night in three taps, "the best bit", but "the button replaced the poker". Now three ordinary hands
+      come in between (`HANDS_BETWEEN`). The button in the dialog names the amount, and the end of a night on a phone shows five lines at most, so that the cards don't lie on the board.
+- [ ] Still open: a character who wins twice in a row is still reckless, which "felt fake"; nobody remembers the dares (0 of 3 for three strangers of five)
 - [ ] From the same two, still open: raises before the flop win nearly always until somebody calls (stand-ins, look again with real models); game-over seats on a laptop are small.
 - [x] "The pot was too small to change anybody" comes once a night; a claim that was true when it was made says "then", and a lie with two pair says that most of it lay on the board
 - [x] A bold or reckless character asks for double or nothing itself, after the hand that made it possible
