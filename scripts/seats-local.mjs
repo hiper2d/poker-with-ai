@@ -12,7 +12,7 @@ const measure = () => {
   const visible = (selector) => [...document.querySelectorAll(selector)].filter((e) => e.offsetParent);
   const box = (e) => e.getBoundingClientRect();
   const touch = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
-  const seats = visible('.table-felt .seat-pill').map((e) => ({ name: e.innerText.split('\n')[0], box: box(e) }));
+  const seats = visible('.table-felt .seat-pill').map((e) => ({ name: e.querySelector('.seat-title span').innerText, box: box(e) }));
   const cards = visible('.table-felt .card-face-red, .table-felt [class*=card-suit]').map(box);
   const bets = visible('.table-felt .chip-pop').map((e) => ({ text: e.innerText, box: box(e) }));
   const wrong = [];
