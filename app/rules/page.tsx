@@ -155,7 +155,7 @@ export default function RulesPage() {
           <li>
             <span className="text-cream">They remember the last night.</span> When a night is over, the host can play the same
             characters again. Everybody gets new chips, but they keep what they feel about you, and whoever you sent home
-            likes you a little less.
+            likes you a little less. The table keeps score of who has won how many nights.
           </li>
           <li>
             <span className="text-cream">Word gets around.</span> Every night has three dares for you: one for your tongue,

@@ -48,6 +48,7 @@ import { eventFeed, isBigMoment, headline, newestBanner, withSuits, type FeedIte
 import { STYLE_MEANS, styleOf } from '@/lib/game/play-style';
 import { feels, RELATION_MEANS, relationOf } from '@/lib/game/relations';
 import { raiseSizes, withinRange } from '@/lib/game/bet-size';
+import { seriesLine } from '@/lib/game/series';
 import { lastWords, nightOf, type NightLine } from '@/lib/game/night';
 import { newName, recordLine, type PlayerRecord } from '@/lib/game/record';
 import { getMyRecord } from '@/app/actions/user-actions';
@@ -1736,6 +1737,7 @@ function EndPanel({ game, messages, acting, autoDeal, onSkip, onAutoDeal, classN
     return () => { here = false; };
   }, []);
   const called = record && newName(record, game.id);
+  const score = seriesLine(game, game.humanPlayerName);
   const dares = daresOf(game, messages);
   const daring = daresDone(dares);
   // After the pots and before the people: short screens show the first lines only.
@@ -1753,10 +1755,12 @@ function EndPanel({ game, messages, acting, autoDeal, onSkip, onAutoDeal, classN
             ? `You outlasted ${game.seats.length === 2 ? 'your rival' : `all ${game.seats.length - 1} rivals`} in ${game.handNumber} ${game.handNumber === 1 ? 'hand' : 'hands'}. ${winningHand(game, game.humanPlayerName) ?? ''}`
             : `${champion ? `You came in ${ordinal(place ?? game.seats.length)}. ` : ''}${how ?? ''}`}
         </div>
-        {record && !narrow && (
+        {(score || record) && !narrow && (
           <div className="mt-1.5 text-[12px] text-sage">
+            {/* Against these people, then against everybody. */}
+            {score && <div className="text-parchment">{score}</div>}
             {called && <span className="text-gold">They call you {called} now. </span>}
-            So far: {recordLine(record)}.
+            {record && `So far: ${recordLine(record)}.`}
           </div>
         )}
         {/* A short phone gets the first three lines and a computer two rows, or nothing is left of the felt. */}

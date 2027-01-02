@@ -118,6 +118,7 @@ Phones have a felt of their own (`MobileTable` in `GameRoom.tsx`): it is measure
   A dare that is one step away is `near`: the table says so once (`DareToast`) and the pill is gold as long as it lasts.
 - "Play them again" (`playAgain` in `app/actions/game-actions.ts`, rules in `lib/game/rematch.ts`) opens a new table with the same characters. It
   costs no story call, and the portraits are copied. A model that today's tier doesn't allow is replaced (`allowedCast`). It passes the same checks as any new table and counts as one. Host only.
+- `nightsWon` is the score of a series of rematches (`lib/game/series.ts`, pure). The end of a night shows it, and from the third night on the opening and the bots' system prompt have it.
 - What stays: relations, and one step less for whoever sent a character home. The winner starts bold, the first to go cautious or bold.
   `bot.lastNight` holds how it went and the bot's newest note. It is part of the system prompt, so it never changes during the game, and `viewGame` removes it.
 - A record across nights (`lib/game/record.ts`, pure; `lib/player-record.ts` writes it): `record` on the player's own `poker_users` document, because tables

@@ -10,6 +10,7 @@ import { HOT_PERSONAS, type PlayStyleState } from '@/lib/game/play-style';
 import { relationOf, stepRelation, type RelationState } from '@/lib/game/relations';
 import { finalPlace, ordinal, sentHomeBy } from '@/lib/game/result-view';
 import { learnedLooks } from '@/lib/game/signs';
+import { nightsWon, seriesLine } from '@/lib/game/series';
 import { trustOf, wordOf } from '@/lib/game/word';
 import type { Bot, Game, Seat } from '@/models/game';
 
@@ -22,6 +23,8 @@ export interface Rematch {
   playStyles: Record<string, PlayStyleState>;
   relations: Record<string, Record<string, RelationState>>;
   night: number;
+  /** The score so far. */
+  nightsWon: Record<string, number>;
   /** Nobody changes their signs overnight, and the host remembers what they meant. */
   signs?: Game['signs'];
   looks?: Game['looks'];
@@ -53,6 +56,7 @@ function lastNight(game: Game, bot: Bot): string {
   const note = bot.summaries.at(-1)?.slice(0, NOTE_MAX_LENGTH);
   return [
     `You have all played each other before. ${winner === bot.name ? 'You won that night.' : `${winner} won that night. You came in ${ordinal(place ?? game.seats.length)}${by ? `, and ${by} sent you home` : ''}.`}`,
+    (game.night ?? 1) > 1 ? seriesLine(game) ?? '' : '',
     sent.length ? `You sent home: ${sent.join(', ')}.` : '',
     note ? `From your notes of that night:\n${note}` : '',
   ].filter(Boolean).join('\n');
@@ -89,6 +93,9 @@ export function rematchOf(game: Game, email: string): Rematch {
     }),
   );
   const night = (game.night ?? 1) + 1;
+  const won = nightsWon(game);
+  // After one night the winner is the whole score.
+  const score = night > 2 ? seriesLine(game) : null;
   const by = sentHomeBy(game, game.humanPlayerName);
   const word = wordOf(game, game.humanPlayerName);
   return {
@@ -99,10 +106,11 @@ export function rematchOf(game: Game, email: string): Rematch {
     playStyles,
     relations,
     night,
+    nightsWon: won,
     ...(game.signs ? { signs: game.signs, looks: learnedLooks(game, game.humanPlayerName) } : {}),
     ...(trustOf(word) !== 'unknown' ? { wordBefore: { [game.humanPlayerName]: word } } : {}),
     ...(by && game.bots.some((b) => b.name === by) ? { rival: by } : {}),
-    story: `Night ${night}. ${winner} won last time${names.includes(winner) ? '' : " and isn't here tonight"}. The same table, ${missing ? 'not everybody is back' : 'the same faces'}, new chips.`,
+    story: `Night ${night}. ${winner} won last time${names.includes(winner) ? '' : " and isn't here tonight"}. The same table, ${missing ? 'not everybody is back' : 'the same faces'}, new chips.${score ? ` ${score}` : ''}`,
     oldSeats: old.map((s) => s.seatIndex),
   };
 }

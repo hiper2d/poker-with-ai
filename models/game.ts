@@ -248,6 +248,8 @@ export interface Game {
   scene: string; // why these characters sat down at this table
   /** The same characters' second night is 2. Missing in the first (lib/game/rematch.ts). */
   night?: number;
+  /** In a rematch: how many of the nights before each of them won, by name (lib/game/series.ts). */
+  nightsWon?: Record<string, number>;
   /** In a rematch: the character who sent the host home the night before (lib/game/dares.ts). */
   rival?: string;
   /** What the characters have heard about the host, fixed when the table opens (lib/game/record.ts). */

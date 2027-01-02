@@ -79,6 +79,18 @@ describe('rematch', () => {
     expect(rematchOf(alone, 'u').story).toMatch(/the same faces/);
   });
 
+  it('carries the score on, and tells it from the third night on', () => {
+    const second = rematchOf(finished(), 'u');
+    expect(second.nightsWon).toEqual({ Paul: 1 });
+    expect(second.bots[0].lastNight).not.toContain('Nights won');
+    const third = rematchOf(finished({ night: 2, nightsWon: { Vex: 1 } }), 'u');
+    expect(third.nightsWon).toEqual({ Vex: 1, Paul: 1 });
+    expect(third.story).toMatch(/^Night 3\. .* new chips\. Nights won: Paul 1, Vex 1\.$/);
+    expect(third.bots[1].lastNight).toContain('Nights won: Paul 1, Vex 1.');
+    // A second night from before anybody counted.
+    expect(rematchOf(finished({ night: 2 }), 'u').story).not.toContain('Nights won');
+  });
+
   it('calls nobody an early loser who came second', () => {
     const two = finished();
     two.seats = [two.seats[0], two.seats[2]];
