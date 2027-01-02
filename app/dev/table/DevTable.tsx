@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, watch, sign, meant, lie, friend, four, tell, split, bluff, mine, shown, side, duel, dare, out, won, stopped or bill). The hand waits on
+ * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, watch, sign, meant, lie, friend, three, four, tell, split, bluff, mine, shown, side, duel, dare, out, won, stopped or bill). The hand waits on
  * the human, so GameRoom's pumps stop immediately and no server action ever fires.
  * Names/stacks deliberately include the longest realistic strings (model tags, five-digit
  * stacks, "raise 12,000" action lines) — this page exists to catch layout overflow.
@@ -186,6 +186,17 @@ const SHOWS: Record<string, Game> = {
       winners: [{ name: 'Paul', amountWon: 21_850, hand: SHOWN[0].hand }, { name: 'Chani', amountWon: 13_700, hand: SHOWN[1].hand }],
       showdown: [SHOWN[0], SHOWN[1], SHOWN[3]], tell: { name: 'Jessica', style: 'reckless', put: 9_100, by: 'Paul' },
     }],
+  },
+  // Three seats in a raising war: two long seats side by side on a phone.
+  three: {
+    ...game,
+    seats: game.seats.slice(0, 3),
+    bots: game.bots.slice(0, 2),
+    hand: {
+      ...hand, board: [], street: 'preflop', currentBet: 1_600, lastAggressor: 'Stilgar',
+      players: hand.players.slice(0, 3).map((p, i) => ({ ...p, folded: false, streetCommitted: [500, 950, 1_600][i], totalCommitted: [500, 950, 1_600][i] })),
+      actionLog: NAMES.slice(0, 3).map((player, i) => ({ player, type: 'raise' as const, amount: [500, 950, 1_600][i], street: 'preflop' as const })),
+    },
   },
   // The last two. Jessica is steady in one and reckless in the other: press "Double or nothing".
   duel: { ...lastTwo, playStyles: {} },

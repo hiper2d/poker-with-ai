@@ -175,7 +175,8 @@ const RING: Record<'portrait' | 'landscape', Record<number, [number, number, 'c'
     5: [[50, 104, 'c'], [1, 83, 'l'], [25, -12, 'c'], [75, -12, 'c'], [99, 83, 'r']],
     // Beside the board there is no room for the cards they show.
     4: [[50, 104, 'c'], [4, 10, 'l'], [50, -16, 'c'], [96, 10, 'r']],
-    3: [[50, 104, 'c'], [15, -10, 'l'], [85, -10, 'r']],
+    // Far enough apart for "raise · 7,750" on both, and for the face between them.
+    3: [[50, 104, 'c'], [1, -10, 'l'], [99, -10, 'r']],
     2: [[50, 104, 'c'], [50, -16, 'c']],
   },
   landscape: {
@@ -755,7 +756,7 @@ export default function GameRoom({
         </div>
       )}
       {daresOpen && <DareDialog dares={dares} onClose={() => setDaresOpen(false)} />}
-      <DareToast dares={dares} onOpen={openDares} />
+      <DareToast dares={dares} between={game.status === 'HAND_RESULTS'} onOpen={openDares} />
       {inviting && <InviteDialog gameId={game.id} onClose={() => setInviting(false)} />}
       {eventOpen && lastEvent && typeof lastEvent.msg === 'string' && (
         <div
@@ -1660,6 +1661,8 @@ const outText = (out: string[]) => `${nameList(out)} ${out.length > 1 || out[0] 
 function HandOutcome({ result, size, compact = false, crowded = false }: { result: ResultView; size: number; /** Below shown cards, which name the hand already. */ compact?: boolean; /** Many shown hands: on a low screen there is room for the result only. */ crowded?: boolean }) {
   // Several winners: a longer line, and why there are several is news also beside the shown cards.
   const several = result.title.includes(' · ');
+  // Three kinds of news at once lie on the cards of a low screen. The talk has all of it.
+  const full = crowded || [several, result.out.length, result.word, result.tell].filter(Boolean).length > 2;
   return (
     <div className={`chip-rise text-center ${compact ? (several ? 'mt-10' : 'mt-6') : ''}`}>
       <div className="font-serif leading-tight tabular-nums text-gold-pale" style={{ fontSize: compact && several ? size * 0.8 : size }}>
@@ -1671,8 +1674,8 @@ function HandOutcome({ result, size, compact = false, crowded = false }: { resul
           {outText(result.out)}
         </div>
       )}
-      {result.word && !(compact && (several || result.out.length)) && <div className={`mx-auto ${compact ? 'max-w-[190px]' : 'max-w-[24em]'} text-[12px] leading-snug text-gold-pale ${crowded ? '[@media(max-height:800px)]:hidden' : ''}`}>{result.word}</div>}
-      {result.tell && !(compact && result.word) && !(compact && (several || result.out.length)) && <div className={`mx-auto ${compact ? 'max-w-[190px]' : 'max-w-[24em]'} text-balance text-[12px] leading-snug text-gold-pale ${crowded ? '[@media(max-height:800px)]:hidden' : ''}`}>{result.tell}</div>}
+      {result.word && !(compact && (several || result.out.length)) && <div className={`mx-auto ${compact ? 'max-w-[190px]' : 'max-w-[24em]'} text-[12px] leading-snug text-gold-pale ${full ? '[@media(max-height:800px)]:hidden' : ''}`}>{result.word}</div>}
+      {result.tell && !(compact && result.word) && !(compact && (several || result.out.length)) && <div className={`mx-auto ${compact ? 'max-w-[190px]' : 'max-w-[24em]'} text-balance text-[12px] leading-snug text-gold-pale ${full ? '[@media(max-height:800px)]:hidden' : ''}`}>{result.tell}</div>}
       {/* No room for them under somebody's end. The table talk has them, too. */}
       {!(compact && (several || result.out.length || result.tell || result.word)) && result.notes.map((note) => (
         <div key={note} className="text-[11px] leading-snug text-sage">
@@ -1885,11 +1888,11 @@ function DuelDialog({ duel, onClose, onDuel }: { duel: Duel; onClose: () => void
 const dareCount = (dares: Dare[]): string => `Dares ${dares.filter((d) => d.state === 'done').length}/${dares.length}`;
 
 /**
- * Says so for a few seconds when a dare is done, or is one step away: that one once a night, the pill stays gold. What was so before the page
- * opened is no news.
+ * Says so for a few seconds when a dare is done, or is one step away: that one once a night and only between two hands, because a stranger
+ * was disturbed by it while they had a raise to answer. The pill is gold all the time. What was so before the page opened is no news.
  */
-function DareToast({ dares, onOpen }: { dares: Dare[]; onOpen: () => void }) {
-  const marks = dares.filter((d) => d.state === 'done' || d.near).map((d) => `${d.id}:${d.near ? 'near' : 'done'}`);
+function DareToast({ dares, between, onOpen }: { dares: Dare[]; between: boolean; onOpen: () => void }) {
+  const marks = dares.filter((d) => d.state === 'done' || (d.near && between)).map((d) => `${d.id}:${d.near ? 'near' : 'done'}`);
   const [told, setTold] = useState(marks);
   const [news, setNews] = useState<Dare | null>(null);
   const fresh = marks.filter((m) => !told.includes(m));
@@ -1911,9 +1914,9 @@ function DareToast({ dares, onOpen }: { dares: Dare[]; onOpen: () => void }) {
       type="button"
       role="status"
       onClick={() => { setNews(null); onOpen(); }}
-      // A dare within reach comes in the middle of a hand, so it keeps off the seats: in the felt's corner on a computer, on the talk on an upright phone, in the lower corner of one that lies.
+      // A dare within reach is no more than a hint, so it keeps off the seats: in the felt's corner on a computer, on the talk on an upright phone, in the lower corner of one that lies.
       className={`r-md fixed z-[45] w-max border bg-panel text-center shadow-theme backdrop-blur-xl ${done
-        ? 'row-in left-1/2 top-[68px] max-w-[88vw] -translate-x-1/2 border-gold px-5 py-2.5 lg:top-[206px]'
+        ? 'inset-x-0 top-[68px] mx-auto max-w-[88vw] border-gold px-5 py-2.5 lg:inset-x-auto lg:left-6 lg:top-[168px] lg:mx-0 lg:max-w-[250px]'
         : 'inset-x-0 mx-auto max-w-[88vw] border-gold/60 px-4 py-2 max-lg:portrait:bottom-[176px] max-lg:landscape:inset-x-auto max-lg:landscape:bottom-2 max-lg:landscape:left-2 max-lg:landscape:mx-0 max-lg:landscape:max-w-[230px] lg:inset-x-auto lg:left-6 lg:top-[168px] lg:mx-0 lg:max-w-[250px] text-balance'}`}
     >
       <span className="block text-[10px] uppercase tracking-[0.2em] text-gold">{done ? 'Dare done' : 'A dare within reach'}</span>
@@ -2327,7 +2330,7 @@ function MobileTopBar({
         <button
           key={lastEvent.id}
           onClick={onEvent}
-          className={`row-in min-w-0 flex-1 text-left font-serif leading-tight ${headline(game, lastEvent).length > 22 ? 'line-clamp-2 text-[15px]' : 'truncate text-[17px]'} ${lastEvent.messageType === 'PLAY_STYLE' || lastEvent.messageType === 'GAME_STORY' || isBigMoment(lastEvent) ? 'text-gold-pale' : 'text-cream'}`}
+          className={`row-in min-w-0 flex-1 text-left font-serif leading-tight ${headline(game, lastEvent).length > 16 ? 'line-clamp-2 text-[15px]' : 'truncate text-[17px]'} ${lastEvent.messageType === 'PLAY_STYLE' || lastEvent.messageType === 'GAME_STORY' || isBigMoment(lastEvent) ? 'text-gold-pale' : 'text-cream'}`}
         >
           {/* The cause doesn't fit here, and was cut in the middle. The talk below has the whole sentence. */}
           {lastEvent.messageType === 'PLAY_STYLE' ? headline(game, lastEvent).replace(/, because .*/, '.') : headline(game, lastEvent)}
@@ -3577,7 +3580,7 @@ function Rail({
           )}
           {heardFull.length > 0 && (
             <p className="flex-none px-4 pt-2 text-[12px] leading-snug text-sage">
-              {nameList(heardFull)} heard you, but words like that can&apos;t push {heardFull.length > 1 ? 'them' : heardFull[0]} any further.
+              {nameList(heardFull)} heard you, but words like that can&apos;t push {heardFull.length > 1 ? 'them any further' : `${heardFull[0]} any further: ${heardFull[0]} is ${styleOf(game, heardFull[0])} and ${feels(relationOf(game, heardFull[0], game.humanPlayerName), 'you')}`}.
             </p>
           )}
           {notice && (

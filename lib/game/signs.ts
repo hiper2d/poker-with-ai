@@ -175,7 +175,10 @@ export function lookLine(game: Pick<Game, 'looks' | 'handNumber' | 'status' | 'h
   if (seen) return { what, means: 'So far weak and good hands equally often' };
   const other = counts.find((c) => c.sign !== look.sign && (c.weak || c.good || c.tip));
   const meant = other && leaning(other);
-  return { what, means: meant ? `New to you. The other sign seems to mean a ${meant} hand` : other ? 'New to you, and the other sign has meant both' : 'See the cards to learn what it means' };
+  // Seen in other hands, but the cards never were.
+  const times = new Set(game.looks?.filter((l) => l.by === me && l.bot === look.bot && l.sign === look.sign).map((l) => l.hand)).size;
+  const known = times > 1 ? `Seen in ${times} hands, but never the cards` : 'New to you';
+  return { what, means: meant ? `${known}. The other sign seems to mean a ${meant} hand` : other ? `${known}, and the other sign has meant both` : 'See the cards to learn what it means' };
 }
 
 /** The looks that are over: a hand that is still being played has not kept its cards to itself yet. */

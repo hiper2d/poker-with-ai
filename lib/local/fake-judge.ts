@@ -15,11 +15,18 @@ const CLAIMS: [RegExp, string][] = [
   [/\b(aces|kings|queens|jacks|tens|nines|eights|sevens|sixes|monster|nuts|strong|unbeatable|flush|straight|full house|trips|pocket pair|(great|good|big) hand|i have it|like my cards|got you (beat|crushed))\b/i, 'strong'],
 ];
 
+/** What somebody says about the other's cards is no claim about their own: "You have nothing, chicken." */
+const aboutMine = (words: string): string =>
+  words
+    .split(/(?<=[.!?])\s+/)
+    .filter((said) => !/\b(you|your|you're)\b/i.test(said) || /\b(i|i'm|i've|my|me|got you)\b/i.test(said))
+    .join(' ');
+
 export function fakeAnswers({ evidence, pairs, claims }: TalkCase): Record<string, ChoiceAnswer> {
   const now = evidence.now as { speaker: string; words: string }[];
   const listeners = (evidence.listeners as { name: string }[]).map((l) => l.name);
   const answer = (choice: string): ChoiceAnswer => ({ choice, probabilities: { [choice]: 0.9 }, confidence: 0.9 });
-  const claimed = claims.map(({ claim, words }) => [claim, answer(CLAIMS.find(([pattern]) => pattern.test(words))?.[1] ?? 'nothing')] as const);
+  const claimed = claims.map(({ claim, words }) => [claim, answer(CLAIMS.find(([pattern]) => pattern.test(aboutMine(words)))?.[1] ?? 'nothing')] as const);
   return Object.fromEntries([
     ...claimed,
     ...pairs.flatMap(({ listener, speaker, style, relation }) => {

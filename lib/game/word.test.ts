@@ -55,6 +55,8 @@ describe('what was said', () => {
     expect(heard("Honestly, I don't have a strong hand at all")).toBe('weak');
     expect(heard('My hand is unbeatable')).toBe('strong');
     expect(heard('Nice coat, Vex')).toBeUndefined();
+    expect(heard('You have nothing, chicken')).toBeUndefined();
+    expect(heard('You are finished. I have the nuts')).toBe('strong');
   });
 
   it('the last word of a hand counts, and old hands are dropped', () => {

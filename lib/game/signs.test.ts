@@ -118,6 +118,7 @@ describe('what the player reads', () => {
     expect(line([look({ hand: 1 }), now])!.means).toBe('So far less than top pair, seen once');
     expect(line([look({ hand: 1 }), look({ hand: 2, had: 'good' }), now])!.means).toBe('So far weak and good hands equally often');
     expect(line([look({ hand: 1, sign: 'leans', had: 'good' }), now])!.means).toBe('New to you. The other sign seems to mean a good hand');
+    expect(line([look({ hand: 1, sign: 'leans', had: 'good' }), look({ hand: 2, had: undefined }), now])!.means).toBe('Seen in 2 hands, but never the cards. The other sign seems to mean a good hand');
     expect(line([look({ hand: 1, sign: 'leans', had: 'good' }), look({ hand: 2, sign: 'leans' }), now])!.means).toBe('New to you, and the other sign has meant both');
   });
   it('says at the end what it meant now', () => {
