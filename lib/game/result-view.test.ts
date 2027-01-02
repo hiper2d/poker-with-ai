@@ -34,6 +34,18 @@ describe('resultView', () => {
     expect(view({ winners: [{ name: 'Paul', amountWon: 1_800 }], showdown: [{ name: 'Vex', cards: ['Qs', '7d'], hand: 'Q High' }], tell })?.tell).toBe('Vex was bold: 900 on Q High. Your doing.');
   });
 
+  it('says whom the hand made scared or reckless, when nothing else is to be told', () => {
+    const winners = [{ name: 'Paul', amountWon: 3_000 }];
+    const news = (style: 'scared' | 'reckless' | 'bold', over: object = {}, hand: Partial<HandRecord> = {}) =>
+      resultView(gameWith({ handHistory: [record({ winners, ...hand })], playStyles: { Vex: { style, since: 4, ...over } } }))?.tell;
+    expect(news('reckless')).toBe('Vex is reckless now. Wait for a good hand.');
+    expect(news('scared')).toBe('Vex is scared now. A good time to bluff.');
+    expect([news('bold'), news('scared', { since: 3 }), news('reckless', { talk: 4 })]).toEqual([undefined, undefined, undefined]);
+    expect(news('reckless', {}, { tell: { name: 'Vex', style: 'bold', put: 900, by: 'Paul' }, showdown: [{ name: 'Vex', cards: ['Qs', '7d'], hand: 'Q High' }] })).toContain('Your doing');
+    const out = gameWith({ handHistory: [record({ winners })], playStyles: { Mara: { style: 'scared', since: 4 } } });
+    expect(resultView(out)?.tell).toBeUndefined(); // Mara is out
+  });
+
   it('stays when the hand decided the game', () => {
     const handHistory = [record({ winners: [{ name: 'Vex', amountWon: 1 }] })];
     expect(resultView(gameWith({ status: 'GAME_OVER', handHistory }))?.title).toBe('Vex wins 1');

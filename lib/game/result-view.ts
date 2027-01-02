@@ -6,6 +6,7 @@ import { blindLevelForHand } from '@/lib/game/flow';
 import { bondText } from '@/lib/game/bond';
 import { tellText } from '@/lib/game/tell';
 import { unseenText, wordText } from '@/lib/game/word';
+import type { PlayStyle } from '@/lib/game/play-style';
 import { nameList } from '@/lib/game/name-list';
 import type { Game, HandRecord } from '@/models/game';
 
@@ -22,7 +23,7 @@ export interface ResultView {
   out: string[];
   /** Chips that went back, or blinds that go up: what would otherwise surprise. */
   notes: string[];
-  /** What a wild mood threw in, and whose doing that was (lib/game/tell.ts). Or what a friend or an enemy did (lib/game/bond.ts). */
+  /** What a wild mood threw in, and whose doing that was (lib/game/tell.ts). Or what a friend or an enemy did (lib/game/bond.ts), or whom it made scared or reckless. */
   tell?: string;
   /** Whether somebody's word about their cards was good (lib/game/word.ts). */
   word?: string;
@@ -51,12 +52,24 @@ export function chipsOf(game: Game, name: string): number {
 }
 
 /** The hand that was just settled, or null while one is being played. */
-export function resultView(game: Pick<Game, 'handHistory' | 'handNumber' | 'status' | 'humanPlayerName' | 'claims'> & { hand?: Game['hand'] }): ResultView | null {
+export function resultView(game: Pick<Game, 'handHistory' | 'handNumber' | 'status' | 'humanPlayerName' | 'claims' | 'playStyles' | 'seats'> & { hand?: Game['hand'] }): ResultView | null {
   const record = game.handHistory[game.handHistory.length - 1];
   if (!isSettled(game) || !record || record.handNumber !== game.handNumber) return null;
   const view = recordView(record, game.humanPlayerName, game.status === 'HAND_RESULTS');
-  const unseen = unseenText(game, record, game.humanPlayerName);
-  return view && unseen ? { ...view, word: unseen } : view;
+  if (!view) return null;
+  const word = unseenText(game, record, game.humanPlayerName) ?? view.word;
+  const tell = view.tell ?? (word || game.status !== 'HAND_RESULTS' ? undefined : moodNews(game));
+  return { ...view, ...(word ? { word } : {}), ...(tell ? { tell } : {}) };
+}
+
+/** Somebody whom this hand made scared or reckless, and what that is good for: the next hands are the time to use it. */
+function moodNews(game: Pick<Game, 'handNumber' | 'playStyles' | 'seats'>): string | undefined {
+  const use: Partial<Record<PlayStyle, string>> = { reckless: 'Wait for a good hand', scared: 'A good time to bluff' };
+  for (const { name, status } of game.seats) {
+    const state = game.playStyles?.[name];
+    // What words did is in the talk already.
+    if (status === 'active' && state?.since === game.handNumber && state.talk !== game.handNumber && use[state.style]) return `${name} is ${state.style} now. ${use[state.style]}.`;
+  }
 }
 
 /** Any settled hand. `more` when another hand follows, which may have higher blinds. */
