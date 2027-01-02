@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { applyTheme, THEMES, useTheme } from '@/components/ThemeSwitcher';
 import {
   advanceChat,
@@ -12,6 +13,7 @@ import {
   continueChat,
   humanAction,
   nextHand,
+  allOrNothing,
   passTurn,
   skipToEnd,
   takeOver,
@@ -30,6 +32,7 @@ import InviteDialog from '@/components/InviteDialog';
 import { showOffer } from '@/lib/game/show';
 import { claimOf, trustOf, TRUST_MEANS, wordOf, worthText } from '@/lib/game/word';
 import { bothAlike, GOOD_MEANS, canWatch, countText, EASE, lookLine, pastLooks, signCounts, SIGNS, times } from '@/lib/game/signs';
+import { duelOf, type Duel } from '@/lib/game/duel';
 import { canPlayOut } from '@/lib/game/play-out';
 import { watchTable } from '@/lib/watch-table';
 import { turnEnds } from '@/lib/game/clock';
@@ -623,6 +626,23 @@ export default function GameRoom({
     }
   }, []);
 
+  const onDuel = useCallback(async () => {
+    setActing(true);
+    actingRef.current = true;
+    setError(null);
+    try {
+      const res = await allOrNothing(gameRef.current.id);
+      setHeardEnough([]);
+      await present(res.game, res.messages);
+      setPumpTick((t) => t + 1);
+    } catch (e) {
+      setError(playerMessage(e));
+    } finally {
+      actingRef.current = false;
+      setActing(false);
+    }
+  }, [present]);
+
   const onShow = useCallback(async () => {
     setActing(true);
     actingRef.current = true;
@@ -859,7 +879,7 @@ export default function GameRoom({
               acting={acting}
               onAction={onHumanAction}
               onNextHand={onNextHand}
-              onShow={onShow} onLook={onLook}
+              onShow={onShow} onDuel={onDuel} onLook={onLook}
               onSkip={onSkip}
               autoDeal={autoDeal}
               onAutoDeal={onWatch}
@@ -885,7 +905,7 @@ export default function GameRoom({
                 acting={acting}
                 onAction={onHumanAction}
                 onNextHand={onNextHand}
-                onShow={onShow} onLook={onLook}
+                onShow={onShow} onDuel={onDuel} onLook={onLook}
                 onSkip={onSkip}
                 autoDeal={autoDeal}
                 onAutoDeal={onWatch}
@@ -1052,7 +1072,7 @@ export default function GameRoom({
 
         {dialogs}
 
-        <HeroBar game={game} messages={messages} paused={paused} myTurn={myTurn} acting={acting} onAction={onHumanAction} onNextHand={onNextHand} onShow={onShow} onLook={onLook} onSkip={onSkip} autoDeal={autoDeal} onAutoDeal={onWatch} />
+        <HeroBar game={game} messages={messages} paused={paused} myTurn={myTurn} acting={acting} onAction={onHumanAction} onNextHand={onNextHand} onShow={onShow} onDuel={onDuel} onLook={onLook} onSkip={onSkip} autoDeal={autoDeal} onAutoDeal={onWatch} />
       </div>
 
       <Rail
@@ -1647,7 +1667,7 @@ function HandOutcome({ result, size, compact = false, crowded = false }: { resul
         </div>
       )}
       {result.word && !(compact && (several || result.out.length)) && <div className={`mx-auto ${compact ? 'max-w-[190px]' : 'max-w-[24em]'} text-[12px] leading-snug text-gold-pale ${crowded ? '[@media(max-height:800px)]:hidden' : ''}`}>{result.word}</div>}
-      {result.tell && !(compact && result.word) && !(compact && (several || result.out.length)) && <div className={`mx-auto ${compact ? 'max-w-[190px]' : 'max-w-[24em]'} text-[12px] leading-snug text-gold-pale ${crowded ? '[@media(max-height:800px)]:hidden' : ''}`}>{result.tell}</div>}
+      {result.tell && !(compact && result.word) && !(compact && (several || result.out.length)) && <div className={`mx-auto ${compact ? 'max-w-[190px]' : 'max-w-[24em]'} text-balance text-[12px] leading-snug text-gold-pale ${crowded ? '[@media(max-height:800px)]:hidden' : ''}`}>{result.tell}</div>}
       {/* No room for them under somebody's end. The table talk has them, too. */}
       {!(compact && (several || result.out.length || result.tell || result.word)) && result.notes.map((note) => (
         <div key={note} className="text-[11px] leading-snug text-sage">
@@ -1807,6 +1827,47 @@ function DareDialog({ dares, onClose }: { dares: Dare[]; onClose: () => void }) 
         <DareList dares={dares} />
         <div className="mt-5 flex justify-end">
           <button onClick={onClose} className="r-sm border border-line px-4 py-2 text-[13px] text-sage transition hover:border-gold hover:text-cream">Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Two are left, and one of them is a character: the offer to settle it with one hand (lib/game/duel.ts). */
+function DuelButton({ game, acting, onDuel, className = '' }: { game: Game; acting: boolean; onDuel: () => void; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const duel = duelOf(game, game.humanPlayerName);
+  if (!duel) return null;
+  return (
+    <>
+      <Button variant="dark" size="lg" onClick={() => setOpen(true)} disabled={acting} className={`uppercase tracking-[0.08em] ${className}`}>All or nothing</Button>
+      {/* In the body: the bar around the buttons scrolls, and would cut it off. */}
+      {open && createPortal(<DuelDialog duel={duel} onClose={() => setOpen(false)} onDuel={() => { setOpen(false); onDuel(); }} />, document.body)}
+    </>
+  );
+}
+
+function DuelDialog({ duel, onClose, onDuel }: { duel: Duel; onClose: () => void; onDuel: () => void }) {
+  useEscape(onClose);
+  const { rival, stake, left, rivalLeft, accepts, answer } = duel;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-5 backdrop-blur-md" onClick={onClose}>
+      <div role="dialog" aria-label="All or nothing" className="r-md max-h-full w-full max-w-sm overflow-y-auto border border-line bg-panel p-5 shadow-theme" onClick={(e) => e.stopPropagation()}>
+        <h2 className="font-serif text-2xl leading-tight text-cream">All or nothing</h2>
+        <p className="mt-2 text-[14px] leading-snug text-parchment">
+          You and {rival} each put in {stake.toLocaleString('en-US')} before the cards are dealt. Nobody can fold, and the chances are even.
+        </p>
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px] leading-snug">
+          <dt className="text-sage">If you win</dt>
+          <dd className="text-cream">{rivalLeft ? `${rival} has ${rivalLeft.toLocaleString('en-US')} left` : 'the night is yours'}</dd>
+          <dt className="text-sage">If you lose</dt>
+          <dd className="text-cream">{left ? `you have ${left.toLocaleString('en-US')} left` : `${rival} takes the night`}</dd>
+        </dl>
+        <p className="mt-4 text-[14px] leading-snug text-gold-pale">{answer}</p>
+        {!accepts && <p className="mt-1 text-[13px] leading-snug text-sage">What you say at the table can change a mood. So can the next pots.</p>}
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="dark" onClick={onClose}>{accepts ? 'Not now' : 'Close'}</Button>
+          {accepts && <Button variant="gold" onClick={onDuel}>Put it all in</Button>}
         </div>
       </div>
     </div>
@@ -2407,6 +2468,7 @@ function ActionPanel({
   onAction,
   onNextHand,
   onShow,
+  onDuel,
   onLook,
   onSkip,
   autoDeal,
@@ -2424,6 +2486,7 @@ function ActionPanel({
   onAction: (type: ActionType, amount?: number) => void;
   onNextHand: () => void;
   onShow: () => void;
+  onDuel: () => void;
   onLook: () => void;
   rail: boolean;
 }) {
@@ -2505,8 +2568,10 @@ function ActionPanel({
       )}
 
       {game.status === 'HAND_RESULTS' ? (
-        <div className={rail ? 'flex flex-col gap-2' : 'flex gap-2'}>
+        // With the last two there can be three buttons here.
+        <div className={rail ? 'flex flex-col gap-2' : `flex gap-2 ${offer && duelOf(game, me.name) ? '[&>button]:!px-2 [&>button]:!text-[12px]' : ''}`}>
           {offer && <Button variant="dark" size="lg" onClick={onShow} disabled={acting} className="w-full uppercase tracking-[0.08em]">{offer.label}</Button>}
+          <DuelButton game={game} acting={acting} onDuel={onDuel} className="w-full" />
           <Button variant="gold" size="lg" onClick={onNextHand} disabled={acting || !runsTable(game)} className="w-full uppercase tracking-[0.08em]">
             {!runsTable(game) ? <DealsNext game={game} /> : acting ? 'One moment…' : 'Deal next hand'}
           </Button>
@@ -2820,6 +2885,7 @@ function HeroBar({
   onAction,
   onNextHand,
   onShow,
+  onDuel,
   onLook,
   onSkip,
   autoDeal,
@@ -2837,6 +2903,7 @@ function HeroBar({
   onAction: (type: ActionType, amount?: number) => void;
   onNextHand: () => void;
   onShow: () => void;
+  onDuel: () => void;
   onLook: () => void;
 }) {
   const hand = game.hand;
@@ -2919,16 +2986,17 @@ function HeroBar({
         {offer && (
           <>
             {offer.hint && <span className="hidden text-[13px] text-sage sm:inline">{offer.hint}</span>}
-            <Button variant="dark" size="lg" onClick={onShow} disabled={acting} className="uppercase tracking-[0.08em]">{offer.label}</Button>
+            <Button variant="dark" size="lg" onClick={onShow} disabled={acting} className="whitespace-nowrap uppercase tracking-[0.08em]">{offer.label}</Button>
           </>
         )}
+        {game.status === 'HAND_RESULTS' && <DuelButton game={game} acting={acting} onDuel={onDuel} className="whitespace-nowrap" />}
         {game.status === 'HAND_RESULTS' && (
           <Button
             variant="gold"
             size="lg"
             onClick={onNextHand}
             disabled={acting || !runsTable(game)}
-            className="uppercase tracking-[0.08em]"
+            className="whitespace-nowrap uppercase tracking-[0.08em]"
           >
             {!runsTable(game) ? <DealsNext game={game} /> : acting ? 'One moment…' : 'Deal next hand'}
           </Button>
@@ -3394,7 +3462,7 @@ function Rail({
               }
               const isSystem = m.messageType === 'GAME_STORY';
               const mine = m.authorName === game.humanPlayerName && !isSystem;
-              const scene = m.messageType === 'GAME_STORY' ? sceneUrlOf(game) : undefined;
+              const scene = isSystem && m.handNumber === 0 ? sceneUrlOf(game) : undefined;
               return (
                 <ChatBubble
                   key={m.id}

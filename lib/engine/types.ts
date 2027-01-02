@@ -65,6 +65,8 @@ export interface HandState {
   posted?: { small?: string; big: string };
   smallBlind: number;
   bigBlind: number;
+  /** Everything went in before the cards were dealt (lib/game/duel.ts), so nobody's moves say anything about them. */
+  blind?: true;
 }
 
 export interface HandResult {

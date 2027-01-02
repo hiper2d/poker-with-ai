@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, watch, sign, meant, lie, friend, four, tell, split, bluff, mine, shown, side, out, won, stopped or bill). The hand waits on
+ * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, watch, sign, meant, lie, friend, four, tell, split, bluff, mine, shown, side, duel, dare, out, won, stopped or bill). The hand waits on
  * the human, so GameRoom's pumps stop immediately and no server action ever fires.
  * Names/stacks deliberately include the longest realistic strings (model tags, five-digit
  * stacks, "raise 12,000" action lines) — this page exists to catch layout overflow.
@@ -116,6 +116,7 @@ const uncalled: Game = {
   },
   handHistory: [{ ...settled.handHistory[0], eliminated: [], showdown: undefined, potSize: 2_750 }],
 };
+const lastTwo: Game = { ...uncalled, seats: uncalled.seats.map((s) => (['Paul', 'Jessica'].includes(s.name) ? s : { ...s, stack: 0, status: 'eliminated' as const, eliminatedInHand: 2 })), handHistory: [{ ...uncalled.handHistory[0], winners: [{ name: 'Paul', amountWon: 2_750 }] }] };
 const facing: Game = {
   ...game,
   hand: { ...hand, actionLog: [...hand.actionLog, { player: 'Jessica', type: 'bet', amount: 900, street: 'flop' }] },
@@ -186,6 +187,9 @@ const SHOWS: Record<string, Game> = {
       showdown: [SHOWN[0], SHOWN[1], SHOWN[3]], tell: { name: 'Jessica', style: 'reckless', put: 9_100, by: 'Paul' },
     }],
   },
+  // The last two. Jessica is steady in one and reckless in the other: press "All or nothing".
+  duel: { ...lastTwo, playStyles: {} },
+  dare: { ...lastTwo, playStyles: { Jessica: { style: 'reckless', since: 3 } } },
   out: { ...settled, seats: without(['Paul', 'Feyd']) },
   won: {
     ...settled,

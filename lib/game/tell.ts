@@ -52,9 +52,10 @@ function gaveUp(game: Table, hand: Pick<HandState, 'players' | 'bigBlind' | 'act
  */
 export function tellOf(
   game: Table,
-  hand: Pick<HandState, 'players' | 'board' | 'bigBlind' | 'actionLog'>,
+  hand: Pick<HandState, 'players' | 'board' | 'bigBlind' | 'actionLog' | 'blind'>,
   result: Pick<HandResult, 'showdown' | 'returned' | 'winners'>,
 ): Tell | undefined {
+  if (hand.blind) return undefined;
   if (!result.showdown) return gaveUp(game, hand, result);
   if (hand.board.length < 5) return undefined;
   const tells = result.showdown.flatMap(({ name, cards }): Tell[] => {

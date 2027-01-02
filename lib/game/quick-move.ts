@@ -47,3 +47,11 @@ export function quickMove(hand: HandState, style: PlayStyle, random: () => numbe
   if (legal.actions.includes('check')) return { player: player.name, type: 'check' };
   return { player: player.name, type: mood > 0.25 + price * 0.8 ? 'call' : 'fold' };
 }
+
+/** Everything in, or whatever comes closest to it. Always legal. */
+export function allIn(hand: HandState): { type: 'bet' | 'raise' | 'call' | 'check'; amount?: number } {
+  const { actions, maxRaiseTo } = legalActions(hand);
+  const raise = actions.find((a) => a === 'bet' || a === 'raise');
+  if (raise) return { type: raise as 'bet' | 'raise', amount: maxRaiseTo };
+  return { type: actions.includes('check') ? 'check' : 'call' };
+}

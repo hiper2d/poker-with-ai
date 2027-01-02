@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { dealDuel, duelOf } from '@/lib/game/duel';
+import { eventLine } from '@/lib/ai/context/history';
+import { eventFeed, headline, newestBanner } from '@/lib/game/event-feed';
+import { payOut } from '@/lib/game/hand-step';
+import type { PlayStyle } from '@/lib/game/play-style';
+import { runOut } from '@/lib/game/result-view';
+import { gameWith, msg } from '@/lib/game/test-fixtures';
+import type { Game, Seat } from '@/models/game';
+
+const seat = (seatIndex: number, name: string, stack: number, isHuman = false): Seat => ({ seatIndex, name, isHuman, stack, status: stack ? 'active' : 'eliminated' });
+const two = (mine: number, theirs: number, style: PlayStyle = 'steady'): Game =>
+  gameWith({ seats: [seat(0, 'Paul', mine, true), seat(1, 'Vex', theirs), seat(2, 'Mara', 0)], playStyles: { Vex: { style, since: 1 } } });
+
+describe('duelOf', () => {
+  it('is for a person and a character who are the last two, between hands', () => {
+    expect(duelOf(two(5000, 5000), 'Paul')).toMatchObject({ rival: 'Vex', stake: 5000, left: 0, rivalLeft: 0 });
+    expect(duelOf({ ...two(5000, 5000), status: 'BETTING' }, 'Paul')).toBeNull();
+    expect(duelOf(two(0, 5000), 'Paul')).toBeNull();
+    const three = two(5000, 5000);
+    three.seats[2] = seat(2, 'Mara', 100);
+    expect(duelOf(three, 'Paul')).toBeNull();
+    const small = two(5000, 5000);
+    small.seats.pop();
+    expect(duelOf({ ...small, handNumber: 9 }, 'Paul')).toBeNull();
+    expect(duelOf({ ...small, handNumber: 10 }, 'Paul')).not.toBeNull();
+    const friends = two(5000, 5000);
+    friends.bots = friends.bots.filter((b) => b.name !== 'Vex');
+    expect(duelOf(friends, 'Paul')).toBeNull();
+  });
+
+  it('depends on the mood and on who is ahead', () => {
+    const says = (mine: number, theirs: number) =>
+      (['scared', 'cautious', 'steady', 'bold', 'reckless'] as const).filter((s) => duelOf(two(mine, theirs, s), 'Paul')!.accepts);
+    expect(says(1000, 29_000)).toEqual(['reckless']);
+    expect(says(10_000, 20_000)).toEqual(['bold', 'reckless']);
+    expect(says(15_000, 15_000)).toEqual(['steady', 'bold', 'reckless']);
+    expect(says(24_000, 6000)).toEqual(['cautious', 'steady', 'bold', 'reckless']);
+  });
+
+  it('says why not, and what mood would do', () => {
+    expect(duelOf(two(10_000, 20_000), 'Paul')!.answer).toBe('Vex is steady and ahead of you, and says no. If Vex were bold, it would be a yes.');
+    expect(duelOf(two(5000, 25_000, 'bold'), 'Paul')!.answer).toBe('Vex is bold and has more than twice your chips, and says no. If Vex were reckless, it would be a yes.');
+    expect(duelOf(two(20_000, 10_000, 'scared'), 'Paul')!.answer).toBe('Vex is scared and not desperate yet, and says no. If Vex were steady, it would be a yes.');
+    expect(duelOf(two(20_000, 10_000), 'Paul')!.answer).toBe('Vex is steady and behind, and says yes.');
+  });
+});
+
+describe('dealDuel', () => {
+  it('is the headline while the board runs out', () => {
+    const game = two(9000, 21_000, 'reckless');
+    const log = dealDuel(game, 'Paul', duelOf(game, 'Paul')!).map((m, i) => msg(i, m.messageType, m.msg as string, 'GM', m.handNumber));
+    expect(headline(game, newestBanner(log)!)).toBe('All or nothing: 9,000 each');
+    expect(eventFeed(game, log, true).map((i) => i.kind)).toEqual(['deal', 'allIn', 'board']);
+    // The characters read it, too.
+    expect(eventLine(log[1], 'Vex')).toBe('Paul offers all or nothing, and Vex, reckless, takes it. 9,000 each on one hand, before anybody has seen a card.');
+  });
+
+  it('puts the same in for both, whatever the stacks and blinds are, and about half are won', () => {
+    let won = 0;
+    let decided = 0;
+    for (let i = 0; i < 600; i++) {
+      const stacks = [[3000, 27_000], [27_000, 3000], [15_000, 15_000], [60, 29_940], [29_940, 60], [130, 29_870]][i % 6];
+      const game = two(stacks[0], stacks[1], 'reckless');
+      game.buttonSeat = i % 2;
+      const duel = duelOf(game, 'Paul')!;
+      const says = dealDuel(game, 'Paul', duel);
+      const hand = game.hand!;
+      expect(hand.complete).toBe(true);
+      expect(hand.board).toHaveLength(5);
+      expect(runOut(0, hand)).toEqual([0, 3, 4, 5]);
+      expect(says.map((m) => m.messageType)).toEqual(['GAME_ACTION', 'GAME_ACTION', 'BOARD']);
+      const { result } = payOut(game, hand);
+      expect(Math.abs(result.stackDeltas.Paul)).toBe(result.winners.length > 1 ? 0 : duel.stake);
+      expect(game.seats[0].stack + game.seats[1].stack).toBe(30_000);
+      // Cards that nobody had seen say nothing about a mood.
+      expect(game.handHistory.at(-1)!.tell).toBeUndefined();
+      if (result.stackDeltas.Paul) decided++;
+      if (result.stackDeltas.Paul > 0) won++;
+    }
+    expect(won / decided).toBeGreaterThan(0.4);
+    expect(won / decided).toBeLessThan(0.6);
+  });
+});

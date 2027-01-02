@@ -147,6 +147,12 @@ export default function RulesPage() {
             and reckless rivals sometimes show you a bluff, too.
           </li>
           <li>
+            <span className="text-cream">All or nothing.</span> When only you and one rival are left, you can offer to settle it: both put in the
+            same chips before the cards are dealt, and the chances are even. A reckless rival always says yes, a bold one unless you have
+            less than half of their chips, a steady one unless they are ahead, a cautious one only when nearly broke, and a scared one never.
+            At a table for two you can offer it after ten hands.
+          </li>
+          <li>
             <span className="text-cream">They remember the last night.</span> When a night is over, the host can play the same
             characters again. Everybody gets new chips, but they keep what they feel about you, and whoever you sent home
             likes you a little less.

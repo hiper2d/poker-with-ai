@@ -20,7 +20,7 @@ const HIDDEN = ['COMPACTION', 'GM_ROUTER_SELECTION', 'WORD'];
 const EVENTS = ['GAME_ACTION', 'BOARD', 'HAND_RESULT', 'SHOWN', ...HIDDEN];
 
 export const isAllIn = (m: Pick<GameMessage, 'messageType' | 'msg'>): boolean =>
-  m.messageType === 'GAME_ACTION' && typeof m.msg === 'string' && m.msg.endsWith(' and is all in.');
+  m.messageType === 'GAME_ACTION' && typeof m.msg === 'string' && (m.msg.endsWith(' and is all in.') || m.msg.includes(' offers all or nothing, '));
 
 /** The moments worth another look than a check. */
 export const isBigMoment = (m: Pick<GameMessage, 'messageType' | 'msg'>): boolean => m.messageType === 'HAND_RESULT' || m.messageType === 'SHOWN' || isAllIn(m);
@@ -124,6 +124,8 @@ function boardLine(game: Pick<Game, 'humanPlayerName' | 'hand'>, m: GameMessage)
  */
 export function headline(game: Pick<Game, 'handHistory' | 'humanPlayerName' | 'hand'>, m: GameMessage): string {
   const text = String(m.msg);
+  // Nobody has a move to make in such a hand, so the blinds are no news.
+  if (m.messageType !== 'HAND_RESULT' && game.hand?.blind && game.hand.handNumber === m.handNumber) return `All or nothing: ${Math.min(...game.hand.players.map((p) => p.startingStack)).toLocaleString('en-US')} each`;
   if (m.messageType === 'BOARD') return boardLine(game, m);
   if (m.messageType === 'GAME_ACTION' && m.authorName === 'GM') {
     const blinds = text.match(/^Hand #\d+: ([^.]*\.)/)?.[1];

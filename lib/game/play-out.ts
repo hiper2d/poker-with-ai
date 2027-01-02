@@ -3,11 +3,11 @@
  * has gone out and wants to know how it ended. Same deck, same rules, same payouts as every other hand; only
  * the moves come from lib/game/quick-move.ts. Pure: it changes the copy of the game it is given.
  */
-import { applyAction, legalActions } from '@/lib/engine/betting';
+import { applyAction } from '@/lib/engine/betting';
 import type { NewMessage } from '@/lib/actions/messages';
 import type { FeelingChanges } from '@/lib/game/feelings';
 import { dealHand, fromGm, payOut, wentOut } from '@/lib/game/hand-step';
-import { quickMove } from '@/lib/game/quick-move';
+import { allIn, quickMove } from '@/lib/game/quick-move';
 import { relationChanges, type RelationChange } from '@/lib/game/relations';
 import { styleChanges, styleOf, type StyleChange } from '@/lib/game/play-style';
 import { GAME_STATES, type Game } from '@/models/game';
@@ -71,11 +71,4 @@ export function playOut(game: Game, random: () => number = Math.random): PlayedO
   says.push(fromGm(game, 'GAME_STORY', `${champion.name} takes it all. The table goes quiet.`));
   // Whoever has gone home has no style any more, but they still know whom they hate.
   return { says, feel: { styles: [...styles.values()].filter((c) => c.name === champion.name), relations: [...relations.values()] }, last };
-}
-
-function allIn(hand: Parameters<typeof legalActions>[0]): { type: 'bet' | 'raise' | 'call' | 'check'; amount?: number } {
-  const { actions, maxRaiseTo } = legalActions(hand);
-  const raise = actions.find((a) => a === 'bet' || a === 'raise');
-  if (raise) return { type: raise as 'bet' | 'raise', amount: maxRaiseTo };
-  return { type: actions.includes('check') ? 'check' : 'call' };
 }

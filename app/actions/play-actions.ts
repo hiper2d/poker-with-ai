@@ -22,6 +22,7 @@ import { WAITING, withLease } from '@/lib/game/lease';
 import { chatBudget, liveBots, resultReplies, resultSpeakers, shouldRouteReaction } from '@/lib/game/chat-router';
 import { routeChat } from '@/lib/ai/pit-boss';
 import { isAiCallError, isResponseFormatFailure, type AiCallError } from '@/lib/ai/errors';
+import { dealDuel, duelOf } from '@/lib/game/duel';
 import { actionMessage, boardMessage, dealHand, fromGm, payOut, wentOut } from '@/lib/game/hand-step';
 import { botShows, showHand } from '@/lib/game/show';
 import { proofOf, wordText } from '@/lib/game/word';
@@ -563,38 +564,56 @@ export const takeOver = gameAction('takeOver', { anyPlayer: true }, async ({ gam
 export const nextHand = gameAction(
   'nextHand',
   { expectState: [GAME_STATES.HAND_RESULTS], drives: true },
+  (ctx: ActionContext): Promise<PlayResult> => dealOn(ctx, dealHand),
+);
+
+/** "All or nothing": the next hand with everything in, when the last two are this person and a character that says yes (lib/game/duel.ts). */
+export const allOrNothing = gameAction(
+  'allOrNothing',
+  { expectState: [GAME_STATES.HAND_RESULTS], anyPlayer: true },
   async (ctx: ActionContext): Promise<PlayResult> => {
-    let game = ctx.game;
-    readAt.set(game, stepOf(game));
-    if (nextState(game) === GAME_STATES.BETTING) {
-      // What the bots said in this hand and about its result is judged once, now that it is all said.
-      const messages = await fetchMessages(game.id);
-      const talk = messages.filter((m) => m.handNumber === game.handNumber && ['TABLE_TALK', 'BOT_ANSWER'].includes(m.messageType));
-      if (talk.length) {
-        const before = messages.filter((m) => m.handNumber < game.handNumber || m.messageType === 'HUMAN_PLAYER_MESSAGE');
-        await hearWords(game, talk, before, await getApiKeysForUser(game.createdBy));
-      }
-      try {
-        await startNextHand(game);
-      } catch (error) {
-        if (!(error instanceof StaleStepError)) throw error;
-        // A friend sat down while the talk was judged: deal them in. Or another page has dealt already.
-        const fresh = (await db.collection(COLLECTIONS.games).doc(game.id).get()).data() as Game;
-        if (fresh.status !== GAME_STATES.HAND_RESULTS) return waitingResult(ctx, fresh);
-        game = fresh;
-        readAt.set(game, stepOf(game));
-        await startNextHand(game);
-      }
-    }
-    // Otherwise it is over: leave the game untouched — the pump ends it on its next tick.
-    return {
-      game: ctx.view(game),
-      messages: await fetchMessages(game.id),
-      progressed: true,
-      gameError: laneError(game, 'game'),
-    };
+    const duel = duelOf(ctx.game, ctx.me);
+    if (!duel?.accepts) throw new PlayerError(duel ? duel.answer : 'There is nobody to offer it to.');
+    return dealOn(ctx, (game) => {
+      // A friend may have taken the character's place in the meantime, and nobody asked them.
+      if (duelOf(game, ctx.me)?.rival !== duel.rival) throw new PlayerError('The table has changed. Nothing was dealt.');
+      return dealDuel(game, ctx.me, duel);
+    });
   },
 );
+
+/** Move on from a result: judge what was said, then deal. */
+async function dealOn(ctx: ActionContext, deal: (game: Game) => NewMessage[]): Promise<PlayResult> {
+  let game = ctx.game;
+  readAt.set(game, stepOf(game));
+  if (nextState(game) === GAME_STATES.BETTING) {
+    // What the bots said in this hand and about its result is judged once, now that it is all said.
+    const messages = await fetchMessages(game.id);
+    const talk = messages.filter((m) => m.handNumber === game.handNumber && ['TABLE_TALK', 'BOT_ANSWER'].includes(m.messageType));
+    if (talk.length) {
+      const before = messages.filter((m) => m.handNumber < game.handNumber || m.messageType === 'HUMAN_PLAYER_MESSAGE');
+      await hearWords(game, talk, before, await getApiKeysForUser(game.createdBy));
+    }
+    try {
+      await saveGame(game, deal(game));
+    } catch (error) {
+      if (!(error instanceof StaleStepError)) throw error;
+      // A friend sat down while the talk was judged: deal them in. Or another page has dealt already.
+      const fresh = (await db.collection(COLLECTIONS.games).doc(game.id).get()).data() as Game;
+      if (fresh.status !== GAME_STATES.HAND_RESULTS) return waitingResult(ctx, fresh);
+      game = fresh;
+      readAt.set(game, stepOf(game));
+      await saveGame(game, deal(game));
+    }
+  }
+  // Otherwise it is over: leave the game untouched — the pump ends it on its next tick.
+  return {
+    game: ctx.view(game),
+    messages: await fetchMessages(game.id),
+    progressed: true,
+    gameError: laneError(game, 'game'),
+  };
+}
 
 /**
  * "Skip to the end": everybody who is left plays the night out at once, without a model call, so a used-up
