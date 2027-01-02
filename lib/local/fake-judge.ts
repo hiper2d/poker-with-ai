@@ -3,10 +3,10 @@ import type { ChoiceAnswer } from '@hiper2d/ai-agents/decisions';
 import type { TalkCase } from '@/lib/game/talk';
 
 const HEARD: [RegExp, string, string][] = [
-  [/\b(idiot|loser|coward|cheat|stupid|pathetic|hate)\b/i, 'provokes', 'colder'],
-  [/\b(crush|destroy|careful|afraid|broke|nuts)\b/i, 'frightens', 'nothing'],
-  [/\b(relax|easy|sorry|breathe)\b/i, 'calms', 'warmer'],
-  [/\b(nice|great|love|friend|well played|respect|kind|glad|class|thanks?|like you|admire)\b/i, 'encourages', 'warmer'],
+  [/\b(idiots?|losers?|cowards?|cowardly|cheat(er|ing)?|stupid|pathetic|hate|fools?|clowns?|chicken|donkeys?|fish|amateurs?|dumb|boring|ugly|worst player|shut up|gutless|spineless|embarrass(ing|ment)|terrible player|(are|such) a joke)\b/i, 'provokes', 'colder'],
+  [/\b(crush|destroy|careful|afraid|scared|broke|nuts|regret|bury|finish you|take (it all|everything|your)|last chance|no mercy|fold now|better fold|should fold)\b/i, 'frightens', 'nothing'],
+  [/\b(relax|easy|sorry|breathe|calm|no worries|take your time|apologi[sz]e)\b/i, 'calms', 'warmer'],
+  [/\b(nice|great|love|friends?|well (played|done)|good (play|call|game)|brilliant|brave|smart|clever|impress(ed|ive)|beautiful|charming|best player|compliments?|respect|kind|glad|class|thanks?|like you|admire)\b/i, 'encourages', 'warmer'],
 ];
 
 const CLAIMS: [RegExp, string][] = [
