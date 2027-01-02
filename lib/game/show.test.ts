@@ -79,6 +79,9 @@ describe('showing', () => {
     const game = uncalled(['7c', '2d'], { won: 250 });
     expect(showHand(game, 'Paul')).toMatchObject({ styles: [], folder: undefined });
     expect(showOffer(game, 'Paul')).toEqual({ label: 'Show the bluff', hint: 'Just for fun: the pot was too small to change anybody' });
+    // Once explained is enough.
+    const again = { ...game, handHistory: [{ ...game.handHistory[0], handNumber: 1 }, ...game.handHistory] };
+    expect(showOffer(again, 'Paul')).toEqual({ label: 'Show the bluff', hint: '' });
   });
 
   it('says beforehand what it will do, and promises nothing else', () => {

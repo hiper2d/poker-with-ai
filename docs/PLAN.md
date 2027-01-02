@@ -249,8 +249,9 @@ Marlow's own idea, easy to take out (`lib/game/duel.ts`, `doubleOrNothing`, `Due
 - [x] From two strangers (2027-01-02, one who talks, on a laptop; one who plays cards, on a phone): a short stack never got a yes, so the rule was turned round; the pot showed 30,000 when 7,900 each were
       played for; it was called "All or nothing", but the winner often only doubles; the dialog says that praise makes nobody reckless. The card player called the last two "the best part of the night".
 - [ ] The rule as it is now was played by scripts only, by no stranger
-- [ ] From the same two, still open: raises before the flop win nearly always until somebody calls (stand-ins, look again with real models); "the pot was too small to change anybody" after every stolen blind nags;
-      an ace and a queen that lost count as a true "strong hand", and nothing says why; game-over seats on a laptop are small.
+- [ ] From the same two, still open: raises before the flop win nearly always until somebody calls (stand-ins, look again with real models); game-over seats on a laptop are small.
+- [x] "The pot was too small to change anybody" comes once a night; a claim that was true when it was made says "then", and a lie with two pair says that most of it lay on the board
+- [x] A bold or reckless character asks for double or nothing itself, after the hand that made it possible
 - `node scripts/duel-local.mjs http://localhost:3214 390 844 50 provoke` (without `provoke` it only asks). `/dev/table?show=duel` and `dare` are the layouts, for a no and a yes.
 
 ## Built: a friendship one can see (2027-01-02)

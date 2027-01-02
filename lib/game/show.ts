@@ -76,13 +76,18 @@ export function showOffer(game: Table, name: string): { label: string; hint: str
   const worth = worthOf(mine.hand, name, mine.cards);
   const lied = wouldExpose(game, mine.hand, name, mine.cards);
   const moved = showHand(game, name)!.styles.map((s) => s.name);
+  // Said after every stolen blind it nags. The first time it explains.
+  const stoleBefore = game.handHistory.slice(0, -1).some((h) => !h.showdown && h.winners[0]?.name === name && !matters(mine.hand, h));
   return {
     label: worth === 'bluff' ? 'Show the bluff' : 'Show your cards',
     // Never a promise that doesn't come true, and a reason when nothing would happen.
-    hint: (moved.length ? `${nameList(moved)} ${moved.length > 1 ? 'get' : 'gets'} ${worth === 'bluff' ? 'bolder' : 'more careful'} if you show`
-      : !matters(mine.hand, game.handHistory.at(-1)) ? 'Just for fun: the pot was too small to change anybody'
+    hint: [
+      moved.length ? `${nameList(moved)} ${moved.length > 1 ? 'get' : 'gets'} ${worth === 'bluff' ? 'bolder' : 'more careful'} if you show`
+      : !matters(mine.hand, game.handHistory.at(-1)) ? (stoleBefore ? '' : 'Just for fun: the pot was too small to change anybody')
       : worth === 'plain' ? 'An ordinary hand changes nobody'
-      : worth === 'bluff' ? 'They are as bold as a bluff makes them' : 'They are as careful as a hand makes them') + (lied ? '. They will also see that you lied' : claimOf(game, name) ? '. They will also see that your word was good' : ''),
+      : worth === 'bluff' ? 'They are as bold as a bluff makes them' : 'They are as careful as a hand makes them',
+      lied ? 'They will also see that you lied' : claimOf(game, name) ? 'They will also see that your word was good' : '',
+    ].filter(Boolean).join('. '),
   };
 }
 
