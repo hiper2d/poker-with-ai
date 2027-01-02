@@ -24,6 +24,9 @@ const says = (style: PlayStyle, mine: number, theirs: number): boolean =>
 /** At a table for two nobody has to go home first, and one coin flip must not be the whole night. */
 const HANDS_BEFORE = 10;
 
+/** So many ordinary hands come after one, or three coin flips in a row are all there is of the last two. */
+const HANDS_BETWEEN = 3;
+
 export interface Duel {
   rival: string;
   /** What both put in: all that the one with fewer chips has. */
@@ -41,7 +44,7 @@ export interface Duel {
   call?: string;
 }
 
-type Table = Pick<Game, 'status' | 'handNumber' | 'seats' | 'playStyles'> & { bots: Pick<Game['bots'][number], 'name'>[] };
+type Table = Pick<Game, 'status' | 'handHistory' | 'handNumber' | 'seats' | 'playStyles'> & { bots: Pick<Game['bots'][number], 'name'>[] };
 
 /** The offer this person could make now, with the answer to it. Null when they and a character aren't the last two, or a hand is being played. */
 export function duelOf(game: Table, me: string): Duel | null {
@@ -52,7 +55,9 @@ export function duelOf(game: Table, me: string): Duel | null {
   if (game.seats.length === 2 && game.handNumber < HANDS_BEFORE) return null;
   const rival = other.name;
   const style = styleOf(game, rival);
-  const accepts = says(style, mine.stack, other.stack);
+  const last = game.handHistory.findLast((h) => h.duel)?.handNumber;
+  const wait = last === undefined ? 0 : Math.max(0, last + HANDS_BETWEEN - game.handNumber);
+  const accepts = !wait && says(style, mine.stack, other.stack);
   const stake = Math.min(mine.stack, other.stack);
   const needs = PLAY_STYLES.find((s) => says(s, mine.stack, other.stack)) ?? 'reckless';
   const ahead = other.stack > mine.stack;
@@ -61,11 +66,11 @@ export function duelOf(game: Table, me: string): Duel | null {
   return {
     ...(accepts && news && (style === 'bold' || style === 'reckless') ? { call: `${rival} is ${style} and wants double or nothing.` } : {}),
     rival, stake, accepts, left: mine.stack - stake, rivalLeft: other.stack - stake,
-    answer: accepts
+    answer: wait ? `${rival} has just done that, and wants to play some poker first. Ask again ${wait === 1 ? 'after the next hand' : `in ${wait} hands`}.` : accepts
       ? `${rival} is ${style}, ${where}, and says yes.`
       : `${rival} is ${style} and says no: ${ahead ? `${stake.toLocaleString('en-US')} is too much of a lead to risk` : 'there is still too much to lose'}. If ${rival} were ${needs}, it would be a yes.`,
     // Praise never makes anybody reckless (lib/game/talk.ts).
-    hint: accepts ? '' : needs === 'reckless' ? `Praise won't get ${rival} that far. An insult might.` : 'What you say at the table can change a mood. So can the next pots.',
+    hint: accepts || wait ? '' : needs === 'reckless' ? `Praise won't get ${rival} that far. An insult might.` : 'What you say at the table can change a mood. So can the next pots.',
   };
 }
 

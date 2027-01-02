@@ -1757,7 +1757,7 @@ function EndPanel({ game, messages, acting, autoDeal, onSkip, onAutoDeal, classN
           </div>
         )}
         {/* A short phone gets the first three lines and a computer two rows, or nothing is left of the felt. */}
-        {story.length > 0 && <NightStory lines={story} className="mt-3 grid lg:hidden [@media(max-height:800px)]:[&>div:nth-child(n+4)]:hidden" />}
+        {story.length > 0 && <NightStory lines={story} className="mt-3 grid lg:hidden [@media(max-height:900px)]:[&>div:nth-child(n+6)]:hidden [@media(max-height:800px)]:[&>div:nth-child(n+4)]:hidden" />}
         {problem && <div className="mt-2 text-[13px] text-loss">{problem}</div>}
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
           {canRepeat && (
@@ -1877,7 +1877,7 @@ function DuelDialog({ duel, onClose, onDuel }: { duel: Duel; onClose: () => void
         {hint && <p className="mt-1 text-[13px] leading-snug text-sage">{hint}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="dark" onClick={onClose}>{accepts ? 'Not now' : 'Close'}</Button>
-          {accepts && <Button variant="gold" onClick={onDuel}>Put it all in</Button>}
+          {accepts && <Button variant="gold" onClick={onDuel}>Put in {stake.toLocaleString('en-US')}</Button>}
         </div>
       </div>
     </div>
@@ -2582,7 +2582,7 @@ function ActionPanel({
 
       {game.status === 'HAND_RESULTS' ? (
         // With the last two there can be three buttons here.
-        <div className={rail ? 'flex flex-col gap-2' : `flex gap-2 ${offer && duelOf(game, me.name) ? '[&>button]:!px-2 [&>button]:!text-[12px]' : ''}`}>
+        <div className={`flex gap-2 ${rail ? 'flex-col' : ''} ${!offer || !duelOf(game, me.name) ? '' : rail ? '[&>button]:!min-h-0 [&>button]:!h-9 [&>button]:!px-1 [&>button]:!text-[11px] [&>button]:!tracking-normal' : '[&>button]:!px-2 [&>button]:!text-[12px]'}`}>
           {offer && <Button variant="dark" size="lg" onClick={onShow} disabled={acting} className="w-full uppercase tracking-[0.08em]">{offer.label}</Button>}
           <DuelButton game={game} acting={acting} onDuel={onDuel} className="w-full" />
           <Button variant="gold" size="lg" onClick={onNextHand} disabled={acting || !runsTable(game)} className="w-full uppercase tracking-[0.08em]">

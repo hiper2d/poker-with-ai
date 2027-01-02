@@ -150,7 +150,7 @@ export default function RulesPage() {
             <span className="text-cream">Double or nothing.</span> When only you and one rival are left, you can offer to settle it: both put in the
             same chips before the cards are dealt, and the chances are even. The answer depends on their mood. A reckless rival always says yes, a scared one never. In
             between it is easier the further apart you are: whoever is far ahead can spare the chips, whoever is far behind has nothing to lose.
-            At a table for two you can offer it after ten hands.
+            Then come three ordinary hands before the next time. At a table for two you can offer it after ten hands.
           </li>
           <li>
             <span className="text-cream">They remember the last night.</span> When a night is over, the host can play the same

@@ -51,6 +51,13 @@ describe('duelOf', () => {
     expect(duelOf(two(1200, 28_800), 'Paul')!.answer).toBe('Vex is steady, can spare 1,200, and says yes.');
   });
 
+  it('comes again only after three ordinary hands', () => {
+    const after = (hands: number) => duelOf({ ...two(5000, 25_000, 'reckless'), handNumber: 20 + hands, handHistory: [{ handNumber: 20, winners: [], potSize: 0, board: [], keyActions: '', eliminated: [], duel: { name: 'Vex', style: 'reckless' } }] }, 'Paul')!;
+    expect(after(0)).toMatchObject({ accepts: false, hint: '', answer: 'Vex has just done that, and wants to play some poker first. Ask again in 3 hands.' });
+    expect(after(2).answer).toContain('Ask again after the next hand.');
+    expect(after(3).accepts).toBe(true);
+  });
+
   it('is asked for by a hot character, once', () => {
     const call = (style: PlayStyle, since: number, mine = 5000) => duelOf({ ...two(mine, 25_000), playStyles: { Vex: { style, since } } }, 'Paul')!.call;
     expect(call('reckless', 4)).toBe('Vex is reckless and wants double or nothing.');

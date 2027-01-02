@@ -43,12 +43,12 @@ for (const end = Date.now() + Number(seconds) * 1000; Date.now() < end; await p.
     await press('^double or nothing$');
     await p.wait(200);
     const text = await p.eval(dialog);
-    const answer = text?.match(/[^\n]*says (yes|no)[^\n]*/)?.[0];
+    const answer = text?.match(/[^\n]*(says (yes|no)|has just done)[^\n]*/)?.[0];
     if (answer !== seen.at(-1)) seen.push(answer);
     // Without words the answer seldom changes: five refusals are enough to have seen it.
     if (mode !== 'provoke' && /says no/.test(answer) && ++refused === 5) break;
     if (!offered++) await shot('offer');
-    if (await press('^put it all in$')) {
+    if (await press('^put in [\\d,]+$')) {
       await p.wait(1200);
       await shot('board');
       await until(`!!${buttonAt('^(play them again|deal next hand)$')}`, 20_000);
