@@ -43,8 +43,8 @@ describe('duelOf', () => {
   });
 
   it('says why not, and what would do', () => {
-    expect(duelOf(two(10_000, 20_000), 'Paul')).toMatchObject({ answer: 'Vex is steady and says no: 10,000 is too much of a lead to risk. If Vex were bold, it would be a yes.', hint: expect.stringContaining('can change a mood') });
-    expect(duelOf(two(13_000, 17_000, 'bold'), 'Paul')).toMatchObject({ answer: 'Vex is bold and says no: 13,000 is too much of a lead to risk. If Vex were reckless, it would be a yes.', hint: "Praise won't get Vex that far. An insult might." });
+    expect(duelOf(two(10_000, 20_000), 'Paul')).toMatchObject({ answer: 'Vex is steady and says no: 10,000 is too much to risk while ahead. If Vex were bold, it would be a yes.', hint: expect.stringContaining('can change a mood') });
+    expect(duelOf(two(13_000, 17_000, 'bold'), 'Paul')).toMatchObject({ answer: 'Vex is bold and says no: 13,000 is too much to risk while ahead. If Vex were reckless, it would be a yes.', hint: "Praise won't get Vex that far. An insult might." });
     expect(duelOf(two(20_000, 10_000, 'scared'), 'Paul')!.answer).toBe('Vex is scared and says no: there is still too much to lose. If Vex were bold, it would be a yes.');
     expect(duelOf(two(25_000, 5000), 'Paul')).toMatchObject({ answer: 'Vex is steady, is behind, and says yes.', hint: '' });
     expect(duelOf(two(13_000, 17_000, 'reckless'), 'Paul')!.answer).toBe('Vex is reckless, is ahead of you, and says yes.');

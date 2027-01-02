@@ -195,7 +195,9 @@ function feelingOf(game: Game, m: GameMessage): string {
 
 /** Nothing left to play for: the game is over, or the player went out. */
 function isOut(game: Game): boolean {
-  return game.status === 'GAME_OVER' || game.seats.some((s) => s.isHuman && s.status === 'eliminated');
+  // Won, a moment before the table is closed: there is no next hand to offer.
+  const decided = game.status === 'HAND_RESULTS' && game.seats.filter((s) => s.status === 'active').length < 2;
+  return game.status === 'GAME_OVER' || decided || game.seats.some((s) => s.isHuman && s.status === 'eliminated');
 }
 
 /** The player has folded or is out, and the others play on. */
@@ -1850,7 +1852,7 @@ function DuelButton({ game, acting, onDuel, className = '' }: { game: Game; acti
   if (!duel) return null;
   return (
     <>
-      <Button variant="dark" size="lg" onClick={() => setOpen(true)} disabled={acting} title={duel.answer} /* gold when the answer would be yes, so nobody has to ask after every hand */ className={`uppercase tracking-[0.08em] ${duel.accepts ? '!border-gold !text-gold-pale' : ''} ${className}`}>Double or nothing</Button>
+      <Button variant="dark" size="lg" onClick={() => setOpen(true)} disabled={acting} title={duel.answer} /* gold when the answer would be yes, dim when it is no, so nobody has to ask after every hand */ className={`uppercase tracking-[0.08em] ${duel.accepts ? '!border-gold !text-gold-pale' : 'opacity-60'} ${className}`}>Double or nothing</Button>
       {/* In the body: the bar around the buttons scrolls, and would cut it off. */}
       {open && createPortal(<DuelDialog duel={duel} onClose={() => setOpen(false)} onDuel={() => { setOpen(false); onDuel(); }} />, document.body)}
     </>

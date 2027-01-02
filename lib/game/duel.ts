@@ -36,7 +36,7 @@ export interface Duel {
   /** What the character has left if the person wins. 0 means the night is won. */
   rivalLeft: number;
   accepts: boolean;
-  /** "Mara is steady and says no: 5,000 is too much of a lead to risk. If Mara were bold, it would be a yes." */
+  /** "Mara is steady and says no: 5,000 is too much to risk while ahead. If Mara were bold, it would be a yes." */
   answer: string;
   /** What could turn a no into a yes. */
   hint: string;
@@ -68,7 +68,7 @@ export function duelOf(game: Table, me: string): Duel | null {
     rival, stake, accepts, left: mine.stack - stake, rivalLeft: other.stack - stake,
     answer: wait ? `${rival} has just done that, and wants to play some poker first. Ask again ${wait === 1 ? 'after the next hand' : `in ${wait} hands`}.` : accepts
       ? `${rival} is ${style}, ${where}, and says yes.`
-      : `${rival} is ${style} and says no: ${ahead ? `${stake.toLocaleString('en-US')} is too much of a lead to risk` : 'there is still too much to lose'}. If ${rival} were ${needs}, it would be a yes.`,
+      : `${rival} is ${style} and says no: ${ahead ? `${stake.toLocaleString('en-US')} is too much to risk while ahead` : 'there is still too much to lose'}. If ${rival} were ${needs}, it would be a yes.`,
     // Praise never makes anybody reckless (lib/game/talk.ts).
     hint: accepts || wait ? '' : needs === 'reckless' ? `Praise won't get ${rival} that far. An insult might.` : 'What you say at the table can change a mood. So can the next pots.',
   };
