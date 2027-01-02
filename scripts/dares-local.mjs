@@ -1,6 +1,6 @@
 // Opens a table, looks at its dares, then goes all in until one of them is done or the night is over. Two seats: whoever wins the night has
-// sent the rival home, so every second run shows a dare that is done. It also prints the dares that come within reach. `calls` as the last word: no all-ins.
-//   node scripts/dares-local.mjs http://localhost:3214 [width height] [calls]
+// sent the rival home, so every second run shows a dare that is done. It also prints the dares that come within reach. `calls` as the last word: no all-ins, `near`: stop at the first dare within reach.
+//   node scripts/dares-local.mjs http://localhost:3214 [width height] [calls | near]
 import { pathToFileURL } from 'node:url';
 
 const { open } = await import(pathToFileURL(`${process.cwd()}/browser.mjs`));
@@ -44,6 +44,7 @@ for (const end = Date.now() + 20_000; Date.now() < end; await p.wait(60)) {
     await p.wait(400);
     await shot(`near-${near.size}`);
     console.log(news.replace(/\n/g, ' '));
+    if (manner === 'near') break;
   }
   if (news && /dare done/i.test(news)) {
     await p.wait(400);
