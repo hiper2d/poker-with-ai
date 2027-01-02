@@ -29,20 +29,26 @@ describe('duelOf', () => {
     expect(duelOf(friends, 'Paul')).toBeNull();
   });
 
-  it('depends on the mood and on who is ahead', () => {
-    const says = (mine: number, theirs: number) =>
+  it('depends on the mood, and a yes is easier the further apart the stacks are', () => {
+    const yes = (mine: number, theirs: number) =>
       (['scared', 'cautious', 'steady', 'bold', 'reckless'] as const).filter((s) => duelOf(two(mine, theirs, s), 'Paul')!.accepts);
-    expect(says(1000, 29_000)).toEqual(['reckless']);
-    expect(says(10_000, 20_000)).toEqual(['bold', 'reckless']);
-    expect(says(15_000, 15_000)).toEqual(['steady', 'bold', 'reckless']);
-    expect(says(24_000, 6000)).toEqual(['cautious', 'steady', 'bold', 'reckless']);
+    expect(yes(1200, 28_800)).toEqual(['cautious', 'steady', 'bold', 'reckless']);
+    expect(yes(5000, 25_000)).toEqual(['steady', 'bold', 'reckless']);
+    expect(yes(10_000, 20_000)).toEqual(['bold', 'reckless']);
+    expect(yes(13_000, 17_000)).toEqual(['reckless']);
+    expect(yes(15_000, 15_000)).toEqual(['bold', 'reckless']);
+    expect(yes(18_000, 12_000)).toEqual(['bold', 'reckless']);
+    expect(yes(25_000, 5000)).toEqual(['steady', 'bold', 'reckless']);
+    expect(yes(28_800, 1200)).toEqual(['cautious', 'steady', 'bold', 'reckless']);
   });
 
-  it('says why not, and what mood would do', () => {
-    expect(duelOf(two(10_000, 20_000), 'Paul')!.answer).toBe('Vex is steady and ahead of you, and says no. If Vex were bold, it would be a yes.');
-    expect(duelOf(two(5000, 25_000, 'bold'), 'Paul')!.answer).toBe('Vex is bold and has more than twice your chips, and says no. If Vex were reckless, it would be a yes.');
-    expect(duelOf(two(20_000, 10_000, 'scared'), 'Paul')!.answer).toBe('Vex is scared and not desperate yet, and says no. If Vex were steady, it would be a yes.');
-    expect(duelOf(two(20_000, 10_000), 'Paul')!.answer).toBe('Vex is steady and behind, and says yes.');
+  it('says why not, and what would do', () => {
+    expect(duelOf(two(10_000, 20_000), 'Paul')).toMatchObject({ answer: 'Vex is steady and says no: 10,000 is too much of a lead to risk. If Vex were bold, it would be a yes.', hint: expect.stringContaining('can change a mood') });
+    expect(duelOf(two(13_000, 17_000, 'bold'), 'Paul')).toMatchObject({ answer: 'Vex is bold and says no: 13,000 is too much of a lead to risk. If Vex were reckless, it would be a yes.', hint: "Praise won't get Vex that far. An insult might." });
+    expect(duelOf(two(20_000, 10_000, 'scared'), 'Paul')!.answer).toBe('Vex is scared and says no: there is still too much to lose. If Vex were bold, it would be a yes.');
+    expect(duelOf(two(25_000, 5000), 'Paul')).toMatchObject({ answer: 'Vex is steady, is behind, and says yes.', hint: '' });
+    expect(duelOf(two(13_000, 17_000, 'reckless'), 'Paul')!.answer).toBe('Vex is reckless, is ahead of you, and says yes.');
+    expect(duelOf(two(1200, 28_800), 'Paul')!.answer).toBe('Vex is steady, can spare 1,200, and says yes.');
   });
 });
 
@@ -50,10 +56,10 @@ describe('dealDuel', () => {
   it('is the headline while the board runs out', () => {
     const game = two(9000, 21_000, 'reckless');
     const log = dealDuel(game, 'Paul', duelOf(game, 'Paul')!).map((m, i) => msg(i, m.messageType, m.msg as string, 'GM', m.handNumber));
-    expect(headline(game, newestBanner(log)!)).toBe('All or nothing: 9,000 each');
+    expect(headline(game, newestBanner(log)!)).toBe('Double or nothing: 9,000 each');
     expect(eventFeed(game, log, true).map((i) => i.kind)).toEqual(['deal', 'allIn', 'board']);
     // The characters read it, too.
-    expect(eventLine(log[1], 'Vex')).toBe('Paul offers all or nothing, and Vex, reckless, takes it. 9,000 each on one hand, before anybody has seen a card.');
+    expect(eventLine(log[1], 'Vex')).toBe('Paul offers double or nothing, and Vex, reckless, takes it. 9,000 each on one hand, before anybody has seen a card.');
   });
 
   it('puts the same in for both, whatever the stacks and blinds are, and about half are won', () => {
@@ -68,6 +74,8 @@ describe('dealDuel', () => {
       const hand = game.hand!;
       expect(hand.complete).toBe(true);
       expect(hand.board).toHaveLength(5);
+      // Only blinds bigger than all the chips of one of them can make it more.
+      expect(hand.players.reduce((sum, p) => sum + p.totalCommitted, 0)).toBeLessThanOrEqual(Math.max(duel.stake * 2, duel.stake + hand.bigBlind));
       expect(runOut(0, hand)).toEqual([0, 3, 4, 5]);
       expect(says.map((m) => m.messageType)).toEqual(['GAME_ACTION', 'GAME_ACTION', 'BOARD']);
       const { result } = payOut(game, hand);

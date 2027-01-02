@@ -187,7 +187,7 @@ const SHOWS: Record<string, Game> = {
       showdown: [SHOWN[0], SHOWN[1], SHOWN[3]], tell: { name: 'Jessica', style: 'reckless', put: 9_100, by: 'Paul' },
     }],
   },
-  // The last two. Jessica is steady in one and reckless in the other: press "All or nothing".
+  // The last two. Jessica is steady in one and reckless in the other: press "Double or nothing".
   duel: { ...lastTwo, playStyles: {} },
   dare: { ...lastTwo, playStyles: { Jessica: { style: 'reckless', since: 3 } } },
   out: { ...settled, seats: without(['Paul', 'Feyd']) },

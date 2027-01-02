@@ -147,9 +147,9 @@ export default function RulesPage() {
             and reckless rivals sometimes show you a bluff, too.
           </li>
           <li>
-            <span className="text-cream">All or nothing.</span> When only you and one rival are left, you can offer to settle it: both put in the
-            same chips before the cards are dealt, and the chances are even. A reckless rival always says yes, a bold one unless you have
-            less than half of their chips, a steady one unless they are ahead, a cautious one only when nearly broke, and a scared one never.
+            <span className="text-cream">Double or nothing.</span> When only you and one rival are left, you can offer to settle it: both put in the
+            same chips before the cards are dealt, and the chances are even. The answer depends on their mood. A reckless rival always says yes, a scared one never. In
+            between it is easier the further apart you are: whoever is far ahead can spare the chips, whoever is far behind has nothing to lose.
             At a table for two you can offer it after ten hands.
           </li>
           <li>
@@ -177,7 +177,7 @@ export default function RulesPage() {
             <span className="text-cream">Words count.</span> What you say can make a rival bolder or more
             careful, and can win you a friend or an enemy. The face on a seat shows how somebody plays right now. Tap a seat
             to see why and whom they like, or your own to see what they think of you. One message moves them one step at
-            most, and only once in a hand.
+            most, and only once in a hand. Somebody who likes you needs a few hands before they become a close friend.
           </li>
           <li>
             <span className="text-cream">Conversation is budgeted.</span> Bot replies are capped

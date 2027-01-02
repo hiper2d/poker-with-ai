@@ -567,9 +567,9 @@ export const nextHand = gameAction(
   (ctx: ActionContext): Promise<PlayResult> => dealOn(ctx, dealHand),
 );
 
-/** "All or nothing": the next hand with everything in, when the last two are this person and a character that says yes (lib/game/duel.ts). */
-export const allOrNothing = gameAction(
-  'allOrNothing',
+/** "Double or nothing": the next hand with everything in, when the last two are this person and a character that says yes (lib/game/duel.ts). */
+export const doubleOrNothing = gameAction(
+  'doubleOrNothing',
   { expectState: [GAME_STATES.HAND_RESULTS], anyPlayer: true },
   async (ctx: ActionContext): Promise<PlayResult> => {
     const duel = duelOf(ctx.game, ctx.me);

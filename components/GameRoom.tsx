@@ -13,7 +13,7 @@ import {
   continueChat,
   humanAction,
   nextHand,
-  allOrNothing,
+  doubleOrNothing,
   passTurn,
   skipToEnd,
   takeOver,
@@ -635,7 +635,7 @@ export default function GameRoom({
     actingRef.current = true;
     setError(null);
     try {
-      const res = await allOrNothing(gameRef.current.id);
+      const res = await doubleOrNothing(gameRef.current.id);
       setHeardEnough([]);
       setHeardFull([]);
       setHeardEarly([]);
@@ -1850,7 +1850,7 @@ function DuelButton({ game, acting, onDuel, className = '' }: { game: Game; acti
   if (!duel) return null;
   return (
     <>
-      <Button variant="dark" size="lg" onClick={() => setOpen(true)} disabled={acting} title={duel.answer} /* gold when the answer would be yes, so nobody has to ask after every hand */ className={`uppercase tracking-[0.08em] ${duel.accepts ? '!border-gold !text-gold-pale' : ''} ${className}`}>All or nothing</Button>
+      <Button variant="dark" size="lg" onClick={() => setOpen(true)} disabled={acting} title={duel.answer} /* gold when the answer would be yes, so nobody has to ask after every hand */ className={`uppercase tracking-[0.08em] ${duel.accepts ? '!border-gold !text-gold-pale' : ''} ${className}`}>Double or nothing</Button>
       {/* In the body: the bar around the buttons scrolls, and would cut it off. */}
       {open && createPortal(<DuelDialog duel={duel} onClose={() => setOpen(false)} onDuel={() => { setOpen(false); onDuel(); }} />, document.body)}
     </>
@@ -1859,11 +1859,11 @@ function DuelButton({ game, acting, onDuel, className = '' }: { game: Game; acti
 
 function DuelDialog({ duel, onClose, onDuel }: { duel: Duel; onClose: () => void; onDuel: () => void }) {
   useEscape(onClose);
-  const { rival, stake, left, rivalLeft, accepts, answer } = duel;
+  const { rival, stake, left, rivalLeft, accepts, answer, hint } = duel;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-5 backdrop-blur-md" onClick={onClose}>
-      <div role="dialog" aria-label="All or nothing" className="r-md max-h-full w-full max-w-sm overflow-y-auto border border-line bg-panel p-5 shadow-theme" onClick={(e) => e.stopPropagation()}>
-        <h2 className="font-serif text-2xl leading-tight text-cream">All or nothing</h2>
+      <div role="dialog" aria-label="Double or nothing" className="r-md max-h-full w-full max-w-sm overflow-y-auto border border-line bg-panel p-5 shadow-theme" onClick={(e) => e.stopPropagation()}>
+        <h2 className="font-serif text-2xl leading-tight text-cream">Double or nothing</h2>
         <p className="mt-2 text-[14px] leading-snug text-parchment">
           You and {rival} each put in {stake.toLocaleString('en-US')} before the cards are dealt. Nobody can fold, and the chances are even.
         </p>
@@ -1874,7 +1874,7 @@ function DuelDialog({ duel, onClose, onDuel }: { duel: Duel; onClose: () => void
           <dd className="text-cream">{left ? `you have ${left.toLocaleString('en-US')} left` : `${rival} takes the night`}</dd>
         </dl>
         <p className="mt-4 text-[14px] leading-snug text-gold-pale">{answer}</p>
-        {!accepts && <p className="mt-1 text-[13px] leading-snug text-sage">What you say at the table can change a mood. So can the next pots.</p>}
+        {hint && <p className="mt-1 text-[13px] leading-snug text-sage">{hint}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="dark" onClick={onClose}>{accepts ? 'Not now' : 'Close'}</Button>
           {accepts && <Button variant="gold" onClick={onDuel}>Put it all in</Button>}
@@ -2152,7 +2152,7 @@ function MobileTable({
                   seats.map((seat, i) => {
                     const shown = showdownCards.get(seat.name);
                     // Out, and the panel below names the player's last hand. Here it would lie on the board.
-                    if (!shown || (seat.isHuman && low && !ownCards && isOut(game))) return null;
+                    if (!shown || (seat.isHuman && box.th < 260 && !ownCards && isOut(game))) return null;
                     const pos = shownPos(i);
                     return (
                       <div

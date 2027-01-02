@@ -1,5 +1,5 @@
 /**
- * All or nothing: when a person and one character are the last two, the person may offer to settle it with one hand. Both put
+ * Double or nothing: when a person and one character are the last two, the person may offer to settle it with one hand. Both put
  * everything in before the cards are dealt, so the chances are even and nobody gains by asking. What it is good for: the last two
  * can be the longest part of a night, and whether the character says yes depends on its mood, which words can change. Code
  * decides, no model is asked, and the player sees the answer before they press. Pure.
@@ -11,8 +11,15 @@ import { PLAY_STYLES, styleOf, type PlayStyle } from '@/lib/game/play-style';
 import { allIn } from '@/lib/game/quick-move';
 import type { Game } from '@/models/game';
 
-/** How many times the person's chips a character may have and still risk them. Steady ones want to be behind, or level. */
-const RISKS: Record<PlayStyle, number> = { scared: 0, cautious: 1 / 3, steady: 1, bold: 2, reckless: Infinity };
+/**
+ * How far apart the stacks have to be for a yes. Far ahead a character can spare the few chips it is about, far behind it has
+ * nothing to lose, and in between it risks a real chance. 2 means: at most half as many as the person, or at least twice as
+ * many. A bold one also says yes whenever it isn't ahead.
+ */
+const APART: Record<PlayStyle, number> = { scared: Infinity, cautious: 10, steady: 4, bold: 2, reckless: 1 };
+
+const says = (style: PlayStyle, mine: number, theirs: number): boolean =>
+  (style === 'bold' && theirs <= mine) || Math.max(mine, theirs) >= Math.min(mine, theirs) * APART[style];
 
 /** At a table for two nobody has to go home first, and one coin flip must not be the whole night. */
 const HANDS_BEFORE = 10;
@@ -26,8 +33,10 @@ export interface Duel {
   /** What the character has left if the person wins. 0 means the night is won. */
   rivalLeft: number;
   accepts: boolean;
-  /** "Mara is steady and ahead of you, so no. Somebody bold would take it." */
+  /** "Mara is steady and says no: 5,000 is too much of a lead to risk. If Mara were bold, it would be a yes." */
   answer: string;
+  /** What could turn a no into a yes. */
+  hint: string;
 }
 
 type Table = Pick<Game, 'status' | 'handNumber' | 'seats' | 'playStyles'> & { bots: Pick<Game['bots'][number], 'name'>[] };
@@ -41,16 +50,18 @@ export function duelOf(game: Table, me: string): Duel | null {
   if (game.seats.length === 2 && game.handNumber < HANDS_BEFORE) return null;
   const rival = other.name;
   const style = styleOf(game, rival);
-  const takes = (s: PlayStyle) => other.stack <= mine.stack * RISKS[s];
-  const accepts = takes(style);
+  const accepts = says(style, mine.stack, other.stack);
   const stake = Math.min(mine.stack, other.stack);
-  const needs = PLAY_STYLES.find(takes) ?? 'reckless';
+  const needs = PLAY_STYLES.find((s) => says(s, mine.stack, other.stack)) ?? 'reckless';
   const ahead = other.stack > mine.stack;
+  const where = ahead ? (other.stack >= 2 * mine.stack ? `can spare ${stake.toLocaleString('en-US')}` : 'is ahead of you') : other.stack < mine.stack ? 'is behind' : 'is level with you';
   return {
     rival, stake, accepts, left: mine.stack - stake, rivalLeft: other.stack - stake,
     answer: accepts
-      ? `${rival} is ${style}${ahead ? '' : other.stack < mine.stack ? ' and behind' : ' and level with you'}, and says yes.`
-      : `${rival} is ${style} and ${style === 'bold' ? 'has more than twice your chips' : ahead ? 'ahead of you' : 'not desperate yet'}, and says no. If ${rival} were ${needs}, it would be a yes.`,
+      ? `${rival} is ${style}, ${where}, and says yes.`
+      : `${rival} is ${style} and says no: ${ahead ? `${stake.toLocaleString('en-US')} is too much of a lead to risk` : 'there is still too much to lose'}. If ${rival} were ${needs}, it would be a yes.`,
+    // Praise never makes anybody reckless (lib/game/talk.ts).
+    hint: accepts ? '' : needs === 'reckless' ? `Praise won't get ${rival} that far. An insult might.` : 'What you say at the table can change a mood. So can the next pots.',
   };
 }
 
@@ -60,11 +71,15 @@ export function dealDuel(game: Game, me: string, { rival, stake }: Pick<Duel, 'r
   const dealt = dealHand(game);
   const hand = game.hand!;
   hand.blind = { name: rival, style: mood };
-  while (!hand.complete) applyAction(hand, { player: hand.toAct!, ...allIn(hand) });
+  while (!hand.complete) {
+    const move = allIn(hand);
+    // Whoever has more puts in no more than the other can: otherwise the pot says 30,000 while 7,900 each are played for.
+    applyAction(hand, { player: hand.toAct!, ...move, ...(move.amount ? { amount: Math.min(move.amount, stake) } : {}) });
+  }
   return [
     ...dealt,
     // An event, not a story line: the characters read events, and have to know that nobody chose these cards.
-    fromGm(game, 'GAME_ACTION', `${me} offers all or nothing, and ${rival}, ${mood}, takes it. ${stake.toLocaleString('en-US')} each on one hand, before anybody has seen a card.`),
+    fromGm(game, 'GAME_ACTION', `${me} offers double or nothing, and ${rival}, ${mood}, takes it. ${stake.toLocaleString('en-US')} each on one hand, before anybody has seen a card.`),
     ...boardMessage(game, 0),
   ];
 }

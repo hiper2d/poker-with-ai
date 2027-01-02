@@ -1,4 +1,4 @@
-// A table for two until "All or nothing" can be offered (hand 10), then offers it. With `provoke` it insults the rival until they say yes.
+// A table for two until "Double or nothing" can be offered (hand 10), then offers it. With `provoke` it insults the rival until they say yes.
 // Photographs the dialog, the run of the board and the end. Use delay 20.   node scripts/duel-local.mjs http://localhost:3214 [width height seconds provoke]
 import { pathToFileURL } from 'node:url';
 
@@ -33,14 +33,14 @@ await press('open the table|take your seat');
 await until(`location.pathname.startsWith('/games/') && !!${buttonAt('^(fold|deal next hand)$')}`, 30_000);
 
 const shot = (what) => p.shot(`shots/duel-${width}-${what}.png`);
-const dialog = `document.querySelector('[role=dialog][aria-label="All or nothing"]')?.innerText`;
+const dialog = `document.querySelector('[role=dialog][aria-label="Double or nothing"]')?.innerText`;
 const seen = [];
 let offered = 0;
 let refused = 0;
 for (const end = Date.now() + Number(seconds) * 1000; Date.now() < end; await p.wait(60)) {
   if (await p.eval(`!!${buttonAt('^(play them again|skip to the end)$')}`)) break;
-  if (await p.eval(`!!${buttonAt('^all or nothing$')}`)) {
-    await press('^all or nothing$');
+  if (await p.eval(`!!${buttonAt('^double or nothing$')}`)) {
+    await press('^double or nothing$');
     await p.wait(200);
     const text = await p.eval(dialog);
     const answer = text?.match(/[^\n]*says (yes|no)[^\n]*/)?.[0];
@@ -54,7 +54,7 @@ for (const end = Date.now() + Number(seconds) * 1000; Date.now() < end; await p.
       await until(`!!${buttonAt('^(play them again|deal next hand)$')}`, 20_000);
       await p.wait(600);
       await shot('after');
-      seen.push(await p.eval(`document.body.innerText.match(/[^\\n]*(offers all or nothing|wins? [\\d,]+)[^\\n]*/g)?.slice(-3).join(' | ')`));
+      seen.push(await p.eval(`document.body.innerText.match(/[^\\n]*(offers double or nothing|wins? [\\d,]+)[^\\n]*/g)?.slice(-3).join(' | ')`));
       continue;
     }
     await press('^close$');

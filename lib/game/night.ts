@@ -21,7 +21,7 @@ type Played = Pick<Game, 'status' | 'seats' | 'bots' | 'handHistory' | 'relation
 
 const pots = (game: Played) =>
   game.handHistory
-    .flatMap((h) => h.winners.map((w) => ({ ...w, handNumber: h.handNumber, how: `${h.showdown && w.hand ? ` with ${w.hand}` : ', and nobody called'}${h.duel ? `. All or nothing, and ${h.duel.name} was ${h.duel.style}` : ''}` })))
+    .flatMap((h) => h.winners.map((w) => ({ ...w, handNumber: h.handNumber, how: `${h.showdown && w.hand ? ` with ${w.hand}` : ', and nobody called'}${h.duel ? `. Double or nothing, and ${h.duel.name} was ${h.duel.style}` : ''}` })))
     .sort((a, b) => b.amountWon - a.amountWon);
 
 const QUOTE_MAX = 90;
