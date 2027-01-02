@@ -115,7 +115,7 @@ Phones have a felt of their own (`MobileTable` in `GameRoom.tsx`): it is measure
   while there is plenty, answers to the player come before both, and the last eight are for farewells (`chatBudget`, `resultReplies` in `lib/game/chat-router.ts`).
 - Three dares give a night more goals than winning it (`lib/game/dares.ts`, pure). They are worked out from the table's id, the log and the hand
   records each time and stored nowhere, so the sentences in `lib/game/talk.ts` and `lib/game/show.ts` are what the dares about moods look for. Tests tie them together.
-  A dare that is one step away is `near`: the table says so once (`DareToast`) and the pill is gold as long as it lasts.
+  A dare that is one step away is `near`: the table says so once, between two hands (`DareToast`), and the pill is gold as long as it lasts.
 - "Play them again" (`playAgain` in `app/actions/game-actions.ts`, rules in `lib/game/rematch.ts`) opens a new table with the same characters. It
   costs no story call, and the portraits are copied. A model that today's tier doesn't allow is replaced (`allowedCast`). It passes the same checks as any new table and counts as one. Host only.
 - `nightsWon` is the score of a series of rematches (`lib/game/series.ts`, pure). The end of a night shows it, and from the third night on the opening and the bots' system prompt have it.

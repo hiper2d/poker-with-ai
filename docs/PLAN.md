@@ -282,7 +282,14 @@ Small things that were there, but that nobody noticed at the moment they could h
 - [x] The result says whom a hand made scared or reckless, and what that is good for: "Mara is reckless now. Wait for a good hand." Only when no lie, mood or friend has the line. With quick moves about once in 50 hands.
 - [x] A series of rematches has a score: "Nights won: Mara 2, you 1." (`lib/game/series.ts`). The bots know it from the third night on.
 - [x] On a laptop 1,024 to 1,279 pixels wide "Watch Mara" lay on your own name and chips
-- `node scripts/dares-local.mjs http://localhost:3214 390 844` prints and photographs a dare within reach.
+- [x] The headline about a mood says how much the bet is: "Mara is bold and raises to 7,700, all in, because Nora gave Mara courage."
+- [x] From two strangers (2027-01-02, one who talks, four seats on a laptop; one who plays cards, three on a phone): the first did all three dares by hand 9 and remembered them all. The second was disturbed by the message with
+      a raise to answer, so it waits until the hand is over now. "New to you" was wrong for a sign seen in three hands; two raising seats covered a face on a phone; "raises to 1..." was cut off; "can't push Mara any further" says
+      where Mara stands; four kinds of news at once lay on the cards of a low screen; "You have nothing, chicken" counted as a claim about one's own cards (stand-in judge only).
+- [ ] **Next (Marlow): new dares after three of three.** "Dares 3/3 offered nothing new": one harder dare at a time, perhaps, for the rest of the night.
+- [ ] From the same two, still open: "Nudge" looked like a choice of whom to talk to, and made Silas speak; a second shown bluff changed nobody and didn't say why; "You sent Silas home" when somebody else won their side pot;
+      "spent this game $0.10" beside the badge FREE; the bet panel makes the table small on a laptop (`shots/s1-09-bet.png`).
+- `node scripts/dares-local.mjs http://localhost:3214 390 844 near` plays until a dare is within reach and takes a picture. `/dev/table?show=three` is the phone with two raising seats.
 
 ## Tech debt
 
