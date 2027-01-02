@@ -101,12 +101,12 @@ describe('what the table says', () => {
 describe('what the characters make of it', () => {
   it('counts, also from earlier nights', () => {
     expect(wordOf({ handHistory: [lied, kept, kept], wordBefore: { Paul: { kept: 1, lied: 0 } } }, 'Paul')).toEqual({ kept: 3, lied: 1 });
-    expect([{ kept: 0, lied: 0 }, { kept: 2, lied: 0 }, { kept: 2, lied: 1 }, { kept: 1, lied: 1 }].map(trustOf)).toEqual(['unknown', 'good', 'mixed', 'bad']);
+    expect([{ kept: 0, lied: 0 }, { kept: 2, lied: 0 }, { kept: 2, lied: 1 }, { kept: 1, lied: 1 }, { kept: 1, lied: 0 }, { kept: 4, lied: 1 }].map(trustOf)).toEqual(['unknown', 'good', 'mixed', 'bad', 'mixed', 'good']);
   });
 
   it('is in a bot\'s turn, without the cards', () => {
-    expect(wordInstructions(playing({ handHistory: [kept], claims: [claim()] }), 'Vex')).toBe(
-      '- Paul: claims a strong hand now. What they said about their cards was true once. You can mostly believe them.');
+    expect(wordInstructions(playing({ handHistory: [kept, kept], claims: [claim()] }), 'Vex')).toBe(
+      '- Paul: claims a strong hand now. What they said about their cards was true twice. You can mostly believe them.');
     expect(wordInstructions(playing({ claims: [claim({ hand: 3 })] }), 'Vex')).toBe('');
     const game = playing({ claims: [claim()] });
     expect(buildReplyTail(game, game.bots[0], undefined, '')).toContain('## What their word is worth\n- Paul: claims a strong hand now.');

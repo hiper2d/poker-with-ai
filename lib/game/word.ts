@@ -99,7 +99,8 @@ export function wordOf(game: Pick<Game, 'handHistory' | 'wordBefore'>, name: str
 }
 
 export type Trust = 'unknown' | 'good' | 'mixed' | 'bad';
-export const trustOf = ({ kept, lied }: Worth): Trust => (!kept && !lied ? 'unknown' : !lied ? 'good' : lied >= kept ? 'bad' : 'mixed');
+/** One true word is not enough for trust, and a liar can earn it back. */
+export const trustOf = ({ kept, lied }: Worth): Trust => (!kept && !lied ? 'unknown' : kept >= Math.max(2, 4 * lied) ? 'good' : lied >= kept ? 'bad' : 'mixed');
 
 const count = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 const tally = ({ kept, lied }: Worth) => [kept && `true ${count(kept)}`, lied && `a lie ${count(lied)}`].filter(Boolean).join(' and ');
@@ -108,7 +109,7 @@ const tally = ({ kept, lied }: Worth) => [kept && `true ${count(kept)}`, lied &&
 export const TRUST_MEANS: Record<Trust, string> = {
   unknown: 'Nobody knows yet whether you tell the truth about your cards. When you say something about them and they are seen, everybody will.',
   good: 'They tend to believe what you say about your cards. One lie would work well now, and cost you this.',
-  mixed: 'They listen, and wonder.',
+  mixed: 'They listen, and wonder. A few more true words, and they will believe you.',
   bad: 'They don\'t believe what you say about your cards. So the truth may pass for a lie.',
 };
 export const worthText = (worth: Worth): string => (trustOf(worth) === 'unknown' ? 'not tested yet' : tally(worth));
