@@ -136,8 +136,7 @@ Marlow's own idea: talking somebody into being reckless is the heart of the game
       called"; bets beside a level seat or the pot are not covered; "Mara is thinking" stands once on the screen.
 - [x] The card player saw all faces steady for 18 hands. A result moves a mood from a tenth of the stack now (before: a fifth), and mild moods last 8 hands instead of 6. In a
       simulation with five seats everybody was steady in 48 percent of the hands before and in 32 now. The numbers are `RULES` in `lib/game/play-style.ts`.
-- [ ] From the same two, still open: many hands are checked down to the end (stand-ins, look again with real models); the headline never tells of a
-      mood that changed; "Make somebody reckless" took one insult when a win had made them bold before; words to somebody who is out can hit another (the stand-in judge).
+- [ ] From the same two, still open: many hands are checked down to the end (stand-ins, look again with real models); "Make somebody reckless" took one insult when a win had made them bold before; words to somebody who is out can hit another (the stand-in judge).
 - [x] The other side: a character you frightened who folds to your bet "was scared and left 600 behind. Your doing." It never says what the cards were.
 - `node scripts/tell-local.mjs http://localhost:3214 1280 800 60` insults Mara in every hand and calls until the line comes. With `crush` at the end it frightens Mara and bets. `/dev/table?show=tell` and `four` are the layouts.
 
@@ -252,7 +251,8 @@ Marlow's own idea, easy to take out (`lib/game/duel.ts`, `doubleOrNothing`, `Due
       come in between (`HANDS_BETWEEN`). The button in the dialog names the amount, and the end of a night on a phone shows five lines at most, so that the cards don't lie on the board.
 - [x] From a patient stranger on a laptop (the same rule, two nights, won the second with it): insulting Silas after the refusal was "the best moment". A refused offer is dim now, and "Deal next hand" no longer flashes after
       the hand that decides the night.
-- [ ] Still open: a character who wins twice in a row is still reckless, which "felt fake"; nobody remembers the dares (0 of 3 for three strangers of five)
+- [x] A character who won twice in a row was still reckless, which "felt fake": a big win takes them down to bold now. In 400 simulated nights reckless seats went from 1.8 to 1.6 percent.
+- [x] Nobody remembered the dares (0 of 3 for three strangers of five): see "Built: a night that speaks up"
 - [ ] From the same two, still open: raises before the flop win nearly always until somebody calls (stand-ins, look again with real models); game-over seats on a laptop are small.
 - [x] "The pot was too small to change anybody" comes once a night; a claim that was true when it was made says "then", and a lie with two pair says that most of it lay on the board
 - [x] A bold or reckless character asks for double or nothing itself, after the hand that made it possible
@@ -272,6 +272,17 @@ From a stranger (2027-01-01): "I can't tell whether a friendship changes how som
       on the board when you are out, and the headline isn't cut in the middle of its reason.
 - [ ] From the same one, still open: kindness makes rivals bold, so being nice brings bigger raises (meant like that, but a surprise); some insults get no visible answer (the stand-in judge knows few words)
 - [x] The end of a night says "What feelings did", and /rules explains it
+
+## Built: a night that speaks up (2027-01-02)
+
+Small things that were there, but that nobody noticed at the moment they could have used them.
+
+- [x] A dare that is one step away says so once a night ("A dare within reach: Win 3 hands in a row. You won the last 2. One more."), and the pill is gold as long as it lasts (`near` in `lib/game/dares.ts`).
+      It keeps off the seats: in the felt's corner on a computer, on the talk on a phone.
+- [x] The result says whom a hand made scared or reckless, and what that is good for: "Mara is reckless now. Wait for a good hand." Only when no lie, mood or friend has the line. With quick moves about once in 50 hands.
+- [x] A series of rematches has a score: "Nights won: Mara 2, you 1." (`lib/game/series.ts`). The bots know it from the third night on.
+- [x] On a laptop 1,024 to 1,279 pixels wide "Watch Mara" lay on your own name and chips
+- `node scripts/dares-local.mjs http://localhost:3214 390 844` prints and photographs a dare within reach.
 
 ## Tech debt
 
