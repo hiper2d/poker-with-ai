@@ -65,19 +65,19 @@ export default function SeatPill({
         </span>
         <div className={`seat-meta min-w-0 ${playStyle ? (compact ? 'pr-2.5' : 'pr-1.5') : ''}`}>
           <div className="seat-title flex items-baseline gap-1.5 leading-tight">
-            <span className={`${compact ? 'text-[15px]' : 'text-[13px]'} text-cream`}>{name}</span>
+            <span className={`${compact ? 'text-[15px]' : 'text-[14px]'} text-cream`}>{name}</span>
             {isHuman && <span className="text-[10px] text-sage">you</span>}
             {tag && !isHuman && <span className="seat-tag hidden text-[9px] text-sage sm:inline">{tag}</span>}
           </div>
-          <div className={`seat-line ${compact ? 'text-[13px]' : 'text-[11px]'} leading-tight tabular-nums text-sage`}>
+          <div className={`seat-line ${compact ? 'text-[13px]' : 'text-[12.5px]'} leading-tight tabular-nums text-sage`}>
             {line}
             {!out && !folded && lastAction && !lastAction.startsWith('all in') ? ` · ${stack.toLocaleString()}` : ''}
           </div>
         </div>
       </div>
       {playStyle && (
-        <span key={playStyle} className={`mood-pop absolute ${compact ? '-right-2.5 -top-3.5' : '-bottom-2 -right-2'} ${dimmed ? 'opacity-50' : ''}`}>
-          <PlayStyleFace style={playStyle} size={compact ? 28 : 20} />
+        <span key={playStyle} className={`mood-pop absolute ${compact ? '-right-2.5 -top-3.5' : '-bottom-3 -right-3'} ${dimmed ? 'opacity-50' : ''}`}>
+          <PlayStyleFace style={playStyle} size={compact ? 28 : 27} />
         </span>
       )}
       {speaking && (
