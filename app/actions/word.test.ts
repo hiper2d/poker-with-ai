@@ -20,7 +20,9 @@ vi.mock('@/lib/firebase/server', async (original) => {
 import { db as realDb } from '@/lib/firebase/server';
 import { gameWith } from '@/lib/game/test-fixtures';
 import type { Game } from '@/models/game';
-import { advanceGame, humanAction, sendChatMessage } from './play-actions';
+import { hearWords } from '@/lib/ai/judge';
+import { msg } from '@/lib/game/test-fixtures';
+import { advanceGame, humanAction, sendChatMessage, showCards } from './play-actions';
 
 const db = realDb as unknown as MemoryDb;
 const ref = db.collection('poker_games').doc('g');
@@ -66,4 +68,33 @@ it('words that come after the hand claim nothing', async () => {
   const said = await sendChatMessage('g', 'I had aces');
   expect(said.heard?.claim).toBeUndefined();
   expect((await stored()).claims).toBeUndefined();
+});
+
+it('a judge who is slower than the cards still proves it, once', async () => {
+  const before = await stored();
+  await humanAction('g', 'call');
+  for (let i = 0; i < 4 && (await stored()).status !== 'HAND_RESULTS'; i++) await advanceGame('g');
+  expect((await stored()).handHistory.at(-1)?.words).toBeUndefined();
+  const said = [msg(1, 'HUMAN_PLAYER_MESSAGE', 'I have aces', 'Paul', 4)];
+  await hearWords(before, said, [], {});
+  await hearWords(before, said, [], {});
+  expect((await stored()).handHistory.at(-1)?.words).toMatchObject([{ kept: false }]);
+  expect((await sendChatMessage('g', 'Well played')).messages.filter((m) => m.messageType === 'WORD')).toHaveLength(1);
+});
+
+it('showing a bluff shows the lie, too', async () => {
+  const game = await stored();
+  await ref.update({
+    status: 'HAND_RESULTS',
+    claims: [{ hand: 4, by: 'Paul', says: 'strong', words: 'Aces', board: 5 }],
+    hand: {
+      ...game.hand!, complete: true, toAct: null,
+      players: [player('Paul', ['7h', '5s'], 400), { ...player('Vex', ['Kc', '7d'], 0), folded: true }],
+      actionLog: [{ player: 'Paul', type: 'bet', amount: 400, street: 'river' }, { player: 'Vex', type: 'fold', street: 'river' }],
+    },
+    handHistory: [{ handNumber: 4, winners: [{ name: 'Paul', amountWon: 700 }], potSize: 700, board: game.hand!.board, keyActions: '', eliminated: [] }],
+  } as never);
+  const { game: after, messages } = await showCards('g');
+  expect(after.handHistory.at(-1)).toMatchObject({ shown: { bluff: true }, words: [{ kept: false }] });
+  expect(messages.filter((m) => m.messageType === 'WORD').map((m) => m.msg)).toEqual(['Paul said "Aces" and had nothing. A lie, and they all saw it.']);
 });

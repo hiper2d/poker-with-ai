@@ -164,11 +164,25 @@ Marlow's own idea: a call was a guess. Now a player can learn to read each chara
 - [x] From a stranger on a laptop (2027-01-01, three seats, three nights with a rematch; "Watch" was "the best thing here"): a flop sign stayed up on the turn as if it still counted, and cost
       1,300 chips. Now it says its street, fades, and says that a new card has come. "Weak" says what it means: "So far less than top pair, 2 of 3 times".
 - [x] From the same one: whoever changed a name after the characters were dealt was called by the old one in the story, and the feelings written for the old name were lost (`lib/game/rename.ts`)
-- [ ] From the same one, still open: one can't tell whether a friendship changes how somebody plays; a lie that is found out (said "Aces", showed sixes) has no effect anybody can see;
+- [ ] From the same one, still open: one can't tell whether a friendship changes how somebody plays;
       raises before the flop often win just the blinds (stand-ins, look again with real models); "Skip to the end" makes the winner mean little.
 - [ ] From the phone, still open: nothing to watch while rivals only check and call (the first look came in hand 7).
 - [ ] Are the signs right too often or too seldom? The numbers are `TRUE_SIGN` at the top of the file.
 - `node scripts/watch-local.mjs http://localhost:3214 1280 720 40` watches and calls. `/dev/table?show=watch`, `sign` and `meant` are the layouts.
+
+## Built: a lie that is found out (2027-01-02)
+
+From a stranger (2027-01-01): said "Aces", showed sixes, and nobody cared. What you say about your own cards is something the characters remember now.
+
+- [x] The judge of table talk gets one more question in the call it makes anyway: does the speaker claim a strong hand, a weak one, or nothing? No new call, and only for a person who holds cards (`talkCase`).
+- [x] When the cards are seen (showdown, or shown), code says whether it was true (`lib/game/word.ts`). A claim is a lie only if it was wrong when it was said and is still wrong at the end, by the line of the signs
+      (top pair). "I have aces" in plain English has to be aces. Cards nobody saw prove nothing. A judge who is slower than the cards still counts.
+- [x] The table says it once, with the result: 'You said "Aces" and had a pair of 6's. A lie, and they all saw it.' The bots read it in the log (message type WORD)
+- [x] Each bot's turn says what a person claims now, how often their word was true, and whether to believe them. Your own seat's dialog says what your word is worth. A rematch remembers it.
+- [x] The button that shows your cards says when it would prove you a liar. The end of a night has "Your best lie".
+- [x] How the judge understood a claim reaches only the page of the one who said it (`ownClaims`)
+- [x] The stand-ins believe or don't (`belief` in `lib/local/fake-agent.ts`)
+- `node scripts/word-local.mjs http://localhost:3214 1280 800 30` claims aces in every hand until the table says something about it. `/dev/table?show=lie` is the crowded layout.
 
 ## Built: seats one can read on a phone (2027-01-01)
 
@@ -216,16 +230,6 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
       browsers on one computer look different). A new free table needs a check from the last two days (`assertDeviceSeen`).
 - A wrong link is undone by hand on `poker_users/{email}` with one field: `sharesWithNobody: true`.
 
-## Next: a lie that is found out
-
-From a stranger (2027-01-01): said "Aces", showed sixes, and nobody cared. What you say about your own cards should be something the characters remember.
-
-- [ ] The judge of table talk gets one more question in the call it makes anyway: does the speaker claim a strong hand, a weak one, or nothing? No new call, and only for what a person says.
-- [ ] The claim is kept with the hand. When the cards are seen (showdown, or shown), code compares it with `isGood` from `lib/game/signs.ts`: true or a lie. Cards nobody saw prove nothing.
-- [ ] The table says it once ("Alex said aces and had a pair of 6's"), and each bot's turn says how often this person's word was true. So honest players can bluff with words later.
-- [ ] The seat dialog of the player shows what their word is worth here. The end of the night has a line for the best lie that was believed.
-- [ ] The stand-in judge needs a few words for it, and the stand-ins have to believe or not. No claim may reach another player's page before the cards are seen.
-
 ## Tech debt
 
 - Nothing limits how many new browser ids one account may make. Each is one small document that expires.
@@ -254,7 +258,7 @@ a paid host's table pays their part from free play.
 - New server-only field `record` in `poker_users` (nights, wins, dares, shown bluffs, the biggest pot, the last ten tables with their themes). No client may write it.
 - `AUTH_SECRET` keys the hashes. When it changes, computers and addresses are no longer recognised, browsers still are.
 
-- New server-only fields in `poker_games`: `driver`, `noMoney`, `paidBy`. All three hold emails, so no client may read a game document directly.
+- New server-only fields in `poker_games`: `driver`, `noMoney`, `paidBy`, and `claims`. The first three hold emails, so no client may read a game document directly.
 - For several people at one table, in this order, because the last step opens invites:
   1. The rule for the new collection `poker_views`. Its text is in `docs/plan-multiplayer.md`, under "Live changes".
   2. A Firestore TTL policy on `expireAt` for `poker_views` (it holds each player's own cards).
@@ -310,4 +314,6 @@ a paid host's table pays their part from free play.
 - [ ] Make somebody reckless and call them down: does "Your doing" come often enough with real models, and only when it is deserved?
 - [ ] A character that shows a bluff: does its own line fit what it just showed?
 - [ ] Watch whoever bets for a whole night: is about a quarter of the bets weak or better still more, and does a sign help you decide? If nearly all bets are good hands, the signs are worth little.
+- [ ] Say something about your cards, in other languages, too: does the judge hear strong, weak or nothing rightly (a joke, a question or "you have aces" are nothing)? Then: do the bots fold more to
+      somebody whose word was good, and call a known liar?
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away

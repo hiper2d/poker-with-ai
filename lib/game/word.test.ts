@@ -3,6 +3,7 @@ import { buildReplyTail } from '@/lib/ai/prompts/bot-prompts';
 import { fakeAnswers } from '@/lib/local/fake-judge';
 import type { Claim, Game, HandRecord } from '@/models/game';
 import { nightOf } from './night';
+import { rematchOf } from './rematch';
 import { viewGame } from './players';
 import { recordView } from './result-view';
 import { readClaims, talkCase } from './talk';
@@ -109,6 +110,12 @@ describe('what the characters make of it', () => {
     expect(wordInstructions(playing({ claims: [claim({ hand: 3 })] }), 'Vex')).toBe('');
     const game = playing({ claims: [claim()] });
     expect(buildReplyTail(game, game.bots[0], undefined, '')).toContain('## What their word is worth\n- Paul: claims a strong hand now.');
+  });
+
+  it('comes along to a rematch', () => {
+    const over = gameWith({ status: 'GAME_OVER', handHistory: [lied, kept], seats: gameWith({}).seats.map((s) => (s.name === 'Vex' ? { ...s, status: 'eliminated' as const } : s)) });
+    expect(rematchOf(over, 'u').wordBefore).toEqual({ Paul: { kept: 1, lied: 1 } });
+    expect(rematchOf({ ...over, handHistory: [] }, 'u').wordBefore).toBeUndefined();
   });
 
   it('no other person gets to see how a claim was understood', () => {
