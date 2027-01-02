@@ -50,6 +50,17 @@ describe('duelOf', () => {
     expect(duelOf(two(13_000, 17_000, 'reckless'), 'Paul')!.answer).toBe('Vex is reckless, is ahead of you, and says yes.');
     expect(duelOf(two(1200, 28_800), 'Paul')!.answer).toBe('Vex is steady, can spare 1,200, and says yes.');
   });
+
+  it('is asked for by a hot character, once', () => {
+    const call = (style: PlayStyle, since: number, mine = 5000) => duelOf({ ...two(mine, 25_000), playStyles: { Vex: { style, since } } }, 'Paul')!.call;
+    expect(call('reckless', 4)).toBe('Vex is reckless and wants double or nothing.');
+    expect(call('reckless', 3)).toBeUndefined();
+    expect(call('steady', 4)).toBeUndefined();
+    expect(call('bold', 4, 20_000)).toBeUndefined();
+    const game = two(5000, 25_000, 'bold');
+    game.seats[2].eliminatedInHand = game.handNumber;
+    expect(duelOf(game, 'Paul')!.call).toBe('Vex is bold and wants double or nothing.');
+  });
 });
 
 describe('dealDuel', () => {

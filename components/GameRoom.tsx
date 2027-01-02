@@ -2545,6 +2545,7 @@ function ActionPanel({
               {/* The talk, which says it on a computer, is closed here most of the time. */}
               {claimInPlay(game) && <div className="text-[12px] leading-tight text-sage">You claim a {claimInPlay(game)} hand</div>}
               <Watching game={game} acting={acting} onLook={onLook} />
+              {duelOf(game, me.name)?.call && <div className="text-[12px] leading-tight text-gold-pale">{duelOf(game, me.name)!.call}</div>}
             </div>
           )}
         <div className={rail ? '' : 'text-right'}>
@@ -2993,6 +2994,7 @@ function HeroBar({
         {/* The bottom seat hangs down to here on a low screen. */}
         <div className="min-w-0 flex-1 pl-3 pt-1.5 text-right">
           {!offer && <Watching game={game} acting={acting} onLook={onLook} wide />}
+          {!offer && duelOf(game, me.name)?.call && <div role="status" className="text-[13px] leading-tight text-gold-pale">{duelOf(game, me.name)!.call}</div>}
         </div>
         {/* Between hands the table lingers on the result until the player deals. */}
         {offer && (

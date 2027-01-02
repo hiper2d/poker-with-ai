@@ -37,6 +37,8 @@ export interface Duel {
   answer: string;
   /** What could turn a no into a yes. */
   hint: string;
+  /** "Mara wants double or nothing." Only from a hot character, and only after the hand that made it so: asked after every hand it would nag. */
+  call?: string;
 }
 
 type Table = Pick<Game, 'status' | 'handNumber' | 'seats' | 'playStyles'> & { bots: Pick<Game['bots'][number], 'name'>[] };
@@ -55,7 +57,9 @@ export function duelOf(game: Table, me: string): Duel | null {
   const needs = PLAY_STYLES.find((s) => says(s, mine.stack, other.stack)) ?? 'reckless';
   const ahead = other.stack > mine.stack;
   const where = ahead ? (other.stack >= 2 * mine.stack ? `can spare ${stake.toLocaleString('en-US')}` : 'is ahead of you') : other.stack < mine.stack ? 'is behind' : 'is level with you';
+  const news = game.playStyles?.[rival]?.since === game.handNumber || game.seats.some((s) => s.eliminatedInHand === game.handNumber);
   return {
+    ...(accepts && news && (style === 'bold' || style === 'reckless') ? { call: `${rival} is ${style} and wants double or nothing.` } : {}),
     rival, stake, accepts, left: mine.stack - stake, rivalLeft: other.stack - stake,
     answer: accepts
       ? `${rival} is ${style}, ${where}, and says yes.`
