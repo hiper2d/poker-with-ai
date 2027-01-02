@@ -104,6 +104,8 @@ Phones have a felt of their own (`MobileTable` in `GameRoom.tsx`): it is measure
 - `lib/game/word.ts` (pure): what a person's word is worth. The judge of table talk also says whether a person who holds cards claims a strong or a weak hand (`game.claims`, written in
   `updateFeelings` only, a view holds the viewer's own). When the cards are seen, `proofOf` compares the claim with `isGood` and writes `words` into the hand's record, in the same transaction as
   the payout, the shown cards, or the judge's answer if that comes last. Bots get the count in their turn (`wordInstructions`), a rematch takes it along (`wordBefore`).
+- `lib/game/duel.ts` (pure): when a person and a character are the last two, the person may offer one hand for everything (`allOrNothing`). Both put in the same before the deal, so it is even. The
+  character's mood and who is ahead decide, and the dialog shows the answer first. The hand is dealt by `dealHand` and played by `allIn` in the same step; `hand.blind` marks it, so that no mood is read from cards nobody chose.
 - `lib/game/night.ts` (pure) tells the night in up to six lines from the hand records, the relations and the log: big pots, who went home and their
   last words, what the player said that moved the most people, who will remember. A computer shows the first four, a short phone three.
 - Whoever goes out speaks before the winner (`resultSpeakers` in `lib/game/chat-router.ts`), with a turn of its own (`buildReplyTail`). The talk marks it.

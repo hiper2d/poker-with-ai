@@ -235,6 +235,18 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
       browsers on one computer look different). A new free table needs a check from the last two days (`assertDeviceSeen`).
 - A wrong link is undone by hand on `poker_users/{email}` with one field: `sharesWithNobody: true`.
 
+## Being built: all or nothing (2027-01-02)
+
+Marlow's own idea, easy to take out (`lib/game/duel.ts`, `allOrNothing`, `DuelButton`). Both strangers of the night before called the last two players the dullest part of a night.
+
+- [x] When only a person and one character are left, "All or nothing" offers one hand for everything: the same chips from both before the cards are dealt, so the chances are even and nobody gains by asking
+- [x] The character's mood and who is ahead decide the answer, and the dialog gives it before one presses, with the mood it would take. So words are worth something to whoever is behind: insult the leader until they say yes
+- [x] No model call for the answer. The characters read in the log that nobody had seen the cards (found on the way: they never read GAME_STORY lines)
+- [x] At a table for two only after ten hands, or a won night would be one coin flip
+- [x] Seen on a computer and a phone (upright and lying), with three buttons in one row
+- [ ] Two strangers
+- `node scripts/duel-local.mjs http://localhost:3214 390 844 50 provoke` (without `provoke` it only asks). `/dev/table?show=duel` and `dare` are the layouts, for a no and a yes.
+
 ## Being built: a friendship one can see (2027-01-02)
 
 From a stranger (2027-01-01): "I can't tell whether a friendship changes how somebody plays." The bots are told to go easy on friends and after enemies, but nobody saw it happen.
@@ -243,7 +255,8 @@ From a stranger (2027-01-01): "I can't tell whether a friendship changes how som
 - [x] The table says it: "Mara likes you and only checked with a pair of K's." A lie or a mood in the same hand comes first. It names both facts and no cause.
 - [x] The stand-ins act on friends and enemies
 - [x] Measured with stand-ins, 4,000 hands each: one friend gives a case in 26 to 46 hands, one enemy in 69 to 93. Real models will differ.
-- [ ] No stranger has played it yet, and it was seen only on `/dev/table?show=friend`, not in a real hand
+- [x] Seen in real hands on a computer and a phone: three of four runs had one within ten hands, when one only checks and calls (`node scripts/bond-local.mjs http://localhost:3214 390 844`)
+- [ ] A stranger
 - [x] The end of a night says "What feelings did", and /rules explains it
 
 ## Tech debt
@@ -332,4 +345,5 @@ a paid host's table pays their part from free play.
 - [ ] Watch whoever bets for a whole night: is about a quarter of the bets weak or better still more, and does a sign help you decide? If nearly all bets are good hands, the signs are worth little.
 - [ ] Say something about your cards, in other languages, too: does the judge hear strong, weak or nothing rightly (a joke, a question or "you have aces" are nothing)? Then: do the bots fold more to
       somebody whose word was good, and call a known liar?
+- [ ] All or nothing: leave one character in a night, offer it, get a no, change their mood with words, offer again. Do their last words, or what they say after winning, fit a hand that nobody chose?
 - [ ] The relations the story picks: two to four, with reasons that give nothing secret away

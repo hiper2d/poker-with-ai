@@ -36,13 +36,17 @@ const shot = (what) => p.shot(`shots/duel-${width}-${what}.png`);
 const dialog = `document.querySelector('[role=dialog][aria-label="All or nothing"]')?.innerText`;
 const seen = [];
 let offered = 0;
+let refused = 0;
 for (const end = Date.now() + Number(seconds) * 1000; Date.now() < end; await p.wait(60)) {
   if (await p.eval(`!!${buttonAt('^(play them again|skip to the end)$')}`)) break;
   if (await p.eval(`!!${buttonAt('^all or nothing$')}`)) {
     await press('^all or nothing$');
     await p.wait(200);
     const text = await p.eval(dialog);
-    if (text !== seen.at(-1)) seen.push(text);
+    const answer = text?.match(/[^\n]*says (yes|no)[^\n]*/)?.[0];
+    if (answer !== seen.at(-1)) seen.push(answer);
+    // Without words the answer seldom changes: five refusals are enough to have seen it.
+    if (mode !== 'provoke' && /says no/.test(answer) && ++refused === 5) break;
     if (!offered++) await shot('offer');
     if (await press('^put it all in$')) {
       await p.wait(1200);

@@ -21,6 +21,11 @@ describe('nightOf', () => {
     expect(nightOf(gameWith({ handHistory: handHistory.slice(0, 2) })).map((l) => l.label)).toEqual(['Biggest pot so far']);
   });
 
+  it('remembers that the biggest pot was all or nothing, and why', () => {
+    const handHistory = [record(12, 'Paul', 18_700, { duel: { name: 'Vex', style: 'bold' } })];
+    expect(nightOf(gameWith({ status: 'GAME_OVER', handHistory }))[0].text).toBe("18,700 with Pair, A's. All or nothing, and Vex was bold");
+  });
+
   it('tells who went home after you, and drops your small pots', () => {
     const game = gameWith({
       status: 'GAME_OVER',

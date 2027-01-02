@@ -105,6 +105,8 @@ export interface HandRecord {
   tell?: { name: string; style: 'scared' | 'cautious' | 'bold' | 'reckless'; put: number; by?: string; folded?: true };
   /** A friend who never bet a strong hand against a person, or an enemy who paid to see them with nothing (lib/game/bond.ts). Both showed their cards. */
   bond?: { name: string; toward: string; relation: Relation; did: 'checked' | 'called' | 'paid'; put: number };
+  /** Everything on one hand before the cards were dealt: the character who said yes, and its mood then (lib/game/duel.ts). */
+  duel?: { name: string; style: string };
   /** What people said about their own cards in this hand, and whether it was true (lib/game/word.ts). Only for cards that were seen. */
   words?: { name: string; says: Claim['says']; words: string; kept: boolean }[];
 }

@@ -75,6 +75,7 @@ describe('dealDuel', () => {
       expect(game.seats[0].stack + game.seats[1].stack).toBe(30_000);
       // Cards that nobody had seen say nothing about a mood.
       expect(game.handHistory.at(-1)!.tell).toBeUndefined();
+      expect(game.handHistory.at(-1)!.duel).toEqual({ name: 'Vex', style: 'reckless' });
       if (result.stackDeltas.Paul) decided++;
       if (result.stackDeltas.Paul > 0) won++;
     }

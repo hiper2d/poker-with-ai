@@ -91,6 +91,7 @@ export function payOut(game: Game, hand: HandState): { result: HandResult; text:
     ...(showdown ? { showdown } : {}),
     ...(tell ? { tell } : {}),
     ...(bond ? { bond } : {}),
+    ...(hand.blind ? { duel: hand.blind } : {}),
     ...(result.returned ? { returned: result.returned } : {}),
   };
   game.handHistory = [...game.handHistory, record];

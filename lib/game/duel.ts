@@ -59,7 +59,7 @@ export function dealDuel(game: Game, me: string, { rival, stake }: Pick<Duel, 'r
   const mood = styleOf(game, rival);
   const dealt = dealHand(game);
   const hand = game.hand!;
-  hand.blind = true;
+  hand.blind = { name: rival, style: mood };
   while (!hand.complete) applyAction(hand, { player: hand.toAct!, ...allIn(hand) });
   return [
     ...dealt,
