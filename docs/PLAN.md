@@ -230,6 +230,16 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
       browsers on one computer look different). A new free table needs a check from the last two days (`assertDeviceSeen`).
 - A wrong link is undone by hand on `poker_users/{email}` with one field: `sharesWithNobody: true`.
 
+## Next: a friendship one can see
+
+From a stranger (2027-01-01): "I can't tell whether a friendship changes how somebody plays." The bots are told to go easy on friends and after enemies, but nobody sees it happen.
+
+- [ ] Code finds it in cards that everybody has seen, as `lib/game/tell.ts` does for moods: a friend who only checked or called with two pair or better against you, an enemy who called you down with next to nothing.
+- [ ] The table says it in one line: "Mara likes you and only checked two pair." Only for a feeling toward a person, and only one line per hand: a lie first, then a mood, then this.
+- [ ] The end of a night adds up what friends and enemies were worth, beside "On your side" and "Won't forget you"
+- [ ] The stand-ins act on the relation in their turn (they ignore it now), or nobody can see it in local play
+- [ ] Measure first how often it would come: in 200 simulated nights, not less than twice a night and not in every fifth hand
+
 ## Tech debt
 
 - Nothing limits how many new browser ids one account may make. Each is one small document that expires.

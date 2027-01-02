@@ -3,6 +3,7 @@ import { untilShown } from '@/lib/game/signs';
 import { GAME_CONFIG } from '@/config/game';
 import type { HandState } from '@/lib/engine/types';
 import { blindLevelForHand } from '@/lib/game/flow';
+import { bondText } from '@/lib/game/bond';
 import { tellText } from '@/lib/game/tell';
 import { wordText } from '@/lib/game/word';
 import type { Game, HandRecord } from '@/models/game';
@@ -21,7 +22,7 @@ export interface ResultView {
   out: string[];
   /** Chips that went back, or blinds that go up: what would otherwise surprise. */
   notes: string[];
-  /** What a wild mood threw in, and whose doing that was (lib/game/tell.ts). */
+  /** What a wild mood threw in, and whose doing that was (lib/game/tell.ts). Or what a friend or an enemy did (lib/game/bond.ts). */
   tell?: string;
   /** Whether somebody's word about their cards was good (lib/game/word.ts). */
   word?: string;
@@ -64,8 +65,9 @@ export function recordView(record: HandRecord, you: string, more = false): Resul
   const [first, ...rest] = winners;
   const next = blindLevelForHand(record.handNumber + 1);
   const blinds = GAME_CONFIG.blindLevels[next];
-  const tell = tellText(record, you);
   const word = wordText(record, you);
+  // One line is enough: a lie or a mood says more than a feeling.
+  const tell = tellText(record, you) ?? (word ? null : bondText(record, you));
   const notes = [
     // Said when the pot looked a lot bigger a moment ago. A small bet that everybody folded to surprises nobody.
     ...(record.returned && (record.showdown || record.returned.amount >= first.amountWon) ? [`${record.returned.name === you ? 'Your' : `${record.returned.name}'s`} last ${chips(record.returned.amount)} came back, uncalled`] : []),

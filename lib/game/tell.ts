@@ -15,7 +15,7 @@ type Tell = NonNullable<HandRecord['tell']>;
 const RANKS = '23456789TJQKA';
 
 /** No better than the board, or a small pair that two cards on the board beat. */
-function poor(cards: string[], board: string[]): boolean {
+export function poor(cards: string[], board: string[]): boolean {
   const mine = Hand.solve([...cards, ...board]).rank;
   if (mine <= Hand.solve([...board]).rank) return true;
   // pokersolver counts from 1, a high card. 2 is a pair.

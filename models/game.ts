@@ -1,6 +1,6 @@
 import type { HandState, Street } from '@/lib/engine/types';
 import type { PlayStyleState } from '@/lib/game/play-style';
-import type { RelationState } from '@/lib/game/relations';
+import type { Relation, RelationState } from '@/lib/game/relations';
 import type { SignId } from '@/lib/game/signs';
 
 export const GAME_STATES = {
@@ -103,6 +103,8 @@ export interface HandRecord {
    * cautious or scared one `folded` to the person who made them so. `by` is that person. Never says what a folded hand was.
    */
   tell?: { name: string; style: 'scared' | 'cautious' | 'bold' | 'reckless'; put: number; by?: string; folded?: true };
+  /** A friend who never bet a strong hand against a person, or an enemy who paid to see them with nothing (lib/game/bond.ts). Both showed their cards. */
+  bond?: { name: string; toward: string; relation: Relation; did: 'checked' | 'called' | 'paid'; put: number };
   /** What people said about their own cards in this hand, and whether it was true (lib/game/word.ts). Only for cards that were seen. */
   words?: { name: string; says: Claim['says']; words: string; kept: boolean }[];
 }

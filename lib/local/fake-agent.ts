@@ -41,6 +41,10 @@ function belief(prompt: string): number {
   return claim[1] === 'strong' ? -weight : weight;
 }
 
+/** Is somebody of whom the turn says this still in the hand? */
+const inHand = (prompt: string, line: RegExp): boolean =>
+  [...prompt.matchAll(line)].some(([, a, b]) => prompt.split('\n').some((l) => l.startsWith(`- ${a ?? b}: `) && / in the pot(?!, folded)/.test(l)));
+
 /** Reads the turn's options out of the turn (buildMoveTail) and picks one. */
 export function fakeDecision(prompt: string, random: () => number = Math.random): BotTurnAnswer {
   const cards = (label: string) => prompt.match(new RegExp(`${label}: (.*)`))?.[1].match(/[2-9TJQKA][shdc]/g) ?? [];
@@ -53,16 +57,20 @@ export function fakeDecision(prompt: string, random: () => number = Math.random)
   // The moods have to show without a model, too, or nobody can judge them in local play.
   const style = prompt.match(/You are (\w+) (?:right now|tonight)/)?.[1] as PlayStyle | undefined;
   const mood = handAppeal(cards('Your hole cards'), cards('Board')) + (NERVE[style ?? 'steady'] ?? 0) + belief(prompt) + (random() - 0.5) * 0.4;
+  const friend = inHand(prompt, /^- (?:You like (.+?)\.|(.+?) is a close friend\.)/gm);
+  const spite = inHand(prompt, /^- You (?:hate|dislike) (.+?)\./gm) ? 0.15 : 0;
   const price = toCall / (pot + toCall || 1);
   const comment = random() < 0.3 ? pick(LINES, random) : '';
   const act = (action: string, amount = 0): BotTurnAnswer => ({ action, amount, comment });
 
-  if (mood > 0.75 && min && (can('raise') || can('bet'))) {
+  // A friend's chips are left alone about every second time.
+  const gentle = friend && cards('Board').length > 0 && random() < 0.5;
+  if (mood > 0.75 && !gentle && min && (can('raise') || can('bet'))) {
     const size = Math.min(max, Math.max(min, Math.round((toCall + pot * (0.4 + random() * 0.5)) / 50) * 50));
     return act(can('raise') ? 'raise' : 'bet', size);
   }
   if (can('check')) return act('check');
-  if (mood > 0.25 + price * 0.8 && can('call')) return act('call');
+  if (mood + spite > 0.25 + price * 0.8 && can('call')) return act('call');
   return act('fold');
 }
 
