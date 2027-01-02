@@ -1916,8 +1916,8 @@ function DareToast({ dares, between, onOpen }: { dares: Dare[]; between: boolean
       onClick={() => { setNews(null); onOpen(); }}
       // A dare within reach is no more than a hint, so it keeps off the seats: in the felt's corner on a computer, on the talk on an upright phone, in the lower corner of one that lies.
       className={`r-md fixed z-[45] w-max border bg-panel text-center shadow-theme backdrop-blur-xl ${done
-        ? 'inset-x-0 top-[68px] mx-auto max-w-[88vw] border-gold px-5 py-2.5 lg:inset-x-auto lg:left-6 lg:top-[168px] lg:mx-0 lg:max-w-[250px]'
-        : 'inset-x-0 mx-auto max-w-[88vw] border-gold/60 px-4 py-2 max-lg:portrait:bottom-[176px] max-lg:landscape:inset-x-auto max-lg:landscape:bottom-2 max-lg:landscape:left-2 max-lg:landscape:mx-0 max-lg:landscape:max-w-[230px] lg:inset-x-auto lg:left-6 lg:top-[168px] lg:mx-0 lg:max-w-[250px] text-balance'}`}
+        ? 'inset-x-0 top-[68px] mx-auto max-w-[88vw] border-gold px-5 py-2.5 lg:inset-x-auto lg:left-6 lg:top-[212px] lg:[@media(max-height:800px)]:top-[168px] lg:mx-0 lg:max-w-[250px]'
+        : 'inset-x-0 mx-auto max-w-[88vw] border-gold/60 px-4 py-2 max-lg:portrait:bottom-[176px] max-lg:landscape:inset-x-auto max-lg:landscape:bottom-2 max-lg:landscape:left-2 max-lg:landscape:mx-0 max-lg:landscape:max-w-[230px] lg:inset-x-auto lg:left-6 lg:top-[212px] lg:[@media(max-height:800px)]:top-[168px] lg:mx-0 lg:max-w-[250px] text-balance'}`}
     >
       <span className="block text-[10px] uppercase tracking-[0.2em] text-gold">{done ? 'Dare done' : 'A dare within reach'}</span>
       <span className="block font-serif text-lg leading-tight text-gold-pale">{done ? `You ${news.did}` : news.text}</span>
