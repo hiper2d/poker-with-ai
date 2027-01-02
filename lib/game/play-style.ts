@@ -161,17 +161,19 @@ export function drivenBy(state: PlayStyleState | undefined, name: string, people
 
 /** Such a move's line in the log, as `wordsShow` writes it. */
 export const isWordsShowing = (m: { messageType: string; msg: unknown }): boolean =>
-  m.messageType === 'PLAY_STYLE' && typeof m.msg === 'string' && /^\S.* is \w+ and \w+, because /.test(m.msg);
+  m.messageType === 'PLAY_STYLE' && typeof m.msg === 'string' && /^\S.* is \w+ and .+, because /.test(m.msg);
 
 /**
  * The first move that fits a style the player talked a bot into. Once per change, so that the player
  * sees what their words did. The style itself stays as it is.
  */
-export function wordsShow(game: Pick<Game, 'playStyles' | 'seats'>, name: string, move: ActionType): StyleChange[] {
+export function wordsShow(game: Pick<Game, 'playStyles' | 'seats'>, name: string, move: ActionType, { amount, allIn = false }: { amount?: number; allIn?: boolean } = {}): StyleChange[] {
   const state = game.playStyles?.[name];
   const did = state && SHOWS_IN[state.style][move];
+  // It is the headline over the move itself, so it has to say how much somebody now has to answer.
+  const chips = amount && (move === 'bet' || move === 'raise') ? `${move === 'raise' ? ' to' : ''} ${amount.toLocaleString('en-US')}` : '';
   const reason = state?.reason ?? '';
   if (!did || state.shown || state.talk !== state.since || !drivenBy(state, name, game.seats.filter((s) => s.isHuman || s.isGuest).map((s) => s.name))) return [];
   const why = reason.replace(/ in hand #\d+\.$/, '');
-  return [{ ...state, name, shown: true, text: `${name} is ${state.style} and ${did}, because ${why}.` }];
+  return [{ ...state, name, shown: true, text: `${name} is ${state.style} and ${did}${chips}${allIn ? ', all in' : ''}, because ${why}.` }];
 }

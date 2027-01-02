@@ -910,7 +910,7 @@ async function playBotTurn(game: Game, hand: HandState, bot: Bot, check: () => P
       ? [{ recipientName: RECIPIENT_ALL, authorName: bot.name, msg: turn.tableTalk, messageType: 'TABLE_TALK' as const, handNumber: game.handNumber }]
       : []),
     ...boardMessage(game, dealt),
-  ], (now) => ({ styles: wordsShow(now, bot.name, turn.action.type), relations: [] }), turn.turn);
+  ], (now) => ({ styles: wordsShow(now, bot.name, turn.action.type, { amount: turn.action.amount, allIn: hand.players.find((p) => p.name === bot.name)?.allIn }), relations: [] }), turn.turn);
   if (turn.tableTalk) {
     // A bot needling the table is a chat trigger of its own: ask the Pit Boss whether
     // anyone answers. Usually nobody does — see shouldRouteReaction for the gates.

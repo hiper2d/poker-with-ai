@@ -215,7 +215,7 @@ const LOG: [GameMessage['messageType'], string, string][] = [
   ['GAME_ACTION', 'Paul', 'Paul calls.'],
   ['BOARD', 'GM', 'Flop: 9s 3h Td.'],
   ['GAME_ACTION', 'Jessica', 'Jessica bets 12,000 and is all in.'],
-  ['PLAY_STYLE', 'GM', "Jessica is reckless and bets, because Paul got under Jessica's skin."],
+  ['PLAY_STYLE', 'GM', "Jessica is reckless and bets 12,000, all in, because Paul got under Jessica's skin."],
   ['GAME_ACTION', 'Feyd', 'Feyd calls and is all in.'],
   ['BOARD', 'GM', 'Turn: Qs. River: 8c.'],
   ['HAND_RESULT', 'GM', 'Chani wins 42,750 with Full House (9d 9c). Feyd is out.'],

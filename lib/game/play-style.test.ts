@@ -79,6 +79,10 @@ describe('words that show in a move', () => {
     ]);
     expect(isWordsShowing({ messageType: 'PLAY_STYLE', msg: wordsShow(talked(), 'Vex', 'raise')[0].text })).toBe(true);
     expect(isWordsShowing({ messageType: 'PLAY_STYLE', msg: "Paul got under Vex's skin: Vex is bold now." })).toBe(false);
+    const text = (move: 'raise' | 'bet' | 'call', how: { amount?: number; allIn?: boolean }) => wordsShow(talked(), 'Vex', move, how)[0].text.replace(/, because .*/, '');
+    expect([text('raise', { amount: 600 }), text('raise', { amount: 7_700, allIn: true }), text('bet', { amount: 300 }), text('call', { allIn: true })]).toEqual([
+      'Vex is reckless and raises to 600', 'Vex is reckless and raises to 7,700, all in', 'Vex is reckless and bets 300', 'Vex is reckless and calls, all in']);
+    expect(isWordsShowing({ messageType: 'PLAY_STYLE', msg: wordsShow(talked(), 'Vex', 'raise', { amount: 7_700, allIn: true })[0].text })).toBe(true);
     expect(wordsShow(talked(), 'Vex', 'fold')).toEqual([]);
     expect(wordsShow(talked({ style: 'scared', reason: 'Paul made Vex nervous in hand #4.' }), 'Vex', 'fold')).toHaveLength(1);
   });
