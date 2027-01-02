@@ -8,7 +8,8 @@ import { decide, DECISION_MODELS, type ChoiceAnswer, type DecisionModelId } from
 import type { ApiKeyMap } from '@/config/models';
 import { recordScreenUsage } from '@/lib/cost-tracking';
 import { updateFeelings, type Feelings } from '@/lib/game/feelings';
-import { asFarAsItGoes, heardEnough, readAnswers, talkCase, talkChanges, type TalkCase } from '@/lib/game/talk';
+import { asFarAsItGoes, heardEnough, readAnswers, readClaims, talkCase, talkChanges, type TalkCase } from '@/lib/game/talk';
+import { proofOf } from '@/lib/game/word';
 import { fakeAnswers } from '@/lib/local/fake-judge';
 import { isLocalPlay } from '@/lib/local/mode';
 import { logger } from '@/lib/logging/logger';
@@ -56,6 +57,8 @@ export interface Heard {
   enough: string[];
   /** Bots who can't get any further in that direction. */
   full: string[];
+  /** What the speaker was heard to claim about their own cards. */
+  claim?: 'strong' | 'weak';
 }
 
 /** Judge `said` and move the bots. Null when nothing was judged. */
@@ -65,6 +68,7 @@ export async function hearWords(game: Game, said: GameMessage[], earlier: GameMe
     const answers = talk && (await askJudge(game, talk, apiKeys));
     if (!answers) return null;
     const nudges = readAnswers(talk.pairs, answers);
+    const claims = readClaims(game, talk.claims, answers);
     // The words belong to their hand. If the table has moved on, they come too late.
     let enough: string[] = [];
     let full: string[] = [];
@@ -72,9 +76,11 @@ export async function hearWords(game: Game, said: GameMessage[], earlier: GameMe
       if (fresh.handNumber !== game.handNumber) return { styles: [], relations: [] };
       enough = heardEnough(fresh, nudges);
       full = asFarAsItGoes(fresh, nudges);
-      return talkChanges(fresh, nudges);
+      // The cards may have been seen while the judge was still listening.
+      const proof = fresh.status === 'BETTING' ? null : proofOf(fresh, claims);
+      return { ...talkChanges(fresh, nudges), claims, ...(proof ? { proof } : {}) };
     });
-    return { feelings, enough, full };
+    return { feelings, enough, full, ...(claims[0] ? { claim: claims[0].says } : {}) };
   } catch (error) {
     logger.warn('table talk not judged', { gameId: game.id, error: String(error) });
     return null;

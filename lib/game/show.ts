@@ -10,6 +10,7 @@ import { handSoFar } from '@/lib/engine/evaluate';
 import type { Card, HandState } from '@/lib/engine/types';
 import { HOT_PERSONAS, PLAY_STYLES, stepStyle, styleOf, type PlayStyle, type StyleChange } from '@/lib/game/play-style';
 import { nameList } from '@/lib/game/result-view';
+import { wouldExpose } from '@/lib/game/word';
 import type { Game, HandRecord } from '@/models/game';
 
 export type Worth = 'bluff' | 'strong' | 'plain';
@@ -66,21 +67,22 @@ export function canShow(game: Settled, name: string): { hand: HandState; cards: 
 const matters = (hand: Pick<HandState, 'bigBlind'>, record: HandRecord | undefined): boolean =>
   (record?.winners[0]?.amountWon ?? 0) >= RULES.potBlinds * hand.bigBlind;
 
-type Table = Settled & Pick<Game, 'seats' | 'playStyles'> & { bots: Pick<Game['bots'][number], 'name' | 'personaId'>[] };
+type Table = Settled & Pick<Game, 'seats' | 'playStyles' | 'claims'> & { bots: Pick<Game['bots'][number], 'name' | 'personaId'>[] };
 
 /** The button, and what showing would do. Null when the player can't show. */
 export function showOffer(game: Table, name: string): { label: string; hint: string } | null {
   const mine = canShow(game, name);
   if (!mine) return null;
   const worth = worthOf(mine.hand, name, mine.cards);
+  const lied = wouldExpose(game, mine.hand, name, mine.cards);
   const moved = showHand(game, name)!.styles.map((s) => s.name);
   return {
     label: worth === 'bluff' ? 'Show the bluff' : 'Show your cards',
     // Never a promise that doesn't come true, and a reason when nothing would happen.
-    hint: moved.length ? `${nameList(moved)} ${moved.length > 1 ? 'get' : 'gets'} ${worth === 'bluff' ? 'bolder' : 'more careful'} if you show`
+    hint: (moved.length ? `${nameList(moved)} ${moved.length > 1 ? 'get' : 'gets'} ${worth === 'bluff' ? 'bolder' : 'more careful'} if you show`
       : !matters(mine.hand, game.handHistory.at(-1)) ? 'Just for fun: the pot was too small to change anybody'
       : worth === 'plain' ? 'An ordinary hand changes nobody'
-      : worth === 'bluff' ? 'They are as bold as a bluff makes them' : 'They are as careful as a hand makes them',
+      : worth === 'bluff' ? 'They are as bold as a bluff makes them' : 'They are as careful as a hand makes them') + (lied ? '. They will also see that you lied' : ''),
   };
 }
 

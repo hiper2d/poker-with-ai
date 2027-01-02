@@ -9,12 +9,19 @@ const HEARD: [RegExp, string, string][] = [
   [/\b(nice|great|love|friend|well played|respect|kind|glad|class|thanks?|like you|admire)\b/i, 'encourages', 'warmer'],
 ];
 
-export function fakeAnswers({ evidence, pairs }: TalkCase): Record<string, ChoiceAnswer> {
+const CLAIMS: [RegExp, string][] = [
+  [/\b(bluffing|nothing|garbage|rubbish|weak|terrible cards|bad cards)\b/i, 'weak'],
+  [/\b(aces|kings|queens|jacks|tens|nines|eights|sevens|sixes|monster|nuts|strong|flush|straight|full house|great hand|good hand|i have it)\b/i, 'strong'],
+];
+
+export function fakeAnswers({ evidence, pairs, claims }: TalkCase): Record<string, ChoiceAnswer> {
   const now = evidence.now as { speaker: string; words: string }[];
   const listeners = (evidence.listeners as { name: string }[]).map((l) => l.name);
   const answer = (choice: string): ChoiceAnswer => ({ choice, probabilities: { [choice]: 0.9 }, confidence: 0.9 });
-  return Object.fromEntries(
-    pairs.flatMap(({ listener, speaker, style, relation }) => {
+  const claimed = claims.map(({ claim, words }) => [claim, answer(CLAIMS.find(([pattern]) => pattern.test(words))?.[1] ?? 'nothing')] as const);
+  return Object.fromEntries([
+    ...claimed,
+    ...pairs.flatMap(({ listener, speaker, style, relation }) => {
       const words = now
         .filter((l) => l.speaker === speaker)
         .map((l) => l.words)
@@ -23,5 +30,5 @@ export function fakeAnswers({ evidence, pairs }: TalkCase): Record<string, Choic
       const heard = HEARD.find(([pattern]) => pattern.test(words));
       return [[style, answer(heard?.[1] ?? 'nothing')], [relation, answer(heard?.[2] ?? 'nothing')]];
     }),
-  );
+  ]);
 }

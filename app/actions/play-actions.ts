@@ -24,6 +24,7 @@ import { routeChat } from '@/lib/ai/pit-boss';
 import { isAiCallError, isResponseFormatFailure, type AiCallError } from '@/lib/ai/errors';
 import { actionMessage, boardMessage, dealHand, fromGm, payOut, wentOut } from '@/lib/game/hand-step';
 import { botShows, showHand } from '@/lib/game/show';
+import { proofOf, wordText } from '@/lib/game/word';
 import { watch } from '@/lib/game/signs';
 import { tellText } from '@/lib/game/tell';
 import { canPlayOut, playOut } from '@/lib/game/play-out';
@@ -482,8 +483,11 @@ export const showCards = gameAction(
       const stored = (await tx.get(ref)).data() as Game | undefined;
       const show = stored && stored.handNumber === ctx.game.handNumber ? showHand(stored, ctx.me) : null;
       if (!stored || !show) return null;
-      const { fields, says } = applyFeelings(stored, { styles: show.styles, relations: [] });
-      const { messageCounter } = writeMessages(tx, ref, stored, [fromGm(stored, 'SHOWN', show.text), ...says]);
+      const shownText = show.text;
+      const proof = proofOf({ hand: stored.hand, handHistory: [show.record] }, stored.claims);
+      if (proof) Object.assign(show, { record: proof.record, text: `${show.text} ${proof.text}` });
+      const { fields, says } = applyFeelings(stored, { styles: show.styles, relations: [], ...(proof ? { proof } : {}) });
+      const { messageCounter } = writeMessages(tx, ref, stored, [fromGm(stored, 'SHOWN', shownText), ...says]);
       tx.update(ref, { handHistory: stripUndefined([...stored.handHistory.slice(0, -1), show.record]), ...fields, messageCounter });
       return show;
     });
@@ -963,11 +967,13 @@ async function settleAndRecord(game: Game): Promise<number | undefined> {
   if (shown) game.handHistory = [...game.handHistory.slice(0, -1), shown.record];
   // Whoever lost their head hears it, too, and may have something to say about whose doing it was.
   const tell = tellText(game.handHistory.at(-1)!, '');
-  const resultText = [paid, shown?.text, tell].filter(Boolean).join(' ');
   await saveGame(game, [fromGm(game, 'HAND_RESULT', paid), ...(shown ? [fromGm(game, 'SHOWN', shown.text)] : [])], (now) => ({
     styles: styleChanges(now, hand, result),
     relations: relationChanges(now, hand, result),
+    // From what is stored now: the judge may have heard a claim since this step began.
+    proof: proofOf(now, now.claims) ?? undefined,
   }));
+  const resultText = [paid, shown?.text, tell, wordText(game.handHistory.at(-1)!, '')].filter(Boolean).join(' ');
 
   // The result is a chat trigger of its own: the winning bot gloats, the hardest-hit bot
   // vents, a bot that just busted has its last words. No Pit Boss call: who
@@ -1043,6 +1049,7 @@ async function saveGame(game: Game, says: NewMessage[], feel?: (now: Game) => Fe
     relations: _relations,
     signs: _signs,
     looks: _looks,
+    claims: _claims,
     ...owned
   } = game as Game & { expireAt?: unknown };
   owned.movedAt = Date.now();
@@ -1051,13 +1058,16 @@ async function saveGame(game: Game, says: NewMessage[], feel?: (now: Game) => Fe
   const feelings = await db.runTransaction(async (tx): Promise<Feelings> => {
     const stored = (await tx.get(ref)).data() as Game | undefined;
     if (!stored || stepOf(stored) !== readAt.get(game)) throw new StaleStepError('Another request moved the game on');
-    const now: Game = { ...game, playStyles: stored.playStyles, relations: stored.relations };
-    const moved = feel && applyFeelings(now, feel(now));
+    const now: Game = { ...game, playStyles: stored.playStyles, relations: stored.relations, claims: stored.claims };
+    const changes = feel?.(now);
+    const moved = changes && applyFeelings(now, changes);
+    if (changes?.proof) owned.handHistory = [...game.handHistory.slice(0, -1), changes.proof.record];
     const { messageCounter } = writeMessages(tx, ref, stored, [...says, ...(moved?.says ?? [])]);
     if (turn) writeTurn(tx, game.id, stored, turn);
     tx.update(ref, { ...(stripUndefined(owned) as { [k: string]: unknown }), ...moved?.fields, messageCounter });
     return moved?.fields ?? { playStyles: stored.playStyles, relations: stored.relations };
   });
   Object.assign(game, feelings);
+  game.handHistory = owned.handHistory;
   readAt.set(game, stepOf(game));
 }

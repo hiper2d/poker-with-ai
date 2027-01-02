@@ -10,6 +10,7 @@ import { HOT_PERSONAS, type PlayStyleState } from '@/lib/game/play-style';
 import { relationOf, stepRelation, type RelationState } from '@/lib/game/relations';
 import { finalPlace, ordinal, sentHomeBy } from '@/lib/game/result-view';
 import { learnedLooks } from '@/lib/game/signs';
+import { trustOf, wordOf } from '@/lib/game/word';
 import type { Bot, Game, Seat } from '@/models/game';
 
 /** Of a bot's own newest note. It is part of every request of the next game. */
@@ -24,6 +25,8 @@ export interface Rematch {
   /** Nobody changes their signs overnight, and the host remembers what they meant. */
   signs?: Game['signs'];
   looks?: Game['looks'];
+  /** Nor do the characters forget whether the host's word was good. */
+  wordBefore?: Game['wordBefore'];
   /** The character who sent this player home, if one did. The new night dares them to return it. */
   rival?: string;
   /** The first line of the new talk. */
@@ -87,6 +90,7 @@ export function rematchOf(game: Game, email: string): Rematch {
   );
   const night = (game.night ?? 1) + 1;
   const by = sentHomeBy(game, game.humanPlayerName);
+  const word = wordOf(game, game.humanPlayerName);
   return {
     seats: old.map((s, seatIndex) => ({
       seatIndex, name: s.name, isHuman: s.isHuman, ...(s.isHuman ? { player: email } : {}), stack: GAME_CONFIG.startingStack, status: 'active',
@@ -96,6 +100,7 @@ export function rematchOf(game: Game, email: string): Rematch {
     relations,
     night,
     ...(game.signs ? { signs: game.signs, looks: learnedLooks(game, game.humanPlayerName) } : {}),
+    ...(trustOf(word) !== 'unknown' ? { wordBefore: { [game.humanPlayerName]: word } } : {}),
     ...(by && game.bots.some((b) => b.name === by) ? { rival: by } : {}),
     story: `Night ${night}. ${winner} won last time${names.includes(winner) ? '' : " and isn't here tonight"}. The same table, ${missing ? 'not everybody is back' : 'the same faces'}, new chips.`,
     oldSeats: old.map((s) => s.seatIndex),

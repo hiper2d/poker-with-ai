@@ -33,6 +33,14 @@ const NAMES = ['Mara', 'Silas', 'Odette', 'Bruno', 'Wren'];
 
 const pick = <T>(list: readonly T[], random: () => number): T => list[Math.floor(random() * list.length)];
 
+/** What a claim does to somebody who believes it or not. A strong hand that is believed makes them careful, a caught liar's makes them curious. */
+function belief(prompt: string): number {
+  const claim = prompt.match(/^- .+: claims a (strong|weak) hand now\.(.*)$/m);
+  if (!claim) return 0;
+  const weight = claim[2].includes('mostly believe') ? 0.3 : claim[2].includes('no reason') ? -0.15 : 0.12;
+  return claim[1] === 'strong' ? -weight : weight;
+}
+
 /** Reads the turn's options out of the turn (buildMoveTail) and picks one. */
 export function fakeDecision(prompt: string, random: () => number = Math.random): BotTurnAnswer {
   const cards = (label: string) => prompt.match(new RegExp(`${label}: (.*)`))?.[1].match(/[2-9TJQKA][shdc]/g) ?? [];
@@ -44,7 +52,7 @@ export function fakeDecision(prompt: string, random: () => number = Math.random)
 
   // The moods have to show without a model, too, or nobody can judge them in local play.
   const style = prompt.match(/You are (\w+) (?:right now|tonight)/)?.[1] as PlayStyle | undefined;
-  const mood = handAppeal(cards('Your hole cards'), cards('Board')) + (NERVE[style ?? 'steady'] ?? 0) + (random() - 0.5) * 0.4;
+  const mood = handAppeal(cards('Your hole cards'), cards('Board')) + (NERVE[style ?? 'steady'] ?? 0) + belief(prompt) + (random() - 0.5) * 0.4;
   const price = toCall / (pot + toCall || 1);
   const comment = random() < 0.3 ? pick(LINES, random) : '';
   const act = (action: string, amount = 0): BotTurnAnswer => ({ action, amount, comment });

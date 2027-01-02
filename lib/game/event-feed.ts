@@ -15,8 +15,8 @@ export type FeedItem =
   | { kind: 'board'; id: string; streets: { name: string; cards: string[] }[] }
   | { kind: 'result'; id: string; result: ResultView };
 
-/** Trace of how the table works, not something that happened in the game. */
-const HIDDEN = ['COMPACTION', 'GM_ROUTER_SELECTION'];
+/** Trace of how the table works, not something that happened in the game. What a word was worth (WORD) stands with the result. */
+const HIDDEN = ['COMPACTION', 'GM_ROUTER_SELECTION', 'WORD'];
 const EVENTS = ['GAME_ACTION', 'BOARD', 'HAND_RESULT', 'SHOWN', ...HIDDEN];
 
 export const isAllIn = (m: Pick<GameMessage, 'messageType' | 'msg'>): boolean =>

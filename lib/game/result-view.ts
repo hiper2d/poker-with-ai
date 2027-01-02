@@ -4,6 +4,7 @@ import { GAME_CONFIG } from '@/config/game';
 import type { HandState } from '@/lib/engine/types';
 import { blindLevelForHand } from '@/lib/game/flow';
 import { tellText } from '@/lib/game/tell';
+import { wordText } from '@/lib/game/word';
 import type { Game, HandRecord } from '@/models/game';
 
 const chips = (n: number) => n.toLocaleString('en-US');
@@ -22,6 +23,8 @@ export interface ResultView {
   notes: string[];
   /** What a wild mood threw in, and whose doing that was (lib/game/tell.ts). */
   tell?: string;
+  /** Whether somebody's word about their cards was good (lib/game/word.ts). */
+  word?: string;
 }
 
 /** The boards to show one after another when all bets are in and the rest comes at once. Empty when there is nothing to wait for. */
@@ -62,6 +65,7 @@ export function recordView(record: HandRecord, you: string, more = false): Resul
   const next = blindLevelForHand(record.handNumber + 1);
   const blinds = GAME_CONFIG.blindLevels[next];
   const tell = tellText(record, you);
+  const word = wordText(record, you);
   const notes = [
     // Said when the pot looked a lot bigger a moment ago. A small bet that everybody folded to surprises nobody.
     ...(record.returned && (record.showdown || record.returned.amount >= first.amountWon) ? [`${record.returned.name === you ? 'Your' : `${record.returned.name}'s`} last ${chips(record.returned.amount)} came back, uncalled`] : []),
@@ -78,6 +82,7 @@ export function recordView(record: HandRecord, you: string, more = false): Resul
     out: record.eliminated.map(who),
     notes,
     ...(tell ? { tell } : {}),
+    ...(word ? { word } : {}),
   };
 }
 

@@ -103,6 +103,18 @@ export interface HandRecord {
    * cautious or scared one `folded` to the person who made them so. `by` is that person. Never says what a folded hand was.
    */
   tell?: { name: string; style: 'scared' | 'cautious' | 'bold' | 'reckless'; put: number; by?: string; folded?: true };
+  /** What people said about their own cards in this hand, and whether it was true (lib/game/word.ts). Only for cards that were seen. */
+  words?: { name: string; says: Claim['says']; words: string; kept: boolean }[];
+}
+
+/** A person said something about their own cards while they held them. What the judge heard, not whether it is true. */
+export interface Claim {
+  hand: number;
+  by: string;
+  says: 'strong' | 'weak';
+  words: string;
+  /** How many cards lay on the board then. */
+  board: number;
 }
 
 /** A person watched the character whose bet they faced (lib/game/signs.ts). */
@@ -143,7 +155,9 @@ export type MessageType =
   | 'SHOWN' // engine-written: a winner nobody called turned their cards over (lib/game/show.ts)
   | 'BOARD' // engine-written: the cards a street brought
   | 'PLAY_STYLE' // engine-written: a bot's play style moved, and why (lib/game/play-style.ts)
-  | 'RELATION' // engine-written: what a bot thinks of somebody moved, and why (lib/game/relations.ts)
+  | 'RELATION'
+  /** Seen cards have proven somebody's word true or false. */
+  | 'WORD' // engine-written: what a bot thinks of somebody moved, and why (lib/game/relations.ts)
   | 'COMPACTION' // "X files away what the table has shown" — memory events in the feed
   | 'GM_ROUTER_SELECTION' // hidden: router reasoning
   | 'SYSTEM_ERROR';
@@ -273,6 +287,10 @@ export interface Game {
   signs?: Record<string, { weak: SignId; good: SignId }>;
   /** Written by `watchBettor` alone. A view holds the viewer's own. */
   looks?: Look[];
+  /** What people claim about their cards in this hand. Written by the judge of table talk alone. A view holds the viewer's own. */
+  claims?: Claim[];
+  /** What a person's word was worth on earlier nights with these characters. */
+  wordBefore?: Record<string, { kept: number; lied: number }>;
   gameMasterAiType: string;
   /** GM-model usage (dealer narration + Pit Boss routing), accumulated by cost tracking. */
   gameMasterTokenUsage?: TokenUsageTotals;

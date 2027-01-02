@@ -4,6 +4,7 @@ import { nameList, sentHomeBy } from '@/lib/game/result-view';
 import { bestRead, lookLine, SIGNS } from '@/lib/game/signs';
 import { tellsThatPaid } from '@/lib/game/tell';
 import { isWordsShowing } from '@/lib/game/play-style';
+import { bestLie } from '@/lib/game/word';
 import type { Game, GameMessage } from '@/models/game';
 
 const chips = (n: number) => n.toLocaleString('en-US');
@@ -108,6 +109,8 @@ export function nightOf(game: Played, messages: GameMessage[] = []): NightLine[]
 
   const paid = tellsThatPaid(game.handHistory, you);
   if (paid) lines.push({ label: 'What moods were worth', text: `${nameList(paid.names)} lost ${chips(paid.chips)} to you in a mood that was your doing.` });
+  const lie = bestLie(game.handHistory, you);
+  if (lie) lines.push({ label: 'Your best lie', text: `${lie.said}. It won you ${chips(lie.won)}.` });
   const read = bestRead(game.looks, game.bots.map((b) => b.name));
   if (read) lines.push({ label: 'What you found out', text: `${read.bot} ${SIGNS[read.sign][1]} and had a ${read.meant} hand, ${read.times === 2 ? 'twice' : `${read.times} times`}. That won't change by the next night.` });
   const words = wordsThatLanded(you, messages);

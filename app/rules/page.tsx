@@ -132,6 +132,12 @@ export default function RulesPage() {
             table you have already heard about one sign of one rival: tap the seats.
           </li>
           <li>
+            <span className="text-cream">Your word counts.</span> Say that you have a strong hand, or a weak one, while you hold cards, and the
+            rivals take note. When your cards are seen, at a showdown or because you show them, the table says whether it was true, and
+            everybody remembers, also in a rematch. Cards nobody saw prove nothing. Tell the truth a few times and they believe you. Then lie.
+            Tap your own seat to see what your word is worth.
+          </li>
+          <li>
             <span className="text-cream">You may show what nobody called.</span> When everybody folds to you, you can turn your
             cards over. In a pot that matters, a bluff makes whoever folded to it bolder, and a strong hand makes them more careful. Bold
             and reckless rivals sometimes show you a bluff, too.

@@ -28,6 +28,7 @@ import { Avatar, Button, CapsLabel, ChatBubble, Pill, PlayingCard, SeatPill, Tab
 import { PlayStyleFace, RelationFace } from '@/components/ui/Faces';
 import InviteDialog from '@/components/InviteDialog';
 import { showOffer } from '@/lib/game/show';
+import { trustOf, TRUST_MEANS, wordOf, worthText } from '@/lib/game/word';
 import { bothAlike, GOOD_MEANS, canWatch, countText, EASE, lookLine, pastLooks, signCounts, SIGNS, times } from '@/lib/game/signs';
 import { canPlayOut } from '@/lib/game/play-out';
 import { watchTable } from '@/lib/watch-table';
@@ -273,7 +274,10 @@ export default function GameRoom({
   // Bots whom the last message would have moved if words hadn't already in this hand.
   const [heardEnough, setHeardEnough] = useState<string[]>([]);
   // And those who can't get any angrier, friendlier or more afraid.
+  /** What the table took the last words for, when they were about the player's own cards. */
+  const [heardClaim, setHeardClaim] = useState<{ says: 'strong' | 'weak'; hand: number } | null>(null);
   const [heardFull, setHeardFull] = useState<string[]>([]);
+  const claimNow = game.status === 'BETTING' && heardClaim?.hand === game.handNumber ? heardClaim.says : undefined;
   const [bubbles, setBubbles] = useState<Record<string, string>>({});
   // Who is queued to speak, in order — [0] is talking now. Mirrors the server's chatQueue.
   const [chatQueue, setChatQueue] = useState<string[]>(initialGame.chatQueue.map((e) => e.actor));
@@ -448,6 +452,7 @@ export default function GameRoom({
       if (res.heard) setGame((g) => ({ ...g, ...res.heard!.feelings }));
       setHeardEnough(res.heard?.enough ?? []);
       setHeardFull(res.heard?.full ?? []);
+      setHeardClaim(res.heard?.claim ? { says: res.heard.claim, hand: echo.handNumber } : null);
       setChatTick((t) => t + 1);
     } catch (e) {
       setMessages((prev) => prev.filter((m) => m.id !== echo.id));
@@ -807,6 +812,7 @@ export default function GameRoom({
       onRetry,
       heardEnough,
       heardFull,
+      heardClaim: claimNow,
       onFeeling: setBotDialog,
       open: true,
       overlay: false,
@@ -1061,6 +1067,7 @@ export default function GameRoom({
         onRetry={onRetry}
         heardEnough={heardEnough}
         heardFull={heardFull}
+        heardClaim={claimNow}
         onFeeling={setBotDialog}
       />
     </div>
@@ -1347,6 +1354,12 @@ function PersonDialog({ game, name, onClose }: { game: Game; name: string; onClo
             <RelationRow key={b.name} game={game} from={b.name} toward={name} />
           ))}
         </div>
+        {own && (
+          <div className="mt-3 border-t border-line pt-3">
+            <div className="text-[13px] text-cream">Your word: {worthText(wordOf(game, name))}</div>
+            <div className="text-[12px] leading-snug text-sage">{TRUST_MEANS[trustOf(wordOf(game, name))]}</div>
+          </div>
+        )}
         {own && game.bill && (
           <div className="mt-3 border-t border-line pt-3 text-[13px] text-sage">
             What this table has cost you so far: <span className="tabular-nums text-gold-pale">{fmtUsd(game.bill.mine)}</span>
@@ -1629,9 +1642,10 @@ function HandOutcome({ result, size, compact = false, crowded = false }: { resul
           {outText(result.out)}
         </div>
       )}
-      {result.tell && !(compact && (several || result.out.length)) && <div className={`mx-auto ${compact ? 'max-w-[190px]' : 'max-w-[24em]'} text-[12px] leading-snug text-gold-pale ${crowded ? '[@media(max-height:800px)]:hidden' : ''}`}>{result.tell}</div>}
+      {result.word && !(compact && (several || result.out.length)) && <div className={`mx-auto ${compact ? 'max-w-[190px]' : 'max-w-[24em]'} text-[12px] leading-snug text-gold-pale ${crowded ? '[@media(max-height:800px)]:hidden' : ''}`}>{result.word}</div>}
+      {result.tell && !(compact && result.word) && !(compact && (several || result.out.length)) && <div className={`mx-auto ${compact ? 'max-w-[190px]' : 'max-w-[24em]'} text-[12px] leading-snug text-gold-pale ${crowded ? '[@media(max-height:800px)]:hidden' : ''}`}>{result.tell}</div>}
       {/* No room for them under somebody's end. The table talk has them, too. */}
-      {!(compact && (several || result.out.length || result.tell)) && result.notes.map((note) => (
+      {!(compact && (several || result.out.length || result.tell || result.word)) && result.notes.map((note) => (
         <div key={note} className="text-[11px] leading-snug text-sage">
           {note}
         </div>
@@ -3133,6 +3147,7 @@ function EventItem({ item }: { item: Exclude<FeedItem, { kind: 'message' }> }) {
           <div className="font-serif text-[17px] leading-tight text-gold-pale">{item.result.title}</div>
           {item.result.line && <div className="text-[12px] leading-snug text-parchment">{item.result.line}</div>}
           {item.result.out.length > 0 && <div className="text-[12px] font-semibold leading-snug text-loss">{outText(item.result.out)}</div>}
+          {item.result.word && <div className="text-[12px] leading-snug text-gold-pale">{item.result.word}</div>}
           {item.result.tell && <div className="text-[12px] leading-snug text-gold-pale">{item.result.tell}</div>}
           {item.result.notes.map((note) => (
             <div key={note} className="text-[12px] leading-snug text-sage">{note}</div>
@@ -3156,12 +3171,14 @@ function Rail({
   onRetry,
   heardEnough,
   heardFull,
+  heardClaim,
   onFeeling,
   variant = 'desktop',
 }: {
   /** Named under the composer: words count once per hand. */
   heardEnough: string[];
   heardFull: string[];
+  heardClaim?: 'strong' | 'weak';
   /** A line about somebody's mood was tapped. */
   onFeeling: (name: string) => void;
   game: Game;
@@ -3440,6 +3457,11 @@ function Rail({
           {heardEnough.length > 0 && (
             <p className="flex-none px-4 pt-2 text-[12px] leading-snug text-sage">
               {heardEnough.join(' and ')} heard you, but words move somebody only once in a hand. Try again in the next.
+            </p>
+          )}
+          {heardClaim && (
+            <p className="flex-none px-4 pt-2 text-[12px] leading-snug text-sage">
+              They heard you claim a {heardClaim} hand. If your cards are seen, they will know whether it was true.
             </p>
           )}
           {heardFull.length > 0 && (

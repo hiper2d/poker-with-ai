@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { buildReplyTail } from '@/lib/ai/prompts/bot-prompts';
+import { fakeAnswers } from '@/lib/local/fake-judge';
+import type { Claim, Game, HandRecord } from '@/models/game';
+import { nightOf } from './night';
+import { viewGame } from './players';
+import { recordView } from './result-view';
+import { readClaims, talkCase } from './talk';
+import { gameWith, msg } from './test-fixtures';
+import { bestLie, holdsCards, isTrue, namedRank, proofOf, proven, trustOf, withClaim, wordInstructions, wordOf, wordText } from './word';
+
+const claim = (over: Partial<Claim> = {}): Claim => ({ hand: 4, by: 'Paul', says: 'strong', words: 'Aces.', board: 0, ...over });
+const BOARD = ['Kd', '9s', '3h', 'Jc', '2c'];
+const record = (cards: string[], hand = "Pair, 6's", over: Partial<HandRecord> = {}): HandRecord => ({
+  handNumber: 4, winners: [{ name: 'Vex', amountWon: 900 }], potSize: 900, board: BOARD, keyActions: '', eliminated: [],
+  showdown: [{ name: 'Paul', cards, hand }, { name: 'Vex', cards: ['Kc', 'Qd'], hand: "Pair, K's" }], ...over,
+});
+const lied = record(['6c', '6d'], undefined, { words: [{ name: 'Paul', says: 'strong', words: 'Aces.', kept: false }] });
+const kept = record(['Ac', 'Ad'], undefined, { words: [{ name: 'Paul', says: 'strong', words: 'Aces.', kept: true }] });
+const playing = (over: Partial<Game> = {}, hand: object = {}) => gameWith({
+  status: 'BETTING',
+  hand: { handNumber: 4, board: BOARD.slice(0, 3), complete: false, players: [{ name: 'Paul', folded: false }, { name: 'Vex', folded: false }], ...hand } as unknown as Game['hand'],
+  ...over,
+});
+
+describe('what was said', () => {
+  it.each([
+    ['Aces.', 'A'], ['I have kings', 'K'], ['I\'ve got a pair of sixes', '6'], ['pocket tens, sorry', 'T'],
+    ['I crack your aces', null], ['I don\'t have aces', null], ['You have aces?', null], ['I have it', null], ['If I had aces', null],
+  ])('%s names %s', (words, rank) => expect(namedRank(words)).toBe(rank));
+
+  it('counts only from a person who still holds cards', () => {
+    expect(holdsCards(playing(), 'Paul')).toBe(true);
+    expect(holdsCards(playing(), 'Vex')).toBe(false);
+    expect(holdsCards(playing({}, { complete: true }), 'Paul')).toBe(false);
+    expect(holdsCards(playing({}, { players: [{ name: 'Paul', folded: true }] }), 'Paul')).toBe(false);
+    expect(holdsCards(playing({ status: 'HAND_RESULTS' }), 'Paul')).toBe(false);
+  });
+
+  it('is one question more in the same call, and only for people', () => {
+    const talk = talkCase(playing(), [msg(1, 'HUMAN_PLAYER_MESSAGE', 'I have aces', 'Paul', 4)], [])!;
+    expect(Object.keys(talk.questions)).toEqual(['style_0_0', 'relation_0_0', 'claim_0']);
+    expect(readClaims(playing(), talk.claims, fakeAnswers(talk))).toEqual([claim({ words: 'I have aces', board: 3 })]);
+    const unsure = { claim_0: { choice: 'strong', probabilities: { strong: 0.5 }, confidence: 0.5 } };
+    expect(readClaims(playing(), talk.claims, unsure)).toEqual([]);
+    expect(talkCase(playing({ seats: playing().seats.map((s) => ({ ...s, status: 'active' as const })) }), [msg(1, 'TABLE_TALK', 'I have aces', 'Vex', 4)], [])!.claims).toEqual([]);
+  });
+
+  it('the last word of a hand counts, and old hands are dropped', () => {
+    const claims = withClaim({ claims: [claim(), claim({ by: 'Rita' }), claim({ by: 'Rita', hand: 3 })] }, claim({ says: 'weak' }));
+    expect(claims.map((c) => `${c.by} ${c.says}`)).toEqual(['Rita strong', 'Paul weak']);
+  });
+});
+
+describe('true or a lie', () => {
+  it.each([
+    ['named aces, had sixes', {}, ['6c', '6d'], false],
+    ['named aces, had them', {}, ['Ac', 'Ad'], true],
+    ['one ace and none on the board are no aces', {}, ['Ac', '7d'], false],
+    ['top pair is strong', { words: 'I am strong', board: 3 }, ['Kc', '4d'], true],
+    ['nothing is not', { words: 'I am strong', board: 3 }, ['7c', '4d'], false],
+    ['good when it was said, and missed', { words: 'I am strong', board: 0 }, ['Ac', 'Qd'], true],
+    ['got there on the river', { words: 'I am strong', board: 3 }, ['2d', '2h'], true],
+    ['weak with a big hand', { says: 'weak' as const, words: 'I have nothing', board: 3 }, ['Kc', 'Ks'], false],
+    ['weak, then a lucky river', { says: 'weak' as const, words: 'I have nothing', board: 3 }, ['2d', '2h'], true],
+  ])('%s', (_, over, cards, truth) => expect(isTrue(claim(over), cards, BOARD)).toBe(truth));
+
+  it('only seen cards prove anything, and only in their own hand', () => {
+    expect(proven(record(['6c', '6d']), [claim()], BOARD).words).toEqual(lied.words);
+    expect(proven(record([], undefined, { showdown: undefined }), [claim()], BOARD).words).toBeUndefined();
+    expect(proven(record(['6c', '6d']), [claim({ hand: 3 })], BOARD).words).toBeUndefined();
+    expect(proven(record([], undefined, { showdown: undefined, shown: { name: 'Paul', cards: ['6c', '5d'], hand: 'A bluff', bluff: true } }), [claim()], BOARD).words?.[0].kept).toBe(false);
+  });
+
+  it('is said once', () => {
+    const game = { hand: null, handHistory: [record(['6c', '6d'])] };
+    expect(proofOf(game, [claim()])?.text).toBe('Paul said "Aces" and had a pair of 6\'s. A lie, and they all saw it.');
+    expect(proofOf({ hand: null, handHistory: [lied] }, [claim()])).toBeNull();
+    expect(proofOf(game, [])).toBeNull();
+  });
+});
+
+describe('what the table says', () => {
+  it('to the player and about them', () => {
+    expect(recordView(lied, 'Paul')?.word).toBe('You said "Aces" and had a pair of 6\'s. A lie, and they all saw it.');
+    expect(wordText(kept, 'Rita')).toBe('Paul said "Aces", and it was true.');
+    const long = { ...lied, words: [{ ...lied.words![0], words: 'You should really fold now because I have you beat' }] };
+    expect(wordText(long, 'Paul')).toBe('You claimed a strong hand and had a pair of 6\'s. A lie, and they all saw it.');
+    expect(wordText(record([]), 'Paul')).toBeNull();
+  });
+
+  it('remembers the best lie of the night', () => {
+    const won = { ...lied, winners: [{ name: 'Paul', amountWon: 1200 }] };
+    expect(bestLie([lied, won, kept], 'Paul')?.won).toBe(1200);
+    expect(bestLie([lied, kept], 'Paul')).toBeNull();
+    expect(nightOf(gameWith({ handHistory: [won] })).find((l) => l.label === 'Your best lie')?.text).toBe('You said "Aces" and had a pair of 6\'s. It won you 1,200.');
+  });
+});
+
+describe('what the characters make of it', () => {
+  it('counts, also from earlier nights', () => {
+    expect(wordOf({ handHistory: [lied, kept, kept], wordBefore: { Paul: { kept: 1, lied: 0 } } }, 'Paul')).toEqual({ kept: 3, lied: 1 });
+    expect([{ kept: 0, lied: 0 }, { kept: 2, lied: 0 }, { kept: 2, lied: 1 }, { kept: 1, lied: 1 }].map(trustOf)).toEqual(['unknown', 'good', 'mixed', 'bad']);
+  });
+
+  it('is in a bot\'s turn, without the cards', () => {
+    expect(wordInstructions(playing({ handHistory: [kept], claims: [claim()] }), 'Vex')).toBe(
+      '- Paul: claims a strong hand now. What they said about their cards was true once. You can mostly believe them.');
+    expect(wordInstructions(playing({ claims: [claim({ hand: 3 })] }), 'Vex')).toBe('');
+    const game = playing({ claims: [claim()] });
+    expect(buildReplyTail(game, game.bots[0], undefined, '')).toContain('## What their word is worth\n- Paul: claims a strong hand now.');
+  });
+
+  it('no other person gets to see how a claim was understood', () => {
+    const game = playing({ claims: [claim(), claim({ by: 'Rita' })] }, { deck: [], players: [{ name: 'Paul', folded: false, holeCards: null }] });
+    expect(viewGame(game, 'u').claims?.map((c) => c.by)).toEqual(['Paul']);
+  });
+});

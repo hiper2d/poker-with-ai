@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, watch, sign, meant, four, tell, split, bluff, mine, shown, side, out, won, stopped or bill). The hand waits on
+ * Mock game for the dev-only /dev/table preview (?theme=neon etc., ?show=result, watch, sign, meant, lie, four, tell, split, bluff, mine, shown, side, out, won, stopped or bill). The hand waits on
  * the human, so GameRoom's pumps stop immediately and no server action ever fires.
  * Names/stacks deliberately include the longest realistic strings (model tags, five-digit
  * stacks, "raise 12,000" action lines) — this page exists to catch layout overflow.
@@ -137,6 +137,7 @@ const SHOWS: Record<string, Game> = {
   // A bet to answer: the button, then the sign it brought.
   watch: { ...facing, looks: undefined },
   sign: { ...facing, looks: [...LEARNED, { hand: 3, street: 'flop', by: 'Paul', bot: 'Jessica', sign: 'stacks' }] },
+  lie: { ...settled, handHistory: settled.handHistory.map((h) => ({ ...h, words: [{ name: 'Paul', says: 'strong' as const, words: 'You should fold, I have aces', kept: false }] })) },
   meant: { ...settled, looks: [...LEARNED, { hand: 3, street: 'flop', by: 'Paul', bot: 'Jessica', sign: 'rolls', had: 'good' }] },
   result: settled,
   // Two at the showdown, and one of them had nothing.

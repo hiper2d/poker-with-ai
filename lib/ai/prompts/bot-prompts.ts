@@ -6,6 +6,7 @@ import type { HandState } from '@/lib/engine/types';
 import { styleInstruction, styleOf } from '@/lib/game/play-style';
 import { relationInstructions } from '@/lib/game/relations';
 import { sentHomeBy } from '@/lib/game/result-view';
+import { wordInstructions } from '@/lib/game/word';
 import type { Bot, Game } from '@/models/game';
 
 /**
@@ -64,7 +65,8 @@ const styleLine = (bot: Bot): string => {
 /** How the bot feels right now: its play style, then the people it isn't neutral about. */
 function moodBlock(game: Game, bot: Bot): string {
   const people = relationInstructions(game, bot.name);
-  return `${styleInstruction(styleOf(game, bot.name))}${people ? `\n\n## The people\n${people}\nYour cards and the price still count.` : ''}`;
+  const words = wordInstructions(game, bot.name);
+  return `${styleInstruction(styleOf(game, bot.name))}${people ? `\n\n## The people\n${people}\nYour cards and the price still count.` : ''}${words ? `\n\n## What their word is worth\n${words}` : ''}`;
 }
 
 /** The end of a betting turn: the table as it is now, the options, and how to answer. */

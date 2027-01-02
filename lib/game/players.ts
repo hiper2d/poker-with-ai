@@ -7,6 +7,7 @@
  */
 import { billFor } from '@/lib/game/bill';
 import { seenLooks } from '@/lib/game/signs';
+import { ownClaims } from '@/lib/game/word';
 import { withoutExpiry } from '@/lib/game/ttl';
 import type { Game, Seat } from '@/models/game';
 
@@ -49,6 +50,7 @@ export function viewGame(game: Game, email: string): Game {
     rival: host ? game.rival : undefined,
     signs: undefined,
     looks: mine ? seenLooks(game, mine.name) : undefined,
+    claims: ownClaims(game.claims, mine?.name),
     createdBy: host ? email : '',
     humanPlayerName: mine?.name ?? '',
     seats: game.seats.map(({ player: _player, ...seat }) => ({
