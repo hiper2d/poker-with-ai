@@ -1,10 +1,10 @@
 // Opens a table, looks at its dares, then goes all in until one of them is done or the night is over. Two seats: whoever wins the night has
-// sent the rival home, so every second run shows a dare that is done.
-//   node scripts/dares-local.mjs http://localhost:3214 [width height]
+// sent the rival home, so every second run shows a dare that is done. It also prints the dares that come within reach. `calls` as the last word: no all-ins.
+//   node scripts/dares-local.mjs http://localhost:3214 [width height] [calls]
 import { pathToFileURL } from 'node:url';
 
 const { open } = await import(pathToFileURL(`${process.cwd()}/browser.mjs`));
-const [base = 'http://localhost:3214', width = '1280', height = '900'] = process.argv.slice(2);
+const [base = 'http://localhost:3214', width = '1280', height = '900', manner = ''] = process.argv.slice(2);
 const p = await open(`${base}/games/new`, Number(width), Number(height));
 const shot = (name) => p.shot(`shots/dares-${width}-${name}.png`);
 const buttonAt = (text) => `[...document.querySelectorAll('button')].find((b) => !b.disabled && b.offsetParent && new RegExp(${JSON.stringify(text)}, 'i').test(b.innerText.trim()))`;
@@ -36,8 +36,15 @@ console.log(await p.eval(`document.querySelector('[role=dialog]')?.innerText`));
 await press('^close$');
 
 const done = `document.querySelector('[role=status]')?.innerText`;
-for (const end = Date.now() + 45_000; Date.now() < end; await p.wait(120)) {
+const near = new Set();
+for (const end = Date.now() + 20_000; Date.now() < end; await p.wait(60)) {
   const news = await p.eval(done);
+  if (news && /within reach/i.test(news) && !near.has(news)) {
+    near.add(news);
+    await p.wait(400);
+    await shot(`near-${near.size}`);
+    console.log(news.replace(/\n/g, ' '));
+  }
   if (news && /dare done/i.test(news)) {
     await p.wait(400);
     await shot('done');
@@ -51,7 +58,7 @@ for (const end = Date.now() + 45_000; Date.now() < end; await p.wait(120)) {
   }
   if (await press('^deal next hand$')) continue;
   if (!(await p.eval(`!!${buttonAt('^fold$')}`))) continue;
-  if (await press('^(raise|bet)')) {
+  if (manner !== 'calls' && (await press('^(raise|bet)'))) {
     await p.wait(100);
     await press('^all in$');
     await p.wait(100);

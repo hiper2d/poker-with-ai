@@ -78,6 +78,33 @@ describe('daresOf', () => {
     expect(daresOf({ ...friend, relations: { Vex: { Paul: { relation: 'likes', since: 1 } } } }, [])[0].now).toBe('Vex likes you already. One more step.');
   });
 
+  it('speaks up when one is within reach', () => {
+    const near = (game: Game, id: string) => daresOf(game, []).find((d) => d.id === id)!;
+    const moods = tableWith('reckless');
+    const listener = moods.bots.find((b) => daresOf(moods, [])[0].text.includes(b.name))!.name;
+    const mood = (style: 'steady' | 'bold' | 'reckless') => near({ ...moods, playStyles: { [listener]: { style, since: 1 } } }, 'reckless').near;
+    expect([mood('steady'), mood('bold'), mood('reckless')]).toEqual([undefined, true, undefined]);
+
+    const friend = (since: number) => near(tableWith('friend', { handNumber: 4, relations: { Vex: { Paul: { relation: 'likes', since } } } }), 'friend').near;
+    expect([friend(3), friend(1)]).toEqual([undefined, true]);
+
+    const streak = (...winners: string[]) => near(tableWith('streak', { handHistory: winners.map((w, i) => win(i + 1, w)) }), 'streak');
+    expect(streak('Paul', 'Paul')).toMatchObject({ near: true, now: 'You won the last 2. One more.' });
+    expect(streak('Paul', 'Paul', 'Vex').near).toBeUndefined();
+    expect(streak('Paul', 'Paul', 'Paul')).toMatchObject({ state: 'done' });
+    expect(streak('Paul', 'Paul', 'Paul', 'Vex', 'Paul', 'Paul').near).toBeUndefined();
+
+    const base = gameWith({ rival: 'Vex' });
+    const rival = (vex: number, paul = 10_000, over: Partial<Game> = {}) =>
+      near({ ...base, ...over, seats: base.seats.map((s) => (s.name === 'Vex' ? { ...s, stack: vex } : s.name === 'Paul' ? { ...s, stack: paul } : s)) }, 'rival');
+    expect(rival(900)).toMatchObject({ near: true, now: 'Vex is down to 900, and you have enough to take it all.' });
+    expect(rival(1_100).near).toBeUndefined();
+    expect(rival(1_100, 10_000, { blindLevel: 1 }).near).toBe(true);
+    expect(rival(900, 400).near).toBeUndefined();
+    expect(rival(900, 10_000, { status: 'GAME_OVER' })).toMatchObject({ state: 'missed' });
+    expect(rival(900, 10_000, { status: 'GAME_OVER' }).near).toBeUndefined();
+  });
+
   it('knows who sent the rival home', () => {
     const base = gameWith({});
     const rival = daresOf(base, [])[1].text.includes('Vex') ? 'Vex' : 'Mara';

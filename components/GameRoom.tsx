@@ -738,8 +738,9 @@ export default function GameRoom({
 
   const dares = useMemo(() => daresOf(game, messages), [game, messages]);
   const [daresOpen, setDaresOpen] = useState(false);
-  // The pill asks for a look until it got one, in the first hands of a night only.
+  // The pill asks for a look until it got one, in the first hands of a night, and whenever a dare is one step away.
   const [daresSeen, setDaresSeen] = useState(false);
+  const nearDare = dares.some((d) => d.near);
   const newDares = !daresSeen && game.handNumber <= 3 && dares.every((d) => d.state === 'open');
   const openDares = () => {
     setDaresOpen(true);
@@ -872,7 +873,7 @@ export default function GameRoom({
           onTalk={openTalk}
           onEvent={() => setEventOpen(true)}
           // Upright, they are on the talk's strip under the felt, which goes when the night is over.
-          dares={(!portrait || isOut(game)) && dares.length > 0 && <Pill className="flex-none" selected={newDares} onClick={openDares}>{dareCount(dares)}</Pill>}
+          dares={(!portrait || isOut(game)) && dares.length > 0 && <Pill className={`flex-none ${nearDare ? '!border-gold !text-gold-pale' : ''}`} selected={newDares && !nearDare} onClick={openDares}>{dareCount(dares)}</Pill>}
         />
         {(gameError || error) && (
           <FailureBanner lane="game" failure={gameError} fallbackMessage={error} onRetry={onRetry} compact />
@@ -882,7 +883,7 @@ export default function GameRoom({
             {table}
             {/* At the end the last hand and the night's story need the room. The talk is behind its button. */}
             {/* The end of a night needs the room. The talk is behind its button then. */}
-            {!talkOpen && !isOut(game) && <TalkPreview game={game} messages={messages} onOpen={openTalk} dares={dares} newDares={newDares} onDares={openDares} />}
+            {!talkOpen && !isOut(game) && <TalkPreview game={game} messages={messages} onOpen={openTalk} dares={dares} newDares={newDares || nearDare} onDares={openDares} />}
             <ActionPanel
               game={game}
               messages={messages}
@@ -983,7 +984,7 @@ export default function GameRoom({
             </span>
           )}
           {dares.length > 0 && (
-            <Pill className="flex-none" selected={newDares} onClick={openDares} title="Three dares for tonight">
+            <Pill className={`flex-none ${nearDare ? '!border-gold !text-gold-pale' : ''}`} selected={newDares && !nearDare} onClick={openDares} title="Three dares for tonight">
               {dareCount(dares)}
             </Pill>
           )}
@@ -1888,15 +1889,20 @@ function DuelDialog({ duel, onClose, onDuel }: { duel: Duel; onClose: () => void
 
 const dareCount = (dares: Dare[]): string => `Dares ${dares.filter((d) => d.state === 'done').length}/${dares.length}`;
 
-/** Says so for a few seconds when a dare is done. What was done before the page opened is no news. */
+/**
+ * Says so for a few seconds when a dare is done, or is one step away: that one once a night, the pill stays gold. What was so before the page
+ * opened is no news.
+ */
 function DareToast({ dares, onOpen }: { dares: Dare[]; onOpen: () => void }) {
-  const done = dares.filter((d) => d.state === 'done');
-  const key = done.map((d) => d.id).join();
-  const [seen, setSeen] = useState(key);
+  const marks = dares.filter((d) => d.state === 'done' || d.near).map((d) => `${d.id}:${d.near ? 'near' : 'done'}`);
+  const [told, setTold] = useState(marks);
   const [news, setNews] = useState<Dare | null>(null);
-  if (key !== seen) {
-    setSeen(key);
-    setNews(done.find((d) => !seen.split(',').includes(d.id)) ?? null);
+  const fresh = marks.filter((m) => !told.includes(m));
+  if (fresh.length) {
+    setTold([...told, ...fresh]);
+    // A dare that is done is the bigger news.
+    const first = fresh.find((m) => m.endsWith(':done')) ?? fresh[0];
+    setNews(dares.find((d) => first.startsWith(`${d.id}:`)) ?? null);
   }
   useEffect(() => {
     if (!news) return;
@@ -1904,15 +1910,20 @@ function DareToast({ dares, onOpen }: { dares: Dare[]; onOpen: () => void }) {
     return () => clearTimeout(timer);
   }, [news]);
   if (!news) return null;
+  const done = news.state === 'done';
   return (
     <button
       type="button"
       role="status"
       onClick={() => { setNews(null); onOpen(); }}
-      className="row-in r-md fixed left-1/2 top-[68px] z-[45] w-max max-w-[88vw] -translate-x-1/2 border border-gold bg-panel px-5 py-2.5 text-center shadow-theme lg:top-[206px]"
+      // A dare within reach comes in the middle of a hand, so it keeps off the seats: in the felt's corner on a computer, on the talk on an upright phone.
+      className={`r-md fixed z-[45] w-max border bg-panel text-center shadow-theme backdrop-blur-xl ${done
+        ? 'row-in left-1/2 top-[68px] max-w-[88vw] -translate-x-1/2 border-gold px-5 py-2.5 lg:top-[206px]'
+        : 'inset-x-0 mx-auto max-w-[88vw] border-gold/60 px-4 py-2 max-lg:portrait:bottom-[176px] max-lg:landscape:top-[60px] lg:inset-x-auto lg:left-6 lg:top-[168px] lg:mx-0 lg:max-w-[250px] text-balance'}`}
     >
-      <span className="block text-[10px] uppercase tracking-[0.2em] text-gold">Dare done</span>
-      <span className="block font-serif text-lg leading-tight text-gold-pale">You {news.did}</span>
+      <span className="block text-[10px] uppercase tracking-[0.2em] text-gold">{done ? 'Dare done' : 'A dare within reach'}</span>
+      <span className="block font-serif text-lg leading-tight text-gold-pale">{done ? `You ${news.did}` : news.text}</span>
+      {!done && <span className="block text-[13px] leading-snug text-parchment">{news.now}</span>}
     </button>
   );
 }
@@ -2979,16 +2990,19 @@ function HeroBar({
       {/* overflow-x-auto: worst-case (big call amounts on a tiny screen) scrolls, never wraps */}
       <div className="flex flex-nowrap items-center gap-2.5 overflow-x-auto sm:gap-3.5">
         <div className="flex items-center gap-2.5">
-          <CapsLabel className="hidden sm:block">Your hand</CapsLabel>
+          <CapsLabel className="hidden sm:block lg:max-xl:hidden">Your hand</CapsLabel>
           <div className="flex gap-2">
             {(me.holeCards ?? []).map((card) => (
               <PlayingCard key={card} card={card} />
             ))}
           </div>
           <div className="ml-1 hidden sm:block">
-            <div className="font-serif text-lg leading-tight text-cream">{game.humanPlayerName}</div>
-            <div className="text-sm tabular-nums text-gold">
-              {chipsOf(game, me.name).toLocaleString()}
+            {/* Your seat says both, and a small laptop needs the room for "Watch Mara". */}
+            <div className="lg:max-xl:hidden">
+              <div className="font-serif text-lg leading-tight text-cream">{game.humanPlayerName}</div>
+              <div className="text-sm tabular-nums text-gold">
+                {chipsOf(game, me.name).toLocaleString()}
+              </div>
             </div>
             <HandName hand={hand} cards={me.holeCards} folded={me.folded} />
           </div>
