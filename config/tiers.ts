@@ -50,9 +50,8 @@ export interface FreeTierPolicy {
  */
 const FREE_TIER_OVERRIDES: Record<string, FreeTierPolicy> = {
   kimi: { available: false, maxBotsPerGame: 0 },
-  // New in the catalog with ai-agents 0.56.0 and cheap enough for the bands, but nobody has
-  // measured what a poker turn costs on them. Off until Alex says yes.
-  'kimi-flash': { available: false, maxBotsPerGame: 0 },
+  // Cheap enough for the bands, but nobody has measured what a poker turn costs on it. Off until
+  // Simona has (Alex, 2027-01-01, who said yes to kimi-flash on the same day).
   'minimax-flagship': { available: false, maxBotsPerGame: 0 },
 };
 

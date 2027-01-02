@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { CapsLabel } from '@/components/ui';
 import { GAME_CONFIG } from '@/config/game';
-import { DISCORD_URL } from '@/config/links';
+import { CONTACT_EMAIL, DISCORD_URL } from '@/config/links';
 import { FREE_TIER_LIMITS } from '@/config/tiers';
 
 export const metadata: Metadata = {
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 /** Changed by hand, together with the text. What the device check reads is in lib/duplicates/signals.ts. */
-const UPDATED = 'December 31, 2026';
+const UPDATED = 'January 1, 2027';
 
 function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
@@ -100,7 +100,7 @@ export default function PrivacyPage() {
           <li><b>typesafe.ai and OpenAI</b> check what you type and judge what it does to the characters.</li>
           <li><b>Google Cloud</b> holds the database and <b>Vercel</b> runs the site. At a table with friends your browser also talks to the database itself, so Google sees your IP address.</li>
           <li>
-            <b>BetterStack</b> keeps the technical logs, to find out what went wrong. They contain your email address, what you
+            <b>BetterStack</b> keeps the technical logs for 3 days, to find out what went wrong. They contain your email address, what you
             did, and what was sent to the characters and came back, so also what you typed.
           </li>
           <li><b>Google Fonts</b> delivers the lettering, so Google sees your IP address when a page loads.</li>
@@ -115,8 +115,9 @@ export default function PrivacyPage() {
 
       <Section title="Questions, or delete everything">
         <p>
-          Write on <Out href={DISCORD_URL}>Discord</Out>. Your account, your tables and the records of the device check are then
-          deleted by hand.
+          Write to <a href={`mailto:${CONTACT_EMAIL}`} className="text-gold underline">{CONTACT_EMAIL}</a> or on{' '}
+          <Out href={DISCORD_URL}>Discord</Out>. Your account, your tables and the records of the device check are then deleted by
+          hand, and your email address is taken out of any account that shared an allowance with yours.
         </p>
       </Section>
     </main>

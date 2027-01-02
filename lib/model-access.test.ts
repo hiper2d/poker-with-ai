@@ -22,6 +22,7 @@ const FREE_MODELS = [
   'gpt',
   'gpt-mini',
   'grok',
+  'kimi-flash',
   'minimax',
   'mistral-flash',
   'mistral-nano',
@@ -32,7 +33,7 @@ const FREE_MODELS = [
 describe('free-tier price banding', () => {
   it('gives cheap models unlimited free-tier bots', () => {
     // deepseek-flash: $0.60 × 2.5 = $1.50; gpt-mini and the Mistral 5 models on sticker
-    for (const id of ['deepseek-flash', 'gpt-mini', 'mistral-flash', 'mistral-nano', 'qwen-flash']) {
+    for (const id of ['deepseek-flash', 'gpt-mini', 'kimi-flash', 'mistral-flash', 'mistral-nano', 'qwen-flash']) {
       expect(getFreeTierPolicy(id)).toEqual({ available: true, maxBotsPerGame: -1 });
     }
   });
@@ -60,8 +61,7 @@ describe('free-tier price banding', () => {
 });
 
 describe('models waiting for a yes', () => {
-  it('keeps unmeasured newcomers off the free tier although their price would fit', () => {
-    expect(getFreeTierPolicy('kimi-flash').available).toBe(false);
+  it('keeps an unmeasured newcomer off the free tier although its price would fit', () => {
     expect(getFreeTierPolicy('minimax-flagship').available).toBe(false);
   });
 

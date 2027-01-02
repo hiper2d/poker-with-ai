@@ -206,16 +206,14 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 
 ## Questions for Alex
 
-1. May Kimi Flash and MiniMax's flagship join the free tier? They came with the library. They stay paid until you say yes.
-2. The notes say that `lib/ai/bot-turn.ts` was built on 2026-12-25. It was in no branch, so I wrote it. If you still have that
-   version somewhere, it will collide with mine. Is there something in it that I should take over?
+None open. He answered the first five on 2027-01-01: Kimi Flash is in the free tier, MiniMax's flagship stays paid until Simona has measured a poker turn
+on it; `lib/ai/bot-turn.ts` stays as it is here; the email on /privacy is the one from Werewolf; BetterStack keeps the logs for 3 days; a free guest at
+a paid host's table pays their part from free play.
 
-3. Which email address should stand on /privacy? Werewolf's page has one. Until you say so there is only the Discord link.
-4. Is what /privacy says about others right? I couldn't look into the accounts: how long BetterStack keeps poker's logs, and that
-   you delete accounts by hand when asked. The logs hold the email address and what players typed; the page says so. When an account is
-   deleted, its email has to go from other people's `sharesWith`, too.
-5. A free guest at a paid host's table pays their part of the paid models from their free play, as in Werewolf. So a free account can meet
-   dearer models as a guest, within its 3 dollars and the pool of 5. Is that all right? If not, the paid players could cover the free ones.
+## When somebody asks to be deleted (by hand, Alex or Simona)
+
+/privacy promises it: the account (`poker_users/{email}`), their tables (`poker_games`, with `poker_views`), the records of the device check
+(`poker_devices`), and **their email in `sharesWith` of other accounts.** Check the ids in `poker_devices` for other accounts that used the same browser.
 
 ## To set up before a merge (Alex or Simona)
 
@@ -244,6 +242,7 @@ One person gets one free allowance. The rules are in `lib/duplicates/rules.ts`, 
 
 ## For Simona to try with real models
 
+- [ ] Kimi Flash, new in the free tier: an intro, a turn, a reply, notes. And what a turn costs on MiniMax's flagship, which waits for that number.
 - [ ] A production build with the real environment. With made-up keys it builds and starts (2026-12-30), so only the real values are untried.
 - [ ] On every free model: an intro, a betting turn, a reply, and taking notes (lower `memory` in `config/game.ts` to get there
       quickly). One answer schema for all of them now, without a `reasoning` field.
